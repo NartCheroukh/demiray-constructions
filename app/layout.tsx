@@ -1,0 +1,23 @@
+import type { Metadata } from 'next';
+import './globals.css';
+import Header from '@/components/store/header';
+import Footer from '@/components/store/footer';
+
+export const metadata: Metadata = {
+  title: 'DEMİRAY | Yapı Malzemeleri ve Profesyonel Çözümler',
+  description: 'DEMİRAY, yapı malzemeleri, kontrplak, inşaat malzemeleri ve kurumsal tedarik çözümleri sunar.',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="tr">
+      <body>
+        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+          <Header />
+          <main>{children}</main>
+          <Footer />
+        </div>
+      </body>
+    </html>
+  );
+}

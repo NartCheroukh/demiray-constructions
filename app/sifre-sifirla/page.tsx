@@ -1,0 +1,6 @@
+import Link from 'next/link';
+import PasswordResetForm from '@/components/store/password-reset-form';
+
+export default function ResetPasswordPage({ searchParams }: { searchParams: { token?: string } }) {
+  return <main className="customer-auth-page"><section className="customer-auth-panel"><p className="eyebrow"><span />HESAP GÜVENLİĞİ</p><h1>Yeni Şifre</h1>{searchParams.token ? <PasswordResetForm token={searchParams.token} /> : <p className="customer-form-error">Şifre yenileme bağlantısı geçersiz.</p>}<Link className="customer-auth-back" href="/giris">Giriş sayfasına dön</Link></section></main>;
+}

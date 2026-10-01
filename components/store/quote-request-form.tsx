@@ -1,0 +1,49 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { requestProductQuote } from '@/app/urun/actions';
+
+export default function QuoteRequestForm({
+  productName,
+  initialName,
+  initialEmail,
+}: {
+  productName: string;
+  initialName?: string;
+  initialEmail?: string;
+}) {
+  const [message, setMessage] = useState('');
+  const [success, setSuccess] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [firstName = '', ...lastName] = (initialName ?? '').split(' ');
+
+  if (success) {
+    return <p className="customer-form-success" role="status">Teklif talebiniz alındı. Ekibimiz en kısa sürede sizinle iletişime geçecek.</p>;
+  }
+
+  return (
+    <form
+      id="teklif-iste"
+      className="customer-account-form quote-request-form"
+      action={(formData) => {
+        setMessage('');
+        startTransition(async () => {
+          const result = await requestProductQuote(formData);
+          if (result.success) setSuccess(true);
+          else setMessage(result.error ?? 'Teklif talebi gönderilemedi.');
+        });
+      }}
+    >
+      <input type="hidden" name="productName" value={productName} />
+      <label>Ad<input name="name" defaultValue={firstName} required minLength={2} maxLength={80} /></label>
+      <label>Soyad<input name="surname" defaultValue={lastName.join(' ')} required minLength={2} maxLength={80} /></label>
+      <label>E-posta<input name="email" type="email" defaultValue={initialEmail} required maxLength={254} /></label>
+      <label>Telefon<input name="phone" type="tel" required minLength={10} maxLength={24} /></label>
+      <label>Firma Adı<span>(isteğe bağlı)</span><input name="company" maxLength={160} /></label>
+      <label>Adet<input name="requestedQty" type="number" min={1} step={1} defaultValue={1} required /></label>
+      <label className="account-form-wide">Açıklama<span>(isteğe bağlı)</span><textarea name="description" maxLength={1000} rows={3} /></label>
+      {message && <p className="customer-form-error" role="alert">{message}</p>}
+      <button className="button-gold" type="submit" disabled={pending}>{pending ? 'Gönderiliyor...' : 'Teklif İste'}</button>
+    </form>
+  );
+}

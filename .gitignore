@@ -1,0 +1,17 @@
+node_modules
+.next
+out
+coverage
+*.log
+.env
+.env.local
+.env.*.local
+.vercel
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+prisma/dev.db
+prisma/dev.db-journal
+
+demiray_diger_urun_gorselleri.zip
+demiray_gorsel_indirme_raporu.txt

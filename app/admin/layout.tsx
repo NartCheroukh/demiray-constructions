@@ -1,0 +1,48 @@
+import Link from 'next/link';
+import { Boxes, FileText, Image, LayoutDashboard, Package, ShoppingBag, Users, Tags, ScrollText } from 'lucide-react';
+import { getServerSession } from 'next-auth';
+import { redirect } from 'next/navigation';
+import { authOptions } from '@/lib/auth';
+import SignOutButton from '@/components/admin/sign-out-button';
+
+const navItems = [
+  { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
+  { label: 'Ürünler', href: '/admin/urunler', icon: Package },
+  { label: 'Toplu Fiyat Güncelle', href: '/admin/fiyatlar', icon: Tags },
+  { label: 'Fiyat Geçmişi', href: '/admin/fiyatlar/gecmis', icon: FileText },
+  { label: 'Medya', href: '/admin/medya', icon: Image },
+  { label: 'Kategoriler', href: '/admin/kategoriler', icon: Boxes },
+  { label: 'Siparişler', href: '/admin/siparisler', icon: ShoppingBag },
+  { label: 'Teklifler', href: '/admin/teklifler', icon: FileText },
+  { label: 'Müşteriler', href: '/admin/musteriler', icon: Users },
+  { label: 'Audit Log', href: '/admin/audit-log', icon: ScrollText },
+];
+
+const adminRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user || !adminRoles.has(session.user.role)) redirect('/admin-login');
+
+  return (
+    <div className="admin-shell">
+      <aside className="admin-sidebar">
+        <Link href="/admin" className="admin-sidebar-brand">
+          <span className="brand-mark"><span>D</span></span>
+          <span><strong>DEMİRAY</strong><small>CONSTRUCTION · ADMIN</small></span>
+        </Link>
+        <nav className="admin-sidebar-nav" aria-label="Yönetim menüsü">
+          <span className="admin-nav-label">YÖNETİM</span>
+            {navItems.map(({ label, href, icon: Icon }) => (
+              <Link key={label} href={href} className="admin-nav-link">
+                <Icon size={18} />
+                {label}
+              </Link>
+            ))}
+        </nav>
+        <div className="admin-sidebar-footer"><span>{session.user.name ?? session.user.email}</span><SignOutButton /></div>
+      </aside>
+      <main className="admin-main">{children}</main>
+    </div>
+  );
+}
