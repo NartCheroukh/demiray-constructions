@@ -1,4 +1,4 @@
-import Image from 'next/image';
+﻿import Image from 'next/image';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { buildCategoryTree } from '@/lib/categories';
@@ -8,7 +8,7 @@ import { formatPrice } from '@/lib/utils';
 import ProductForm from '@/components/admin/product-form';
 import { toggleProductActive } from './actions';
 
-export default async function AdminProductsPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function AdminProductsPage({ searchParams }: { searchParams: { q?: string; silindi?: string } }) {
   await requireAdmin();
   const query = searchParams.q?.trim() ?? '';
   const [products, productCount, categories, brands] = await Promise.all([
@@ -33,6 +33,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
         <div><p className="eyebrow"><span />KATALOG YÖNETİMİ</p><h1>Ürünler</h1></div>
         <span>{productCount} kayıt · en fazla 50 listeleniyor</span>
       </header>
+      {searchParams.silindi && <p className="admin-form-success" role="status">Ürün silindi.</p>}
 
       <section className="admin-panel admin-product-toolbar">
         <form action="/admin/urunler" className="admin-product-search">
@@ -89,3 +90,4 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     </div>
   );
 }
+

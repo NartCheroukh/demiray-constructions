@@ -1107,3 +1107,8 @@ body { overflow-x: hidden; }
 .admin-modal-summary dt { color: #65645e; font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; }
 .admin-modal-summary dd { margin: 0 0 6px; color: #e8e7e2; }
 .admin-modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.admin-product-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.admin-delete-button { min-height: 33px; padding: 0 13px; border: 1px solid #b4443a; background: transparent; color: #e0786e; cursor: pointer; font-size: 8px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.admin-delete-button:hover:not(:disabled) { background: #b4443a; color: #fff; }
+.admin-delete-button:disabled, .admin-product-form-actions .admin-action-button:disabled { opacity: 0.5; cursor: default; }
+.admin-form-success { color: #39a47e; font-size: 9px; }

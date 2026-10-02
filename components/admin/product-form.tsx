@@ -1,6 +1,10 @@
+'use client';
+
+import { useState, useTransition, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Product } from '@prisma/client';
 import type { CategoryNode } from '@/lib/categories';
-import { saveProduct } from '@/app/admin/urunler/actions';
+import { deleteProduct, saveProduct } from '@/app/admin/urunler/actions';
 import ProductImageManager, { type InitialProductImage } from '@/components/admin/product-image-manager';
 import ProductCategoryFields from '@/components/admin/product-category-fields';
 import ProductAttributeEditor from '@/components/admin/product-attribute-editor';
@@ -26,13 +30,36 @@ export default function ProductForm({
 }) {
   const isDevelopmentSample = product?.sku.startsWith('DEV-') ?? false;
   const selectedMainCategory = categories.find((category) => category.children.some((subcategory) => subcategory.id === product?.categoryId));
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    setFeedback(null);
+    startTransition(async () => {
+      const result = await saveProduct(formData);
+      setFeedback(result.ok ? { ok: true, text: product ? 'Değişiklikler kaydedildi.' : 'Ürün oluşturuldu.' } : { ok: false, text: result.error });
+      if (result.ok) router.refresh();
+    });
+  }
+
+  function remove() {
+    if (!product || !window.confirm('Bu ürünü kalıcı olarak silmek istediğinize emin misiniz?')) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const result = await deleteProduct(product.id);
+      if (!result.ok) setFeedback({ ok: false, text: result.error });
+    });
+  }
 
   return (
-    <form action={saveProduct} className="admin-product-form">
+    <form onSubmit={submit} className="admin-product-form">
       {product && <input type="hidden" name="id" value={product.id} />}
       <div className="admin-product-wide"><span className="admin-form-section-label">GENEL</span></div>
       <label>Ürün Adı<input name="name" defaultValue={product?.name} required minLength={2} maxLength={180} /></label>
-      <label>Slug<input name="slug" defaultValue={product?.slug} placeholder="Otomatik oluşturulur" maxLength={180} /></label>
+      <label>Slug<input name="slug" key={product?.slug} defaultValue={product?.slug} placeholder="Otomatik oluşturulur" maxLength={180} /></label>
       <label>SKU<input name="sku" defaultValue={product?.sku} required minLength={2} maxLength={80} /></label>
       <label>Barkod<input name="barcode" defaultValue={product?.barcode ?? ''} maxLength={80} /></label>
       <ProductCategoryFields categories={categories} initialMainId={selectedMainCategory?.id} initialSubcategoryId={product?.categoryId ?? ''} />
@@ -67,14 +94,18 @@ export default function ProductForm({
       <label className="admin-product-wide">SEO Başlığı<input name="seoTitle" defaultValue={product?.seoTitle ?? ''} maxLength={160} /></label>
       <label className="admin-product-wide">SEO Açıklaması<textarea name="seoDescription" defaultValue={product?.seoDescription ?? ''} rows={2} maxLength={320} /></label>
       <div className="admin-product-wide"><span className="admin-form-section-label">DURUM</span></div>
-      <label>Sıra<input name="sortOrder" type="number" min="0" step="1" defaultValue={product?.sortOrder ?? 0} /></label>
+      <label>Sıra<input name="sortOrder" key={product?.sortOrder} type="number" min="0" step="1" defaultValue={product?.sortOrder ?? 0} /></label>
       <div className="admin-product-flags">
         <label><input name="isActive" type="checkbox" defaultChecked={product?.isActive ?? true} /> Aktif</label>
         <label><input name="isFeatured" type="checkbox" defaultChecked={product?.isFeatured ?? false} /> Vitrin</label>
         <label><input name="isBestseller" type="checkbox" defaultChecked={product?.isBestseller ?? false} /> Çok Satan</label>
         <label><input name="isNew" type="checkbox" defaultChecked={product?.isNew ?? false} /> Yeni</label>
       </div>
-      <button className="admin-action-button" type="submit">{submitLabel}</button>
+      <div className="admin-product-wide admin-product-form-actions">
+        <button className="admin-action-button" type="submit" disabled={pending}>{pending ? 'Kaydediliyor...' : submitLabel}</button>
+        {product && <button className="admin-delete-button" type="button" disabled={pending} onClick={remove}>Ürünü Sil</button>}
+        {feedback && <span role={feedback.ok ? 'status' : 'alert'} className={feedback.ok ? 'admin-form-success' : 'admin-order-error'}>{feedback.text}</span>}
+      </div>
     </form>
   );
 }

@@ -1,6 +1,7 @@
-'use server';
+﻿'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -74,7 +75,24 @@ function numberValue(formData: FormData, key: string, fallback = 0) {
   return value ? Number(value) : fallback;
 }
 
-export async function saveProduct(formData: FormData) {
+export type SaveProductResult = { ok: true } | { ok: false; error: string };
+
+// Sunucu eylemlerinde fırlatılan hatalar üretimde maskelenir; bu yüzden sonuç nesnesi döndürülür.
+export async function saveProduct(formData: FormData): Promise<SaveProductResult> {
+  try {
+    await saveProductInternal(formData);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Error && (error.message.startsWith('NEXT_REDIRECT') || (error as { digest?: string }).digest?.startsWith('NEXT_REDIRECT'))) throw error;
+    if (error instanceof ProductInputError) return { ok: false, error: error.message };
+    console.error('Product save failed:', error);
+    return { ok: false, error: 'Ürün kaydedilemedi. Lütfen tekrar deneyin.' };
+  }
+}
+
+class ProductInputError extends Error {}
+
+async function saveProductInternal(formData: FormData) {
   const admin = await requireAdmin();
   const id = textValue(formData, 'id');
   const name = String(formData.get('name') ?? '').trim();
@@ -82,24 +100,24 @@ export async function saveProduct(formData: FormData) {
   const imageUrl = textValue(formData, 'imageUrl');
   let attributes: z.infer<typeof attributesSchema>;
   try { attributes = attributesSchema.parse(JSON.parse(String(formData.get('attributes') ?? '[]'))); }
-  catch { throw new Error('Teknik özellikleri kontrol edin.'); }
+  catch { throw new ProductInputError('Teknik özellikleri kontrol edin.'); }
   let mediaImages: z.infer<typeof mediaImagesSchema>;
   try {
     mediaImages = mediaImagesSchema.parse(JSON.parse(String(formData.get('mediaImages') ?? '[]')));
   } catch {
-    throw new Error('Ürün görsellerini kontrol edin.');
+    throw new ProductInputError('Ürün görsellerini kontrol edin.');
   }
   let variantInput: z.infer<typeof variantsSchema>;
   try { variantInput = variantsSchema.parse(JSON.parse(String(formData.get('variants') ?? '{"enabled":false,"type":"","items":[]}'))); }
-  catch { throw new Error('Varyant alanlarını kontrol edin.'); }
+  catch { throw new ProductInputError('Varyant alanlarını kontrol edin.'); }
   const variantItems = variantInput.enabled ? variantInput.items : [];
-  if (variantInput.enabled && (!variantInput.type || variantItems.length === 0)) throw new Error('Varyant türü ve en az bir varyant girin.');
-  if (new Set(variantItems.map((item) => item.name.toLowerCase())).size !== variantItems.length) throw new Error('Varyant değerleri benzersiz olmalıdır.');
+  if (variantInput.enabled && (!variantInput.type || variantItems.length === 0)) throw new ProductInputError('Varyant türü ve en az bir varyant girin.');
+  if (new Set(variantItems.map((item) => item.name.toLowerCase())).size !== variantItems.length) throw new ProductInputError('Varyant değerleri benzersiz olmalıdır.');
   const variantSkus = variantItems.flatMap((item) => item.sku ? [item.sku] : []);
-  if (new Set(variantSkus).size !== variantSkus.length) throw new Error('Varyant SKU değerleri benzersiz olmalıdır.');
-  if (variantItems.some((item) => item.price !== null && item.salePrice !== null && item.salePrice > item.price)) throw new Error('Varyant indirimli fiyatı normal fiyattan yüksek olamaz.');
-  if (mediaImages.filter((image) => image.isPrimary).length > 1) throw new Error('Yalnızca bir ana görsel seçilebilir.');
-  if (new Set(mediaImages.map((image) => image.productImageId ?? image.mediaAssetId)).size !== mediaImages.length) throw new Error('Aynı görsel birden fazla seçilemez.');
+  if (new Set(variantSkus).size !== variantSkus.length) throw new ProductInputError('Varyant SKU değerleri benzersiz olmalıdır.');
+  if (variantItems.some((item) => item.price !== null && item.salePrice !== null && item.salePrice > item.price)) throw new ProductInputError('Varyant indirimli fiyatı normal fiyattan yüksek olamaz.');
+  if (mediaImages.filter((image) => image.isPrimary).length > 1) throw new ProductInputError('Yalnızca bir ana görsel seçilebilir.');
+  if (new Set(mediaImages.map((image) => image.productImageId ?? image.mediaAssetId)).size !== mediaImages.length) throw new ProductInputError('Aynı görsel birden fazla seçilemez.');
   const result = productSchema.safeParse({
     name,
     slug,
@@ -127,12 +145,12 @@ export async function saveProduct(formData: FormData) {
     seoTitle: textValue(formData, 'seoTitle'),
     seoDescription: textValue(formData, 'seoDescription'),
   });
-  if (!result.success) throw new Error('Ürün alanlarını kontrol edin.');
+  if (!result.success) throw new ProductInputError(`Ürün alanlarını kontrol edin: ${result.error.issues.map((issue) => issue.path.join('.')).filter(Boolean).join(', ')}`);
 
   const duplicateSku = await prisma.product.findUnique({ where: { sku: result.data.sku } });
   const duplicateSlug = await prisma.product.findUnique({ where: { slug: result.data.slug } });
-  if (duplicateSku && duplicateSku.id !== id) throw new Error('Bu SKU başka bir üründe kullanılıyor.');
-  if (duplicateSlug && duplicateSlug.id !== id) throw new Error('Bu ürün adresi başka bir üründe kullanılıyor.');
+  if (duplicateSku && duplicateSku.id !== id) throw new ProductInputError('Bu SKU başka bir üründe kullanılıyor.');
+  if (duplicateSlug && duplicateSlug.id !== id) throw new ProductInputError('Bu ürün adresi başka bir üründe kullanılıyor.');
   if (result.data.categoryId) {
     const [subcategory, mainCategory] = await Promise.all([
       prisma.category.findUnique({ where: { id: result.data.categoryId }, select: { parentId: true, isActive: true } }),
@@ -141,29 +159,29 @@ export async function saveProduct(formData: FormData) {
         : Promise.resolve(null),
     ]);
     if (!subcategory?.isActive || !mainCategory?.isActive || mainCategory.parentId || subcategory.parentId !== result.data.mainCategoryId) {
-      throw new Error('Ana kategori ve alt kategori eşleşmesini kontrol edin.');
+      throw new ProductInputError('Ana kategori ve alt kategori eşleşmesini kontrol edin.');
     }
   } else if (result.data.mainCategoryId) {
-    throw new Error('Ana kategori seçildiğinde bir alt kategori de seçin.');
+    throw new ProductInputError('Ana kategori seçildiğinde bir alt kategori de seçin.');
   }
   if (result.data.brandId && !(await prisma.brand.findUnique({ where: { id: result.data.brandId, isActive: true } }))) {
-    throw new Error('Seçilen marka bulunamadı veya pasif.');
+    throw new ProductInputError('Seçilen marka bulunamadı veya pasif.');
   }
 
   const existing = id ? await prisma.product.findUnique({ where: { id }, include: { images: { orderBy: { sortOrder: 'asc' } } } }) : null;
-  if (id && !existing) throw new Error('Ürün bulunamadı.');
+  if (id && !existing) throw new ProductInputError('Ürün bulunamadı.');
   const existingImageIds = new Set(existing?.images.map((image) => image.id) ?? []);
-  if (mediaImages.some((image) => image.productImageId && !existingImageIds.has(image.productImageId))) throw new Error('Ürün görseli bu ürüne ait değil.');
+  if (mediaImages.some((image) => image.productImageId && !existingImageIds.has(image.productImageId))) throw new ProductInputError('Ürün görseli bu ürüne ait değil.');
   const assetIds = mediaImages.flatMap((image) => image.mediaAssetId ? [image.mediaAssetId] : []);
   const assets = assetIds.length ? await prisma.mediaAsset.findMany({ where: { id: { in: assetIds } } }) : [];
-  if (assets.length !== assetIds.length || assets.some((asset) => asset.productId && asset.productId !== id)) throw new Error('Yüklenen görsellerden biri bulunamadı veya başka ürüne bağlı.');
+  if (assets.length !== assetIds.length || assets.some((asset) => asset.productId && asset.productId !== id)) throw new ProductInputError('Yüklenen görsellerden biri bulunamadı veya başka ürüne bağlı.');
   const stockDelta = existing ? result.data.stockQuantity - existing.stockQuantity : result.data.stockQuantity;
   const { imageUrl: nextImageUrl, ...productFields } = result.data;
   const existingVariantIds = new Set(existing ? (await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true } })).map((variant) => variant.id) : []);
-  if (variantItems.some((item) => item.id && !existingVariantIds.has(item.id))) throw new Error('Varyant bu ürüne ait değil.');
+  if (variantItems.some((item) => item.id && !existingVariantIds.has(item.id))) throw new ProductInputError('Varyant bu ürüne ait değil.');
   if (variantSkus.length) {
     const clash = await prisma.productVariant.findFirst({ where: { sku: { in: variantSkus }, NOT: { productId: existing?.id ?? '' } }, select: { sku: true } });
-    if (clash) throw new Error(`Varyant SKU başka bir üründe kullanılıyor: ${clash.sku}`);
+    if (clash) throw new ProductInputError(`Varyant SKU başka bir üründe kullanılıyor: ${clash.sku}`);
   }
   delete productFields.mainCategoryId;
   if (productFields.pricingMode === 'QUOTE_ONLY' && productFields.regularPrice <= 0) productFields.regularPrice = 0.01;
@@ -280,7 +298,7 @@ export async function toggleProductActive(formData: FormData) {
   const admin = await requireAdmin();
   const id = String(formData.get('id') ?? '');
   const product = await prisma.product.findUnique({ where: { id }, select: { id: true, isActive: true, slug: true } });
-  if (!product) throw new Error('Ürün bulunamadı.');
+  if (!product) throw new ProductInputError('Ürün bulunamadı.');
   await prisma.$transaction([
     prisma.product.update({ where: { id }, data: { isActive: !product.isActive } }),
     prisma.auditLog.create({
@@ -294,4 +312,28 @@ export async function toggleProductActive(formData: FormData) {
     }),
   ]);
   revalidatePath('/', 'layout');
+}
+
+export async function deleteProduct(productId: string): Promise<{ ok: false; error: string }> {
+  const actor = await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
+  let deletedSlug: string | undefined;
+  try {
+    await prisma.$transaction(async (transaction) => {
+      const product = await transaction.product.findUnique({ where: { id: String(productId) }, select: { id: true, name: true, sku: true, slug: true, _count: { select: { orderItems: true } } } });
+      if (!product) throw new ProductInputError('Ürün bulunamadı.');
+      if (product._count.orderItems > 0) throw new ProductInputError('Bu ürün geçmiş siparişlerde kullanıldığı için silinemez. Bunun yerine devre dışı bırakabilirsiniz.');
+      // Sepet kalemleri Product ilişkisinde cascade değildir; görseller, varyantlar, stok ve fiyat geçmişi cascade ile silinir, medya dosyaları korunur.
+      await transaction.cartItem.deleteMany({ where: { productId: product.id } });
+      await transaction.mediaAsset.updateMany({ where: { productId: product.id }, data: { productId: null } });
+      await transaction.product.delete({ where: { id: product.id } });
+      await transaction.auditLog.create({ data: { userId: actor.id, action: 'product_deleted', entity: 'Product', entityId: product.id, metadata: JSON.stringify({ name: product.name, sku: product.sku, slug: product.slug }) } });
+      deletedSlug = product.slug;
+    });
+  } catch (error) {
+    if (error instanceof ProductInputError) return { ok: false, error: error.message };
+    console.error('Product delete failed:', error);
+    return { ok: false, error: 'Ürün silinemedi.' };
+  }
+  revalidatePath('/', 'layout');
+  redirect(`/admin/urunler?silindi=${encodeURIComponent(deletedSlug ?? '1')}`);
 }
