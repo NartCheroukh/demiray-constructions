@@ -158,10 +158,7 @@ export async function applyBulkPriceChange(input: unknown, snapshotInput: unknow
     }
     await transaction.auditLog.create({ data: { userId: actor.id, action: 'bulk_price_updated', entity: 'PriceUpdateBatch', entityId: batchId, metadata: JSON.stringify({ batchId, field: config.field, operation: config.operation, value: config.value, productCount: current.length, scope: config.scope, reason: config.reason }) } });
   }, { maxWait: 10000, timeout: 20000 });
-  revalidatePath('/urunler');
-  revalidatePath('/admin/urunler');
-  revalidatePath('/admin/fiyatlar');
-  revalidatePath('/admin/fiyatlar/gecmis');
+  revalidatePath('/', 'layout');
   return { success: true, batchId, count: productCount };
 }
 
@@ -195,7 +192,6 @@ export async function rollbackPriceBatch(batchId: string) {
     await transaction.priceUpdateBatch.update({ where: { id: batch.id }, data: { isRolledBack: true } });
     await transaction.auditLog.create({ data: { userId: actor.id, action: 'bulk_price_rolled_back', entity: 'PriceUpdateBatch', entityId: rollbackBatchId, metadata: JSON.stringify({ batchId, rollbackBatchId, productCount: batch.history.length }) } });
   }, { maxWait: 10000, timeout: 20000 });
-  revalidatePath('/urunler');
-  revalidatePath('/admin/fiyatlar/gecmis');
+  revalidatePath('/', 'layout');
   return { success: true, batchId: rollbackBatchId };
 }

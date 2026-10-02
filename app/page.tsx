@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { ArrowRight, Award, Clock3, Layers3, PackageCheck, ShieldCheck, Truck } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
+import { orderUnorderedLast } from '@/lib/product-order';
 
 export default async function HomePage() {
-  const [categories, products, productCount, stockSummary, settings] = await Promise.all([
+  const [categories, rankedProducts, productCount, stockSummary, settings] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true, parentId: null, showInNavigation: true },
       take: 6,
@@ -12,9 +13,7 @@ export default async function HomePage() {
     }),
     prisma.product.findMany({
       where: { isActive: true },
-      include: { brand: true, images: true },
-      orderBy: { createdAt: 'desc' },
-      take: 3,
+      include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } },
     }),
     prisma.product.count({ where: { isActive: true } }),
     prisma.product.aggregate({ where: { isActive: true }, _sum: { stockQuantity: true } }),
@@ -22,6 +21,7 @@ export default async function HomePage() {
       where: { key: { in: ['stat_products', 'stat_categories', 'stat_stock'] } },
     }),
   ]);
+  const products = orderUnorderedLast(rankedProducts).slice(0, 3);
   const settingValues = new Map(settings.map((setting) => [setting.key, setting.value]));
   const stats = [
     { label: 'Ürün Çeşidi', caption: 'Aktif ürün kataloğu', value: settingValues.get('stat_products') ?? String(productCount) },

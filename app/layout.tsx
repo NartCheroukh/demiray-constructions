@@ -3,6 +3,9 @@ import './globals.css';
 import Header from '@/components/store/header';
 import Footer from '@/components/store/footer';
 
+// Katalog verisi admin panelinden değiştiği için hiçbir sayfa build zamanında dondurulmaz.
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'DEMİRAY | Yapı Malzemeleri ve Profesyonel Çözümler',
   description: 'DEMİRAY, yapı malzemeleri, kontrplak, inşaat malzemeleri ve kurumsal tedarik çözümleri sunar.',

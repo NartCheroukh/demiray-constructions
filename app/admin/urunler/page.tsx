@@ -19,7 +19,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       ] } : {},
       orderBy: { updatedAt: 'desc' },
       take: 50,
-      include: { brand: true, category: { include: { parent: true } }, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] }, attributes: { orderBy: { key: 'asc' } } },
+      include: { brand: true, category: { include: { parent: true } }, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] }, attributes: { orderBy: { key: 'asc' } }, variants: { orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] } },
     }),
     prisma.product.count(),
     prisma.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),

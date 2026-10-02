@@ -19,7 +19,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
       category: true,
       images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
       attributes: true,
-      variants: { where: { isActive: true }, orderBy: { name: 'asc' } },
+      variants: { where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] },
     },
   });
 
@@ -95,10 +95,11 @@ export default async function ProductPage({ params }: { params: { slug: string }
               stock={product.stockQuantity}
               unit={product.unit}
               isDevelopmentSample={isDevelopmentSample}
+              variantType={product.variantType ?? 'Ürün Seçeneği'}
               variants={product.variants.map((variant) => ({
                 id: variant.id,
                 name: variant.name,
-                price: variant.price,
+                price: variant.salePrice ?? variant.price,
                 stock: variant.stock,
               }))}
             />

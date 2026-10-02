@@ -75,9 +75,7 @@ export async function saveCategory(formData: FormData) {
     },
   });
 
-  revalidatePath('/');
-  revalidatePath('/urunler');
-  revalidatePath('/admin/kategoriler');
+  revalidatePath('/', 'layout');
 }
 
 export async function toggleCategoryActive(formData: FormData) {
@@ -96,7 +94,5 @@ export async function toggleCategoryActive(formData: FormData) {
       },
     }),
   ]);
-  revalidatePath('/');
-  revalidatePath('/urunler');
-  revalidatePath('/admin/kategoriler');
+  revalidatePath('/', 'layout');
 }

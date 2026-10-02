@@ -1,0 +1,3 @@
+ALTER TABLE "Product" ADD COLUMN "variantType" TEXT;
+ALTER TABLE "ProductVariant" ADD COLUMN "salePrice" DOUBLE PRECISION;
+ALTER TABLE "ProductVariant" ADD COLUMN "sortOrder" INTEGER NOT NULL DEFAULT 0;

@@ -29,6 +29,7 @@ const productSchema = z.object({
   isFeatured: z.boolean(),
   isBestseller: z.boolean(),
   isNew: z.boolean(),
+  sortOrder: z.number().int().min(0).max(100000),
   mainCategoryId: z.string().optional(),
   seoTitle: z.string().trim().max(160).optional(),
   seoDescription: z.string().trim().max(320).optional(),
@@ -48,6 +49,19 @@ const mediaImagesSchema = z.array(z.object({
   sortOrder: z.number().int().min(0),
 }).refine((image) => Boolean(image.productImageId) !== Boolean(image.mediaAssetId))).max(20);
 const attributesSchema = z.array(z.object({ key: z.string().trim().min(1).max(80), value: z.string().trim().min(1).max(240) })).max(50);
+const variantsSchema = z.object({
+  enabled: z.boolean(),
+  type: z.string().trim().max(60),
+  items: z.array(z.object({
+    id: z.string().optional(),
+    name: z.string().trim().min(1).max(80),
+    sku: z.string().trim().max(80).optional(),
+    price: z.number().positive().max(100000000).nullable(),
+    salePrice: z.number().positive().max(100000000).nullable(),
+    stock: z.number().int().min(0).max(100000000),
+    isActive: z.boolean(),
+  })).max(100),
+});
 
 function textValue(formData: FormData, key: string) {
   const value = String(formData.get(key) ?? '').trim();
@@ -74,6 +88,15 @@ export async function saveProduct(formData: FormData) {
   } catch {
     throw new Error('Ürün görsellerini kontrol edin.');
   }
+  let variantInput: z.infer<typeof variantsSchema>;
+  try { variantInput = variantsSchema.parse(JSON.parse(String(formData.get('variants') ?? '{"enabled":false,"type":"","items":[]}'))); }
+  catch { throw new Error('Varyant alanlarını kontrol edin.'); }
+  const variantItems = variantInput.enabled ? variantInput.items : [];
+  if (variantInput.enabled && (!variantInput.type || variantItems.length === 0)) throw new Error('Varyant türü ve en az bir varyant girin.');
+  if (new Set(variantItems.map((item) => item.name.toLowerCase())).size !== variantItems.length) throw new Error('Varyant değerleri benzersiz olmalıdır.');
+  const variantSkus = variantItems.flatMap((item) => item.sku ? [item.sku] : []);
+  if (new Set(variantSkus).size !== variantSkus.length) throw new Error('Varyant SKU değerleri benzersiz olmalıdır.');
+  if (variantItems.some((item) => item.price !== null && item.salePrice !== null && item.salePrice > item.price)) throw new Error('Varyant indirimli fiyatı normal fiyattan yüksek olamaz.');
   if (mediaImages.filter((image) => image.isPrimary).length > 1) throw new Error('Yalnızca bir ana görsel seçilebilir.');
   if (new Set(mediaImages.map((image) => image.productImageId ?? image.mediaAssetId)).size !== mediaImages.length) throw new Error('Aynı görsel birden fazla seçilemez.');
   const result = productSchema.safeParse({
@@ -98,6 +121,7 @@ export async function saveProduct(formData: FormData) {
     isFeatured: formData.get('isFeatured') === 'on',
     isBestseller: formData.get('isBestseller') === 'on',
     isNew: formData.get('isNew') === 'on',
+    sortOrder: numberValue(formData, 'sortOrder', 0),
     mainCategoryId: textValue(formData, 'mainCategoryId'),
     seoTitle: textValue(formData, 'seoTitle'),
     seoDescription: textValue(formData, 'seoDescription'),
@@ -135,6 +159,12 @@ export async function saveProduct(formData: FormData) {
   const stockDelta = existing ? result.data.stockQuantity - existing.stockQuantity : result.data.stockQuantity;
   const oldSlug = existing?.slug;
   const { imageUrl: nextImageUrl, ...productFields } = result.data;
+  const existingVariantIds = new Set(existing ? (await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true } })).map((variant) => variant.id) : []);
+  if (variantItems.some((item) => item.id && !existingVariantIds.has(item.id))) throw new Error('Varyant bu ürüne ait değil.');
+  if (variantSkus.length) {
+    const clash = await prisma.productVariant.findFirst({ where: { sku: { in: variantSkus }, NOT: { productId: existing?.id ?? '' } }, select: { sku: true } });
+    if (clash) throw new Error(`Varyant SKU başka bir üründe kullanılıyor: ${clash.sku}`);
+  }
   delete productFields.mainCategoryId;
   if (productFields.pricingMode === 'QUOTE_ONLY' && productFields.regularPrice <= 0) productFields.regularPrice = 0.01;
 
@@ -151,6 +181,7 @@ export async function saveProduct(formData: FormData) {
       categoryId: result.data.categoryId ?? null,
       seoTitle: result.data.seoTitle ?? null,
       seoDescription: result.data.seoDescription ?? null,
+      variantType: variantInput.enabled ? variantInput.type : null,
     };
     const product = existing
       ? await transaction.product.update({ where: { id }, data })
@@ -191,6 +222,18 @@ export async function saveProduct(formData: FormData) {
     }
     await transaction.productAttribute.deleteMany({ where: { productId: product.id } });
     if (attributes.length) await transaction.productAttribute.createMany({ data: attributes.map((attribute) => ({ ...attribute, productId: product.id })) });
+    const keptVariantIds = variantItems.flatMap((item) => item.id ? [item.id] : []);
+    const droppedVariants = await transaction.productVariant.findMany({ where: { productId: product.id, id: { notIn: keptVariantIds } }, select: { id: true, _count: { select: { cartItems: true } } } });
+    // Sepette geçmişi olan varyant silinmez, pasife alınır.
+    const deletable = droppedVariants.filter((variant) => variant._count.cartItems === 0 && variantInput.enabled).map((variant) => variant.id);
+    const deactivate = droppedVariants.filter((variant) => !deletable.includes(variant.id)).map((variant) => variant.id);
+    if (deletable.length) await transaction.productVariant.deleteMany({ where: { id: { in: deletable } } });
+    if (deactivate.length) await transaction.productVariant.updateMany({ where: { id: { in: deactivate } }, data: { isActive: false } });
+    for (const [index, item] of variantItems.entries()) {
+      const variantData = { name: item.name, sku: item.sku || null, price: item.price, salePrice: item.salePrice, stock: item.stock, isActive: item.isActive, sortOrder: index + 1 };
+      if (item.id) await transaction.productVariant.update({ where: { id: item.id }, data: variantData });
+      else await transaction.productVariant.create({ data: { ...variantData, productId: product.id } });
+    }
     if (stockDelta !== 0) {
       await transaction.inventoryMovement.create({
         data: {
@@ -213,11 +256,7 @@ export async function saveProduct(formData: FormData) {
     });
   });
 
-  revalidatePath('/');
-  revalidatePath('/urunler');
-  revalidatePath(`/urun/${result.data.slug}`);
-  if (oldSlug && oldSlug !== result.data.slug) revalidatePath(`/urun/${oldSlug}`);
-  revalidatePath('/admin/urunler');
+  revalidatePath('/', 'layout');
 }
 
 export async function toggleProductActive(formData: FormData) {
@@ -237,8 +276,5 @@ export async function toggleProductActive(formData: FormData) {
       },
     }),
   ]);
-  revalidatePath('/');
-  revalidatePath('/urunler');
-  revalidatePath(`/urun/${product.slug}`);
-  revalidatePath('/admin/urunler');
+  revalidatePath('/', 'layout');
 }

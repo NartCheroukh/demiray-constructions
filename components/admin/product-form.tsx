@@ -4,13 +4,14 @@ import { saveProduct } from '@/app/admin/urunler/actions';
 import ProductImageManager, { type InitialProductImage } from '@/components/admin/product-image-manager';
 import ProductCategoryFields from '@/components/admin/product-category-fields';
 import ProductAttributeEditor from '@/components/admin/product-attribute-editor';
+import ProductVariantEditor, { type InitialVariant } from '@/components/admin/product-variant-editor';
 
 type EditableProduct = Pick<Product,
   'id' | 'name' | 'slug' | 'sku' | 'barcode' | 'shortDescription' | 'description' |
   'regularPrice' | 'pricingMode' | 'salePrice' | 'costPrice' | 'vatRate' | 'stockQuantity' | 'unit' |
   'lowStockThreshold' | 'brandId' | 'categoryId' | 'isActive' | 'isFeatured' |
-  'isBestseller' | 'isNew' | 'seoTitle' | 'seoDescription'
-> & { images?: InitialProductImage[]; attributes?: Array<{ key: string; value: string }>; imageUrl?: string };
+  'isBestseller' | 'isNew' | 'sortOrder' | 'variantType' | 'seoTitle' | 'seoDescription'
+> & { images?: InitialProductImage[]; variants?: InitialVariant[]; attributes?: Array<{ key: string; value: string }>; imageUrl?: string };
 
 export default function ProductForm({
   product,
@@ -56,6 +57,7 @@ export default function ProductForm({
       <label>Stok{isDevelopmentSample ? ' (resmi stok)' : ''}<input name="stockQuantity" type="number" min="0" step="1" defaultValue={isDevelopmentSample ? '' : product?.stockQuantity ?? 0} /></label>
       <label>Kritik Stok Eşiği<input name="lowStockThreshold" type="number" min="0" step="1" defaultValue={product?.lowStockThreshold ?? 5} /></label>
       <label>Birim<input name="unit" defaultValue={product?.unit ?? 'adet'} required maxLength={24} /></label>
+      <div className="admin-product-wide"><span className="admin-form-section-label">VARYANTLAR</span><ProductVariantEditor initialType={product?.variantType} initialVariants={product?.variants} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">GÖRSELLER</span><ProductImageManager initialImages={product?.images?.map((image) => ({ ...image, mediaAssetId: null }))} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">AÇIKLAMA</span></div>
       <label className="admin-product-wide">Kısa Açıklama<input name="shortDescription" defaultValue={product?.shortDescription ?? ''} maxLength={500} /></label>
@@ -65,6 +67,7 @@ export default function ProductForm({
       <label className="admin-product-wide">SEO Başlığı<input name="seoTitle" defaultValue={product?.seoTitle ?? ''} maxLength={160} /></label>
       <label className="admin-product-wide">SEO Açıklaması<textarea name="seoDescription" defaultValue={product?.seoDescription ?? ''} rows={2} maxLength={320} /></label>
       <div className="admin-product-wide"><span className="admin-form-section-label">DURUM</span></div>
+      <label>Sıra<input name="sortOrder" type="number" min="0" step="1" defaultValue={product?.sortOrder ?? 0} /></label>
       <div className="admin-product-flags">
         <label><input name="isActive" type="checkbox" defaultChecked={product?.isActive ?? true} /> Aktif</label>
         <label><input name="isFeatured" type="checkbox" defaultChecked={product?.isFeatured ?? false} /> Vitrin</label>

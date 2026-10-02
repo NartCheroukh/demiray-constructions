@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
+import { orderUnorderedLast } from '@/lib/product-order';
 import { buildCategoryTree, findCategoryPathById, getCategoryAndDescendantIds, getCategoryHref, type CategoryNode } from '@/lib/categories';
 
 export type CatalogSearchParams = {
@@ -129,10 +130,13 @@ export default async function CatalogPage({
       ],
     } : {}),
   };
-  const [products, resultCount] = await Promise.all([
-    prisma.product.findMany({ where, include: { brand: true, images: true }, orderBy: { createdAt: 'desc' }, take: 24 }),
+  const [ranked, resultCount] = await Promise.all([
+    prisma.product.findMany({ where, select: { id: true, sortOrder: true, createdAt: true } }),
     prisma.product.count({ where }),
   ]);
+  const pageIds = orderUnorderedLast(ranked).slice(0, 24).map((item) => item.id);
+  const loaded = await prisma.product.findMany({ where: { id: { in: pageIds } }, include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } } });
+  const products = pageIds.flatMap((id) => loaded.filter((product) => product.id === id));
   const title = selectedCategory?.name ?? (query ? 'Arama Sonuçları' : 'Ürünler');
   const filterProps = {
     categories: categoryTree,

@@ -218,6 +218,8 @@ model Product {
   seoTitle          String?
   seoDescription    String?
   views             Int               @default(0)
+  sortOrder         Int               @default(0)
+  variantType       String?
   brandId           String?
   categoryId        String?
   brand             Brand?            @relation(fields: [brandId], references: [id])
@@ -239,6 +241,7 @@ model Product {
   @@index([categoryId])
   @@index([slug])
   @@index([isActive])
+  @@index([categoryId, sortOrder])
 }
 
 model ProductImage {
@@ -337,8 +340,10 @@ model ProductVariant {
   name        String
   sku         String?
   price       Float?
+  salePrice   Float?
   stock       Int      @default(0)
   isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
   product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
   cartItems   CartItem[]
 

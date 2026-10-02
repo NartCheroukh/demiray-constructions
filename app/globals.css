@@ -1066,3 +1066,30 @@ body { overflow-x: hidden; }
   .admin-metric strong { font-size: 16px; }
   .admin-dashboard-lower { grid-template-columns: 1fr; }
 }
+
+.admin-order-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.admin-order-tabs a { padding: 7px 11px; border: 1px solid var(--border); color: #a5a49c; font-size: 9px; }
+.admin-order-tabs a:hover, .admin-order-tabs a.is-active { border-color: var(--gold-border); color: var(--primary-strong); background: var(--gold-soft); }
+.admin-order-list { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.admin-order-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); background: #0b0b0a; cursor: grab; }
+.admin-order-item.is-dragging { border-color: var(--primary); opacity: 0.6; }
+.admin-order-grip { color: #65645e; }
+.admin-order-number { min-width: 22px; color: var(--primary-strong); font-size: 12px; font-weight: 800; }
+.admin-order-thumb { width: 40px; height: 40px; flex: 0 0 auto; object-fit: cover; border: 1px solid var(--border); background: #151514; }
+.admin-order-name { display: grid; min-width: 0; flex: 1; gap: 2px; color: #e8e7e2; font-size: 10px; }
+.admin-order-name small { color: #696861; font-size: 8px; }
+.admin-order-buttons { display: flex; gap: 4px; }
+.admin-order-buttons button { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--border); background: transparent; color: var(--primary); cursor: pointer; }
+.admin-order-buttons button:disabled { opacity: 0.3; cursor: default; }
+.admin-order-footer { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: #a5a49c; font-size: 9px; }
+.admin-order-footer .admin-action-button:disabled { opacity: 0.45; cursor: default; }
+.admin-order-item.is-inactive { opacity: 0.6; }
+.admin-order-subcategories { margin-top: 12px; }
+.admin-order-subcategories summary { cursor: pointer; color: var(--primary); font-size: 9px; }
+.admin-variant-editor { display: grid; gap: 10px; margin-top: 8px; }
+.admin-variant-toggle { display: flex; align-items: center; gap: 8px; color: #e8e7e2; font-size: 10px; }
+.admin-variant-type { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-variant-table { display: grid; gap: 5px; overflow-x: auto; }
+.admin-variant-row { display: grid; grid-template-columns: minmax(90px, 1.2fr) minmax(100px, 1.2fr) 90px 90px 70px 44px 110px 34px; align-items: center; gap: 6px; min-width: 700px; }
+.admin-variant-head { color: #65645e; font-size: 7px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.admin-variant-remove { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid var(--border); background: transparent; color: #c0594f; cursor: pointer; }
