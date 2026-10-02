@@ -157,7 +157,6 @@ export async function saveProduct(formData: FormData) {
   const assets = assetIds.length ? await prisma.mediaAsset.findMany({ where: { id: { in: assetIds } } }) : [];
   if (assets.length !== assetIds.length || assets.some((asset) => asset.productId && asset.productId !== id)) throw new Error('Yüklenen görsellerden biri bulunamadı veya başka ürüne bağlı.');
   const stockDelta = existing ? result.data.stockQuantity - existing.stockQuantity : result.data.stockQuantity;
-  const oldSlug = existing?.slug;
   const { imageUrl: nextImageUrl, ...productFields } = result.data;
   const existingVariantIds = new Set(existing ? (await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true } })).map((variant) => variant.id) : []);
   if (variantItems.some((item) => item.id && !existingVariantIds.has(item.id))) throw new Error('Varyant bu ürüne ait değil.');

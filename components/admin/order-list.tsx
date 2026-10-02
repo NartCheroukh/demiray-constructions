@@ -15,7 +15,6 @@ export default function OrderList({ parentId, items, saveLabel, onSave }: {
   const router = useRouter();
   const [list, setList] = useState(items);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dirty, setDirty] = useState(false);
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
 
@@ -24,7 +23,6 @@ export default function OrderList({ parentId, items, saveLabel, onSave }: {
     const next = [...list];
     next.splice(to, 0, next.splice(from, 1)[0]);
     setList(next);
-    setDirty(true);
     setMessage('');
   }
 
@@ -33,7 +31,6 @@ export default function OrderList({ parentId, items, saveLabel, onSave }: {
     startTransition(async () => {
       try {
         await onSave({ parentId, ids: list.map((item) => item.id) });
-        setDirty(false);
         setMessage('Sıralama kaydedildi.');
         router.refresh();
       } catch (error) {
