@@ -3,7 +3,8 @@ import { requireAdmin } from '@/lib/admin-access';
 import { prisma } from '@/lib/prisma';
 import { orderUnorderedLast } from '@/lib/product-order';
 import OrderList from '@/components/admin/order-list';
-import { saveProductOrder, saveSubcategoryOrder } from './actions';
+import ProductOrderManager from '@/components/admin/product-order-manager';
+import { moveProductsToCategory, saveProductOrder, saveSubcategoryOrder } from './actions';
 
 export default async function OrderingPage({ searchParams }: { searchParams: { ana?: string; alt?: string } }) {
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
@@ -13,9 +14,11 @@ export default async function OrderingPage({ searchParams }: { searchParams: { a
   const child = children.find((item) => item.id === searchParams.alt) ?? children[0];
   const productRows = child ? await prisma.product.findMany({
     where: { categoryId: child.id },
-    select: { id: true, name: true, sortOrder: true, createdAt: true, isActive: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1, select: { url: true } } },
+    select: { id: true, name: true, sku: true, sortOrder: true, createdAt: true, isActive: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }], take: 1, select: { url: true } } },
   }) : [];
   const products = orderUnorderedLast(productRows);
+  const activeCategories = await prisma.category.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true, parentId: true } });
+  const categoryOptions = activeCategories.filter((category) => !category.parentId).map((category) => ({ id: category.id, name: category.name, children: activeCategories.filter((item) => item.parentId === category.id).map((item) => ({ id: item.id, name: item.name })) }));
 
   return (
     <div className="admin-dashboard">
@@ -45,7 +48,7 @@ export default async function OrderingPage({ searchParams }: { searchParams: { a
         <section className="admin-panel">
           <header className="admin-panel-heading"><div><h2>3. Ürün Sırası — {child.name}</h2><p>{products.length} ürün. Sürükleyin veya ↑ ↓ ile taşıyın, sonra kaydedin.</p></div></header>
           {products.length ? (
-            <OrderList key={child.id + products.map((product) => product.id).sort().join()} parentId={child.id} saveLabel="Sıralamayı Kaydet" onSave={saveProductOrder} items={products.map((product) => ({ id: product.id, name: product.name, thumb: product.images[0]?.url ?? null, badge: product.isActive ? 'Aktif' : 'Pasif', inactive: !product.isActive }))} />
+            <ProductOrderManager key={child.id} categoryId={child.id} mainId={main!.id} mainName={main!.name} subName={child.name} categoryOptions={categoryOptions} onSaveOrder={saveProductOrder} onMove={moveProductsToCategory} items={products.map((product) => ({ id: product.id, name: product.name, sku: product.sku, thumb: product.images[0]?.url ?? null, isActive: product.isActive }))} />
           ) : <p className="admin-empty-state">Bu kategoride ürün yok.</p>}
         </section>
       )}

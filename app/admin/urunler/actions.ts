@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-access';
 import { slugify } from '@/lib/utils';
+import { nextSortOrder, normalizeCategoryOrder } from '@/lib/catalog-order';
 
 const productSchema = z.object({
   name: z.string().trim().min(2).max(180),
@@ -168,8 +169,12 @@ export async function saveProduct(formData: FormData) {
   if (productFields.pricingMode === 'QUOTE_ONLY' && productFields.regularPrice <= 0) productFields.regularPrice = 0.01;
 
   await prisma.$transaction(async (transaction) => {
+    const nextCategoryId = result.data.categoryId ?? null;
+    const categoryChanged = Boolean(existing) && (existing!.categoryId ?? null) !== nextCategoryId;
+    const movedSortOrder = categoryChanged ? (nextCategoryId ? await nextSortOrder(transaction, nextCategoryId) : 0) : undefined;
     const data = {
       ...productFields,
+      ...(movedSortOrder === undefined ? {} : { sortOrder: movedSortOrder }),
       slug: result.data.slug || slugify(result.data.name),
       barcode: result.data.barcode ?? null,
       shortDescription: result.data.shortDescription ?? null,
@@ -185,6 +190,19 @@ export async function saveProduct(formData: FormData) {
     const product = existing
       ? await transaction.product.update({ where: { id }, data })
       : await transaction.product.create({ data });
+
+    if (existing && categoryChanged) {
+      if (existing.categoryId) await normalizeCategoryOrder(transaction, existing.categoryId);
+      await transaction.auditLog.create({
+        data: {
+          userId: admin.id,
+          action: 'PRODUCT_CATEGORY_CHANGED',
+          entity: 'Product',
+          entityId: product.id,
+          metadata: JSON.stringify({ productId: product.id, productName: product.name, oldCategoryId: existing.categoryId, newCategoryId: nextCategoryId, oldSortOrder: existing.sortOrder, newSortOrder: product.sortOrder, source: 'product_form' }),
+        },
+      });
+    }
 
     if (existing) {
       const changedPrices = (['regularPrice', 'salePrice', 'costPrice'] as const).flatMap((field) => {
