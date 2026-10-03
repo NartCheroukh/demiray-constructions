@@ -23,7 +23,7 @@ const categoryTree: CategoryDefinition[] = [
     ],
   },
   {
-    name: 'İnce İşçilik Malzemesi', slug: 'ince-iscilik-malzemesi', children: [
+    name: 'İnce İnşaat Malzemesi', slug: 'ince-iscilik-malzemesi', children: [
       { name: '2 - Mantolama Malzemeleri', slug: 'mantolama-malzemeleri', products: ['Taş Yünü', 'EPS', 'XPS'] },
       { name: '3 - Kaplama Malzemeleri', slug: 'kaplama-malzemeleri', products: ['Fiber Sement', 'Tuğla', 'EPS', 'XPS', 'Söve', 'Fuga', 'Seramik', 'Kompozit'] },
       { name: '4 - Alçı Boya Malzemeleri', slug: 'alci-boya-malzemeleri', legacySlugs: ['4-alc-boya-malzemeleri'], products: ['Alçı Sıva', 'Kaba Alçı', 'Saten Alçı', 'Bordex', 'Dış Cephe Boyası'] },
