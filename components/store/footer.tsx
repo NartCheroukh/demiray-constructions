@@ -16,7 +16,7 @@ export default async function Footer() {
           <div className="footer-brand-column">
             <Link href="/" className="brand-lockup footer-brand">
               <span className="brand-mark"><HardHat size={18} strokeWidth={1.5} /></span>
-              <span><span className="brand-name block">DEMİRAY</span><span className="brand-subtitle block">CONSTRUCTION</span></span>
+              <span><span className="brand-name block">DEMİRAY</span><span className="brand-subtitle block">TEDARİK.COM</span></span>
             </Link>
             <p>İnşaat malzemeleri, hırdavat ve çelik profiller için premium tedarik noktanız.</p>
           </div>
@@ -47,7 +47,7 @@ export default async function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 {settingValues.get('company_name') ?? 'Demiray Construction'} — Tüm hakları saklıdır.</span>
+          <span>© 2026 {settingValues.get('company_name') ?? 'Demiraytedarik.com'} — Tüm hakları saklıdır.</span>
           <span className="footer-keywords">İnşaat · Çelik · Hırdavat · Dekorasyon</span>
         </div>
       </div>

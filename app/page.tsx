@@ -41,7 +41,7 @@ export default async function HomePage() {
         <div className="container-shell hero-grid">
           <div className="hero-copy">
             <p className="eyebrow"><span />Premium İnşaat Tedariki</p>
-            <h1><span>Demiray</span><strong>Construction</strong></h1>
+            <h1><span>Demiray</span><strong>tedarik.com</strong></h1>
             <p className="hero-description">
               Gelin inşaat sürecinizi baştan sona beraber yürütelim. İhtiyacınız olan tüm malzemeleri şeffaf, hızlı ve güven içinde beraber tedarik edelim.
             </p>

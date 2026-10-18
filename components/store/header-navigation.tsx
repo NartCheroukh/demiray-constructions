@@ -115,11 +115,11 @@ export default function HeaderNavigation({ categories, accountUser }: { categori
     <header className="site-header" ref={headerRef}>
       <div className="header-shell">
         <div className="site-header-row">
-          <Link href="/" className="brand-lockup" aria-label="DEMİRAY Construction ana sayfa" onClick={closeMenus}>
+          <Link href="/" className="brand-lockup" aria-label="Demiraytedarik.com ana sayfa" onClick={closeMenus}>
             <span className="brand-mark"><HardHat size={18} strokeWidth={1.5} /></span>
             <span>
               <span className="brand-name block">DEMİRAY</span>
-              <span className="brand-subtitle block">CONSTRUCTION</span>
+              <span className="brand-subtitle block">TEDARİK.COM</span>
             </span>
           </Link>
 

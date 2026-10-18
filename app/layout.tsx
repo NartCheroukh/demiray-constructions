@@ -7,8 +7,8 @@ import Footer from '@/components/store/footer';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'DEMİRAY | Yapı Malzemeleri ve Profesyonel Çözümler',
-  description: 'DEMİRAY, yapı malzemeleri, kontrplak, inşaat malzemeleri ve kurumsal tedarik çözümleri sunar.',
+  title: 'Demiraytedarik.com | Yapı Malzemeleri ve Profesyonel Çözümler',
+  description: 'Demiraytedarik.com, yapı malzemeleri, kontrplak, inşaat malzemeleri ve kurumsal tedarik çözümleri sunar.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

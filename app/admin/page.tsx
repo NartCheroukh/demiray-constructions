@@ -61,7 +61,7 @@ export default async function AdminDashboardPage() {
   return (
     <div className="admin-dashboard">
       <header className="admin-page-heading">
-        <div><p className="eyebrow"><span />DEMİRAY CONSTRUCTION</p><h1>Dashboard</h1></div>
+        <div><p className="eyebrow"><span />DEMİRAYTEDARİK.COM</p><h1>Dashboard</h1></div>
         <span>{now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
       </header>
       <section className="admin-metrics" aria-label="İşletme özeti">

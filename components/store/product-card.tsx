@@ -27,7 +27,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         />
       </Link>
       <div className="product-card-body">
-        <div className="product-card-brand">{isDevelopmentSample ? 'GELİŞTİRME ÖRNEĞİ' : product.brand?.name ?? 'DEMİRAY CONSTRUCTION'}</div>
+        <div className="product-card-brand">{isDevelopmentSample ? 'GELİŞTİRME ÖRNEĞİ' : product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</div>
         <Link href={`/urun/${product.slug}`} className="product-card-name">{product.name}</Link>
         <div className="product-card-price-row">
           <div>

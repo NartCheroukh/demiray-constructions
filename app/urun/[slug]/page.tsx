@@ -81,7 +81,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
         <section className="product-information">
           <p className="detail-category">{product.category?.name ?? 'İnşaat Malzemeleri'}</p>
           <h1>{product.name}</h1>
-          <p className="detail-brand">Marka: <strong>{isDevelopmentSample ? 'Bilgi bekleniyor' : product.brand?.name ?? 'DEMİRAY Construction'}</strong><span>SKU: {product.sku}</span></p>
+          <p className="detail-brand">Marka: <strong>{isDevelopmentSample ? 'Bilgi bekleniyor' : product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</strong><span>SKU: {product.sku}</span></p>
           <div className="detail-divider" />
           {product.pricingMode === 'QUOTE_ONLY' ? (
             <>

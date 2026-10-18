@@ -155,7 +155,7 @@ async function main() {
 
   const settings = [
     { key: 'site_name', value: 'DEMİRAY' },
-    { key: 'company_name', value: 'DEMİRAY Yapı Malzemeleri' },
+    { key: 'company_name', value: 'Demiraytedarik.com' },
     { key: 'email', value: 'info@demiray.com.tr' },
     { key: 'phone', value: '+90 212 555 12 34' },
     { key: 'whatsapp', value: '+905555555555' },

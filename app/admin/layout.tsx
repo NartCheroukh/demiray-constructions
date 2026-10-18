@@ -30,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <aside className="admin-sidebar">
         <Link href="/admin" className="admin-sidebar-brand">
           <span className="brand-mark"><span>D</span></span>
-          <span><strong>DEMİRAY</strong><small>CONSTRUCTION · ADMIN</small></span>
+          <span><strong>DEMİRAY</strong><small>TEDARİK.COM · ADMIN</small></span>
         </Link>
         <nav className="admin-sidebar-nav" aria-label="Yönetim menüsü">
           <span className="admin-nav-label">YÖNETİM</span>

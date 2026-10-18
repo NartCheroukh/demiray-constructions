@@ -35,7 +35,7 @@ export default function AdminLoginForm({ callbackUrl, initialError }: { callback
       <section className="admin-login-panel">
         <div className="admin-login-brand">
           <span className="brand-mark"><HardHat size={20} strokeWidth={1.5} /></span>
-          <span><strong>DEMİRAY</strong><small>CONSTRUCTION · YÖNETİM</small></span>
+          <span><strong>DEMİRAY</strong><small>TEDARİK.COM · YÖNETİM</small></span>
         </div>
         <p className="eyebrow"><span />Güvenli Yönetici Girişi</p>
         <h1>Yönetim paneli</h1>
