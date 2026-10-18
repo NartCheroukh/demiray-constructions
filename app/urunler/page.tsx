@@ -134,9 +134,9 @@ export default async function CatalogPage({
     prisma.product.findMany({ where, select: { id: true, sortOrder: true, createdAt: true } }),
     prisma.product.count({ where }),
   ]);
-  const pageIds = orderUnorderedLast(ranked).slice(0, 24).map((item) => item.id);
-  const loaded = await prisma.product.findMany({ where: { id: { in: pageIds } }, include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } } });
-  const products = pageIds.flatMap((id) => loaded.filter((product) => product.id === id));
+  const orderedIds = orderUnorderedLast(ranked).map((item) => item.id);
+  const loaded = await prisma.product.findMany({ where: { id: { in: orderedIds } }, include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } } });
+  const products = orderedIds.flatMap((id) => loaded.filter((product) => product.id === id));
   const title = selectedCategory?.name ?? (query ? 'Arama Sonuçları' : 'Ürünler');
   const filterProps = {
     categories: categoryTree,
