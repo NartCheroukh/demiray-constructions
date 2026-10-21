@@ -58,7 +58,9 @@ function CategoryBranch({
 }
 
 function getCategoryHref(path: CategoryNode[]) {
-  return `/kategori/${path.map((category) => category.slug).join('/')}`;
+  const slugs = path.map((category) => category.slug);
+  if (slugs[0] === 'is-guvenligi-ekipmanlari') slugs.unshift('hirdavat');
+  return `/kategori/${slugs.join('/')}`;
 }
 
 export default function HeaderNavigation({ categories, accountUser }: { categories: CategoryNode[]; accountUser: { name: string | null; role: string } | null }) {

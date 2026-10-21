@@ -14,13 +14,24 @@ export default async function Header() {
     getServerSession(authOptions),
   ]);
   const categoryTree = buildCategoryTree(categories);
-  const safetyCategory = categoryTree.find((category) => category.slug === 'is-guvenligi-malzemeleri');
-  if (safetyCategory) {
+  const hardwareCategory = categoryTree.find((category) => category.slug === 'hirdavat');
+  const promotedSafetyCategory = categoryTree.find((category) => category.slug === 'is-guvenligi-ekipmanlari')
+    ?? hardwareCategory?.children.find((category) => category.slug === 'is-guvenligi-ekipmanlari');
+  if (promotedSafetyCategory) {
+    if (hardwareCategory) {
+      hardwareCategory.children = hardwareCategory.children.filter((category) => category.id !== promotedSafetyCategory.id);
+    }
     const constructionCategory = categoryTree.find((category) => category.slug === 'kaba-insaat-malzemesi');
     const otherCategories = categoryTree.filter((category) =>
-      category !== safetyCategory && category !== constructionCategory,
+      category.id !== promotedSafetyCategory.id && category !== constructionCategory,
     );
-    categoryTree.splice(0, categoryTree.length, safetyCategory, ...(constructionCategory ? [constructionCategory] : []), ...otherCategories);
+    categoryTree.splice(
+      0,
+      categoryTree.length,
+      promotedSafetyCategory,
+      ...(constructionCategory ? [constructionCategory] : []),
+      ...otherCategories,
+    );
   }
 
   return (
