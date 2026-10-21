@@ -13,7 +13,15 @@ export default async function Header() {
     }),
     getServerSession(authOptions),
   ]);
-  const categoryTree = buildCategoryTree(categories).filter((category) => category.children.length > 0);
+  const categoryTree = buildCategoryTree(categories);
+  const safetyCategory = categoryTree.find((category) => category.slug === 'is-guvenligi-malzemeleri');
+  if (safetyCategory) {
+    const constructionCategory = categoryTree.find((category) => category.slug === 'kaba-insaat-malzemesi');
+    const otherCategories = categoryTree.filter((category) =>
+      category !== safetyCategory && category !== constructionCategory,
+    );
+    categoryTree.splice(0, categoryTree.length, safetyCategory, ...(constructionCategory ? [constructionCategory] : []), ...otherCategories);
+  }
 
   return (
     <>

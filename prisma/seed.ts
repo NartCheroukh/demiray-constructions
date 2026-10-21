@@ -13,6 +13,12 @@ type CategoryDefinition = {
 
 const categoryTree: CategoryDefinition[] = [
   {
+    name: 'İş Güvenliği Malzemeleri', slug: 'is-guvenligi-malzemeleri', children: [
+      { name: 'Çalışan Güvenliği', slug: 'calisan-guvenligi' },
+      { name: 'Çevre Güvenliği', slug: 'cevre-guvenligi' },
+    ],
+  },
+  {
     name: 'Kaba İnşaat Malzemesi', slug: 'kaba-insaat-malzemesi', legacySlugs: ['kontrplak'], children: [
       {
         name: 'Kalıp Malzemeleri', slug: 'kalip-malzemeleri', legacySlugs: ['kalip-kontrplagi'],
