@@ -21,7 +21,7 @@ export default async function HomePage() {
       orderBy: { sortOrder: 'asc' },
     }),
     prisma.product.findMany({
-      where: { isActive: true },
+      where: { isActive: true, isFeatured: true },
       include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } },
     }),
     prisma.product.count({ where: { isActive: true } }),
@@ -30,7 +30,7 @@ export default async function HomePage() {
       where: { key: { in: ['stat_products', 'stat_categories', 'stat_stock'] } },
     }),
   ]);
-  const products = orderUnorderedLast(rankedProducts).slice(0, 3);
+  const products = orderUnorderedLast(rankedProducts);
   const settingValues = new Map(settings.map((setting) => [setting.key, setting.value]));
   const stats = [
     { label: 'Ürün Çeşidi', caption: 'Aktif ürün kataloğu', value: settingValues.get('stat_products') ?? String(productCount) },

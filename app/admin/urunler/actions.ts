@@ -283,6 +283,7 @@ async function saveProductInternal(formData: FormData) {
   });
 
   revalidatePath('/', 'layout');
+  revalidatePath('/', 'page');
 }
 
 export async function toggleProductActive(formData: FormData) {
