@@ -14,12 +14,9 @@ export default async function Header() {
     getServerSession(authOptions),
   ]);
   const categoryTree = buildCategoryTree(categories);
-  const canonicalSafetyCategory = categoryTree.find((category) => category.slug === 'is-guvenligi-ekipmanlar');
-  const hardwareCategory = categoryTree.find((category) => category.slug === 'hirdavat');
-  if (canonicalSafetyCategory && hardwareCategory) {
-    hardwareCategory.children = hardwareCategory.children.filter(
-      (category) => category.slug !== 'is-guvenligi-ekipmanlari',
-    );
+  const safetyCategoryIndex = categoryTree.findIndex((category) => category.slug === 'is-guvenligi-ekipmanlari');
+  if (safetyCategoryIndex > 0) {
+    categoryTree.unshift(categoryTree.splice(safetyCategoryIndex, 1)[0]);
   }
 
   return (

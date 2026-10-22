@@ -23,7 +23,7 @@ export default async function CategoryRoute({ params, searchParams }: {
       }
     }
     const queryString = query.toString();
-    permanentRedirect(`/kategori/is-guvenligi-ekipmanlar/cal-san-guvenligi${queryString ? `?${queryString}` : ''}`);
+    permanentRedirect(`/kategori/is-guvenligi-ekipmanlari${queryString ? `?${queryString}` : ''}`);
   }
 
   const categories = await prisma.category.findMany({

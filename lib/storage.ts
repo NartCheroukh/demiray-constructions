@@ -1,4 +1,4 @@
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export type StoredImage = { storageKey: string; url: string };
@@ -30,6 +30,16 @@ class LocalStorageAdapter implements StorageAdapter {
     await unlink(path.join(this.root, key)).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error;
     });
+  }
+
+  async get(key: string) {
+    if (!/^[a-f0-9-]+\.webp$/.test(key)) return null;
+    try {
+      return { bytes: await readFile(path.join(this.root, key)), contentType: 'image/webp' };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
   }
 }
 
@@ -70,7 +80,9 @@ class NetlifyBlobStorageAdapter implements StorageAdapter {
 
 let adapter: StorageAdapter | undefined;
 export function getStorage(): StorageAdapter {
-  const driver = process.env.STORAGE_DRIVER ?? (process.env.NODE_ENV === 'production' ? '' : 'local');
+  const driver = process.env.NETLIFY === 'true'
+    ? 'netlify-blobs'
+    : process.env.STORAGE_DRIVER ?? (process.env.NODE_ENV === 'production' ? '' : 'local');
   if (!driver) throw new Error('STORAGE_DRIVER must be configured in production.');
   if (driver === 'local') {
     adapter ??= new LocalStorageAdapter();
