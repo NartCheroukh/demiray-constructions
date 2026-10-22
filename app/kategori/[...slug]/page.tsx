@@ -1,15 +1,48 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import CatalogPage from '@/app/urunler/page';
 import { prisma } from '@/lib/prisma';
 import { buildCategoryTree, findCategoryPath } from '@/lib/categories';
 
-export default async function CategoryRoute({ params }: { params: { slug: string[] } }) {
+function firstQueryValue(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function CategoryRoute({ params, searchParams }: {
+  params: { slug: string[] };
+  searchParams?: Record<string, string | string[] | undefined>;
+}) {
+  if (
+    params.slug.length === 2 &&
+    params.slug[0] === 'hirdavat' &&
+    params.slug[1] === 'is-guvenligi-ekipmanlari'
+  ) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams ?? {})) {
+      for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+        query.append(key, item);
+      }
+    }
+    const queryString = query.toString();
+    permanentRedirect(`/kategori/is-guvenligi-ekipmanlar/cal-san-guvenligi${queryString ? `?${queryString}` : ''}`);
+  }
+
   const categories = await prisma.category.findMany({
     where: { isActive: true },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   });
-  const categoryPath = findCategoryPath(buildCategoryTree(categories), params.slug);
+  const categoryTree = buildCategoryTree(categories);
+
+  const categoryPath = findCategoryPath(categoryTree, params.slug);
   if (!categoryPath) notFound();
 
-  return CatalogPage({ searchParams: { kategori: categoryPath[categoryPath.length - 1].slug } });
+  return CatalogPage({
+    searchParams: {
+      ...Object.fromEntries(
+        ['q', 'marka', 'min', 'max', 'stok']
+          .map((key) => [key, firstQueryValue(searchParams?.[key])] as const)
+          .filter((entry): entry is readonly [string, string] => entry[1] !== undefined),
+      ),
+      kategori: categoryPath[categoryPath.length - 1].slug,
+    },
+  });
 }

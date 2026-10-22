@@ -14,23 +14,11 @@ export default async function Header() {
     getServerSession(authOptions),
   ]);
   const categoryTree = buildCategoryTree(categories);
+  const canonicalSafetyCategory = categoryTree.find((category) => category.slug === 'is-guvenligi-ekipmanlar');
   const hardwareCategory = categoryTree.find((category) => category.slug === 'hirdavat');
-  const promotedSafetyCategory = categoryTree.find((category) => category.slug === 'is-guvenligi-ekipmanlari')
-    ?? hardwareCategory?.children.find((category) => category.slug === 'is-guvenligi-ekipmanlari');
-  if (promotedSafetyCategory) {
-    if (hardwareCategory) {
-      hardwareCategory.children = hardwareCategory.children.filter((category) => category.id !== promotedSafetyCategory.id);
-    }
-    const constructionCategory = categoryTree.find((category) => category.slug === 'kaba-insaat-malzemesi');
-    const otherCategories = categoryTree.filter((category) =>
-      category.id !== promotedSafetyCategory.id && category !== constructionCategory,
-    );
-    categoryTree.splice(
-      0,
-      categoryTree.length,
-      promotedSafetyCategory,
-      ...(constructionCategory ? [constructionCategory] : []),
-      ...otherCategories,
+  if (canonicalSafetyCategory && hardwareCategory) {
+    hardwareCategory.children = hardwareCategory.children.filter(
+      (category) => category.slug !== 'is-guvenligi-ekipmanlari',
     );
   }
 

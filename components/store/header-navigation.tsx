@@ -59,7 +59,6 @@ function CategoryBranch({
 
 function getCategoryHref(path: CategoryNode[]) {
   const slugs = path.map((category) => category.slug);
-  if (slugs[0] === 'is-guvenligi-ekipmanlari') slugs.unshift('hirdavat');
   return `/kategori/${slugs.join('/')}`;
 }
 

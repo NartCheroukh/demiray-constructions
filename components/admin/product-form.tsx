@@ -29,7 +29,6 @@ export default function ProductForm({
   submitLabel: string;
 }) {
   const isDevelopmentSample = product?.sku.startsWith('DEV-') ?? false;
-  const selectedMainCategory = categories.find((category) => category.children.some((subcategory) => subcategory.id === product?.categoryId));
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
@@ -62,7 +61,7 @@ export default function ProductForm({
       <label>Slug<input name="slug" key={product?.slug} defaultValue={product?.slug} placeholder="Otomatik oluşturulur" maxLength={180} /></label>
       <label>SKU<input name="sku" defaultValue={product?.sku} required minLength={2} maxLength={80} /></label>
       <label>Barkod<input name="barcode" defaultValue={product?.barcode ?? ''} maxLength={80} /></label>
-      <ProductCategoryFields categories={categories} initialMainId={selectedMainCategory?.id} initialSubcategoryId={product?.categoryId ?? ''} />
+      <ProductCategoryFields categories={categories} initialCategoryId={product?.categoryId ?? ''} />
       <label>Marka
         <select name="brandId" defaultValue={product?.brandId ?? ''}>
           <option value="">Markasız</option>

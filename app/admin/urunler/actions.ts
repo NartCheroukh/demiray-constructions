@@ -32,7 +32,6 @@ const productSchema = z.object({
   isBestseller: z.boolean(),
   isNew: z.boolean(),
   sortOrder: z.number().int().min(0).max(100000),
-  mainCategoryId: z.string().optional(),
   seoTitle: z.string().trim().max(160).optional(),
   seoDescription: z.string().trim().max(320).optional(),
 }).refine((product) => product.pricingMode === 'QUOTE_ONLY' || product.regularPrice > 0, {
@@ -141,7 +140,6 @@ async function saveProductInternal(formData: FormData) {
     isBestseller: formData.get('isBestseller') === 'on',
     isNew: formData.get('isNew') === 'on',
     sortOrder: numberValue(formData, 'sortOrder', 0),
-    mainCategoryId: textValue(formData, 'mainCategoryId'),
     seoTitle: textValue(formData, 'seoTitle'),
     seoDescription: textValue(formData, 'seoDescription'),
   });
@@ -152,17 +150,11 @@ async function saveProductInternal(formData: FormData) {
   if (duplicateSku && duplicateSku.id !== id) throw new ProductInputError('Bu SKU başka bir üründe kullanılıyor.');
   if (duplicateSlug && duplicateSlug.id !== id) throw new ProductInputError('Bu ürün adresi başka bir üründe kullanılıyor.');
   if (result.data.categoryId) {
-    const [subcategory, mainCategory] = await Promise.all([
-      prisma.category.findUnique({ where: { id: result.data.categoryId }, select: { parentId: true, isActive: true } }),
-      result.data.mainCategoryId
-        ? prisma.category.findUnique({ where: { id: result.data.mainCategoryId }, select: { parentId: true, isActive: true } })
-        : Promise.resolve(null),
-    ]);
-    if (!subcategory?.isActive || !mainCategory?.isActive || mainCategory.parentId || subcategory.parentId !== result.data.mainCategoryId) {
-      throw new ProductInputError('Ana kategori ve alt kategori eşleşmesini kontrol edin.');
-    }
-  } else if (result.data.mainCategoryId) {
-    throw new ProductInputError('Ana kategori seçildiğinde bir alt kategori de seçin.');
+    const category = await prisma.category.findUnique({
+      where: { id: result.data.categoryId },
+      select: { isActive: true },
+    });
+    if (!category?.isActive) throw new ProductInputError('Seçilen kategori bulunamadı veya pasif.');
   }
   if (result.data.brandId && !(await prisma.brand.findUnique({ where: { id: result.data.brandId, isActive: true } }))) {
     throw new ProductInputError('Seçilen marka bulunamadı veya pasif.');
@@ -183,7 +175,6 @@ async function saveProductInternal(formData: FormData) {
     const clash = await prisma.productVariant.findFirst({ where: { sku: { in: variantSkus }, NOT: { productId: existing?.id ?? '' } }, select: { sku: true } });
     if (clash) throw new ProductInputError(`Varyant SKU başka bir üründe kullanılıyor: ${clash.sku}`);
   }
-  delete productFields.mainCategoryId;
   if (productFields.pricingMode === 'QUOTE_ONLY' && productFields.regularPrice <= 0) productFields.regularPrice = 0.01;
 
   await prisma.$transaction(async (transaction) => {
