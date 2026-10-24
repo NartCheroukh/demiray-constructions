@@ -228,7 +228,7 @@ export default async function HomePage() {
         <div className="container-shell category-rail">
           <span className="category-rail-label"><Layers3 size={13} /> Malzeme grupları</span>
           {categories.map((category) => (
-            <Link key={category.id} href={`/urunler?kategori=${category.slug}`}>{category.name}<ArrowRight size={11} /></Link>
+            <Link key={category.id} href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}>{category.name}<ArrowRight size={11} /></Link>
           ))}
           {categories.length === 0 && <span className="muted-copy">Kategoriler yakında eklenecek.</span>}
           <span className="category-rail-end"><PackageCheck size={13} /></span>

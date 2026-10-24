@@ -58,7 +58,7 @@ function CategoryBranch({
 }
 
 function getCategoryHref(path: CategoryNode[]) {
-  const slugs = path.map((category) => category.slug);
+  const slugs = path.map((category) => encodeURIComponent(category.slug));
   return `/kategori/${slugs.join('/')}`;
 }
 

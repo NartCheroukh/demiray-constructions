@@ -43,7 +43,7 @@ export async function saveCategory(formData: FormData) {
   const id = optionalValue(formData, 'id');
   const parentId = optionalValue(formData, 'parentId');
   const name = String(formData.get('name') ?? '').trim();
-  const slug = optionalValue(formData, 'slug') ?? slugify(name);
+  const slug = slugify(optionalValue(formData, 'slug') ?? name);
   const result = categoryFormSchema.safeParse({
     name,
     slug,

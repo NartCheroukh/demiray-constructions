@@ -1,7 +1,14 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import CatalogPage from '@/app/urunler/page';
 import { prisma } from '@/lib/prisma';
-import { buildCategoryTree, findCategoryPath } from '@/lib/categories';
+import {
+  buildCategoryTree,
+  decodeSlugSegment,
+  findCategoryPath,
+  findCategoryPathByNormalizedSlugs,
+  getCategoryHref,
+} from '@/lib/categories';
+import { slugify } from '@/lib/utils';
 
 function firstQueryValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -32,8 +39,13 @@ export default async function CategoryRoute({ params, searchParams }: {
   });
   const categoryTree = buildCategoryTree(categories);
 
-  const categoryPath = findCategoryPath(categoryTree, params.slug);
-  if (!categoryPath) notFound();
+  const requestedSlugs = params.slug.map(decodeSlugSegment);
+  const categoryPath = findCategoryPath(categoryTree, requestedSlugs);
+  if (!categoryPath) {
+    const renamedPath = findCategoryPathByNormalizedSlugs(categoryTree, requestedSlugs, slugify);
+    if (!renamedPath) notFound();
+    permanentRedirect(getCategoryHref(renamedPath));
+  }
 
   return CatalogPage({
     searchParams: {

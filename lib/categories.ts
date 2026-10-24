@@ -42,7 +42,36 @@ export function getCategoryAndDescendantIds(category: CategoryNode): string[] {
 }
 
 export function getCategoryHref(path: CategoryNode[]): string {
-  return `/kategori/${path.map((category) => category.slug).join('/')}`;
+  return `/kategori/${path.map((category) => encodeURIComponent(category.slug)).join('/')}`;
+}
+
+export function decodeSlugSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+// Finds a category path whose slugs match the URL after normalisation, so legacy
+// non-normalised URLs (e.g. raw Turkish characters or "&") still resolve.
+export function findCategoryPathByNormalizedSlugs(
+  tree: CategoryNode[],
+  slugs: string[],
+  normalize: (value: string) => string,
+): CategoryNode[] | null {
+  const path: CategoryNode[] = [];
+  let level = tree;
+
+  for (const slug of slugs) {
+    const wanted = normalize(slug);
+    const category = wanted ? level.find((item) => normalize(item.slug) === wanted) : undefined;
+    if (!category) return null;
+    path.push(category);
+    level = category.children;
+  }
+
+  return path;
 }
 
 export function findCategoryPathById(tree: CategoryNode[], id: string): CategoryNode[] | null {

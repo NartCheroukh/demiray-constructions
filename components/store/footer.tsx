@@ -23,7 +23,7 @@ export default async function Footer() {
 
           <div className="footer-column">
             <h2>Kategoriler</h2>
-            <ul>{categories.map((category) => <li key={category.id}><Link href={`/urunler?kategori=${category.slug}`}>{category.name}</Link></li>)}</ul>
+            <ul>{categories.map((category) => <li key={category.id}><Link href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}>{category.name}</Link></li>)}</ul>
           </div>
 
           <div className="footer-column">
