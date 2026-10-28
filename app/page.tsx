@@ -64,20 +64,21 @@ export default async function HomePage() {
               <Link className="button-outline" href="#iletisim">İLETİŞİME GEÇİN</Link>
             </div>
           </div>
-          <div className="hero-stats" aria-label="Güncel katalog bilgileri">
-            {stats.map((stat) => (
-              <div className="hero-stat" key={stat.label}>
-                <div><span>{stat.label}</span><small>{stat.caption}</small></div>
-                <strong>{stat.value}</strong>
+          <div className="hero-visual">
+            <div className="hero-stats" aria-label="Güncel katalog bilgileri">
+              {stats.map((stat) => (
+                <div className="hero-stat" key={stat.label}>
+                  <div><span>{stat.label}</span><small>{stat.caption}</small></div>
+                  <strong>{stat.value}</strong>
+                </div>
+              ))}
+            </div>
+            <section className="delivery-animation" aria-label="Teslimat animasyonu">
+              <div className="delivery-animation-shell">
+                <DeliveryLoadingScene />
               </div>
-            ))}
+            </section>
           </div>
-        </div>
-      </section>
-
-      <section className="delivery-animation" aria-label="Teslimat animasyonu">
-        <div className="container-shell delivery-animation-shell">
-          <DeliveryLoadingScene />
         </div>
       </section>
 
