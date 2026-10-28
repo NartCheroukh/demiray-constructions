@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Award, Clock3, Layers3, Mail, MapPin, MessageCircle, PackageCheck, Phone, ShieldCheck, Truck } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
-import DeliveryConfirmation from '@/components/delivery-confirmation';
+import DeliveryConfirmation from '@/components/delivery-loading-scene';
 import { orderUnorderedLast } from '@/lib/product-order';
 
 const CONTACT = {
