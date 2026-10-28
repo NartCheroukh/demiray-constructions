@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, Award, Clock3, Layers3, Mail, MapPin, MessageCircle, PackageCheck, Phone, ShieldCheck, Truck } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
-import DeliveryConfirmation from '@/components/delivery-loading-scene';
+import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import { orderUnorderedLast } from '@/lib/product-order';
 
 const CONTACT = {
@@ -77,123 +77,7 @@ export default async function HomePage() {
 
       <section className="delivery-animation" aria-label="Teslimat animasyonu">
         <div className="container-shell delivery-animation-shell">
-          <svg className="delivery-scene" viewBox="0 0 1000 170" role="img" aria-labelledby="delivery-title delivery-description">
-            <title id="delivery-title">Tedarik ve teslimat</title>
-            <desc id="delivery-description">Fabrikalar malzeme üretir; kutular sepete, minibüse ve depoya taşınır.</desc>
-            <defs>
-              <linearGradient id="delivery-box-fill" x1="0" x2="1" y1="0" y2="1">
-                <stop offset="0" stopColor="#d4b05a" stopOpacity=".2" />
-                <stop offset="1" stopColor="#d4b05a" stopOpacity=".06" />
-              </linearGradient>
-            </defs>
-            <path className="delivery-road" d="M248 143H982" />
-            <path className="delivery-road-marking" d="M248 143H982" />
-
-            <g className="delivery-factory delivery-factory-one" transform="translate(18 69)">
-              <path d="M0 40V12h5V3l8 9h3V3l8 9h3V3l8 9h11V40z" fill="#d4b05a" fillOpacity=".06" stroke="#d4b05a" strokeWidth="1.1" />
-              <path d="M39 12 41-5h5l4 17z" fill="#d4b05a" fillOpacity=".06" stroke="#d4b05a" strokeWidth="1" />
-              <g className="delivery-smoke"><path d="M42-7c-3-3 3-4 0-7s3-4 0-7m5 14c-3-3 3-4 0-7s3-4 0-7" fill="none" stroke="#d4b05a" strokeWidth=".8" /></g>
-              <path d="M4 23h13v17H4z" fill="none" stroke="#a98e4f" strokeWidth=".8" />
-              <path d="M4 28h13m-13 6h13" stroke="#a98e4f" strokeWidth=".7" />
-              <g className="delivery-windows" fill="#d4b05a" fillOpacity=".06" stroke="#a98e4f" strokeWidth=".65">
-                <path d="M23 24h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4z" />
-              </g>
-            </g>
-            <g className="delivery-factory delivery-factory-two" transform="translate(78 74) scale(.88)">
-              <path d="M0 40V12h5V3l8 9h3V3l8 9h3V3l8 9h11V40z" fill="#d4b05a" fillOpacity=".06" stroke="#d4b05a" strokeWidth="1.1" />
-              <path d="M39 12 41-5h5l4 17z" fill="#d4b05a" fillOpacity=".06" stroke="#d4b05a" strokeWidth="1" />
-              <g className="delivery-smoke delivery-smoke-delayed"><path d="M42-7c-3-3 3-4 0-7s3-4 0-7m5 14c-3-3 3-4 0-7s3-4 0-7" fill="none" stroke="#d4b05a" strokeWidth=".8" /></g>
-              <path d="M4 23h13v17H4z" fill="none" stroke="#a98e4f" strokeWidth=".8" />
-              <path d="M4 28h13m-13 6h13" stroke="#a98e4f" strokeWidth=".7" />
-              <g className="delivery-windows" fill="#d4b05a" fillOpacity=".06" stroke="#a98e4f" strokeWidth=".65">
-                <path d="M23 24h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4z" />
-              </g>
-            </g>
-            <g className="delivery-factory delivery-factory-three" transform="translate(136 68) scale(.94)">
-              <path d="M0 40V12h5V3l8 9h3V3l8 9h3V3l8 9h11V40z" fill="#d4b05a" fillOpacity=".06" stroke="#d4b05a" strokeWidth="1.1" />
-              <path d="M39 12 41-5h5l4 17z" fill="#d4b05a" fillOpacity=".06" stroke="#d4b05a" strokeWidth="1" />
-              <g className="delivery-smoke"><path d="M42-7c-3-3 3-4 0-7s3-4 0-7m5 14c-3-3 3-4 0-7s3-4 0-7" fill="none" stroke="#d4b05a" strokeWidth=".8" /></g>
-              <path d="M4 23h13v17H4z" fill="none" stroke="#a98e4f" strokeWidth=".8" />
-              <path d="M4 28h13m-13 6h13" stroke="#a98e4f" strokeWidth=".7" />
-              <g className="delivery-windows" fill="#d4b05a" fillOpacity=".06" stroke="#a98e4f" strokeWidth=".65">
-                <path d="M23 24h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4zm4 0h4v9h-4z" />
-              </g>
-            </g>
-
-            <path className="delivery-conveyor" d="M176 114H265m-82 3v-3m14 3v-3m14 3v-3m14 3v-3m14 3v-3m14 3v-3m14 3v-3" />
-            <g transform="translate(63 105)"><g className="delivery-product product-one"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" /></g></g>
-            <g transform="translate(124 105)"><g className="delivery-product product-two"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" /></g></g>
-            <g transform="translate(183 105)"><g className="delivery-product product-three"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" /></g></g>
-            <g transform="translate(63 105)"><g className="delivery-product product-four"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" /></g></g>
-            <g transform="translate(124 105)"><g className="delivery-product product-five"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" /></g></g>
-
-            <g transform="translate(264 102)">
-              <g className="delivery-cart">
-                <path d="M0 0h6l6 26h30l8-19H10" fill="none" stroke="#d4b05a" strokeWidth="1.5" strokeLinejoin="round" />
-                <path d="M12 11h34l-5 13H15z" fill="#d4b05a" fillOpacity=".06" stroke="#a98e4f" strokeWidth=".9" />
-                <circle cx="19" cy="30" r="3" fill="#0a0a08" stroke="#d4b05a" strokeWidth="1.1" /><circle cx="39" cy="30" r="3" fill="#0a0a08" stroke="#d4b05a" strokeWidth="1.1" />
-                <g className="delivery-cart-load">
-                  <rect x="16" y="5" width="9" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" />
-                  <rect x="26" y="5" width="9" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" />
-                  <rect x="36" y="5" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" />
-                  <rect x="20" y="-3" width="9" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" />
-                  <rect x="30" y="-3" width="9" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".8" />
-                </g>
-              </g>
-            </g>
-            <g transform="translate(280 107)"><g className="delivery-cart-transfer transfer-one"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(290 107)"><g className="delivery-cart-transfer transfer-two"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(300 107)"><g className="delivery-cart-transfer transfer-three"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(285 99)"><g className="delivery-cart-transfer transfer-four"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(295 99)"><g className="delivery-cart-transfer transfer-five"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-
-            <g transform="translate(378 0)">
-              <g className="delivery-van">
-                <g className="delivery-van-body">
-                <path d="M0 127V94q0-5 5-5h76q8 0 12 7l13 17v14H0z" fill="#10100e" stroke="#d4b05a" strokeWidth="1.4" strokeLinejoin="round" />
-                <path d="m82 93 7 2 10 14H82z" fill="#d4b05a" fillOpacity=".06" stroke="#a98e4f" strokeWidth=".9" />
-                <path d="M77 96h5v12h-5zm3 15h17m-97 5h5m91 7h10M77 111v12" fill="none" stroke="#b99a52" strokeWidth=".9" />
-                <path d="M0 127h5m96 0h11" stroke="#d4b05a" strokeWidth="1.7" strokeLinecap="round" />
-                <g className="delivery-van-cargo">
-                  <rect x="5" y="119" width="8" height="6" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                  <rect x="14" y="119" width="8" height="6" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                  <rect x="23" y="119" width="8" height="6" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                  <rect x="9" y="111" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                  <rect x="18" y="111" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                </g>
-                <text x="40" y="113" textAnchor="middle" fill="#d4b05a" fillOpacity="1" fontSize="10.5" fontWeight="700" letterSpacing="1.45" fontFamily="Arial, sans-serif">DEMİRAY</text>
-                <g className="delivery-van-wheels">
-                  <g transform="translate(20 129)"><g className="delivery-wheel"><circle r="5" fill="#0a0a08" stroke="#aaa79e" strokeWidth="1.2" /><circle r="1.3" fill="#d4b05a" /><path d="M0-3.5v7m-3.5-3.5h7" stroke="#aaa79e" strokeWidth=".6" /></g></g>
-                  <g transform="translate(88 129)"><g className="delivery-wheel"><circle r="5" fill="#0a0a08" stroke="#aaa79e" strokeWidth="1.2" /><circle r="1.3" fill="#d4b05a" /><path d="M0-3.5v7m-3.5-3.5h7" stroke="#aaa79e" strokeWidth=".6" /></g></g>
-                  </g>
-                </g>
-              </g>
-            </g>
-
-            <g transform="translate(378 113)"><g className="delivery-depot-transfer transfer-one"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(388 113)"><g className="delivery-depot-transfer transfer-two"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(398 113)"><g className="delivery-depot-transfer transfer-three"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(383 104)"><g className="delivery-depot-transfer transfer-four"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-            <g transform="translate(393 104)"><g className="delivery-depot-transfer transfer-five"><rect width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" /></g></g>
-
-            <g className="delivery-depot">
-              <path d="M868 93h104v42H868z" fill="#0e0e0c" stroke="#d4b05a" strokeWidth="1.2" />
-              <path d="m864 93 8-7h96l8 7" fill="none" stroke="#d4b05a" strokeWidth="1.2" />
-              <text x="920" y="103" textAnchor="middle" fill="#d4b05a" fontSize="5.5" letterSpacing="1.5" fontFamily="monospace">DEPO</text>
-              <path d="M885 108h69v27h-69z" fill="#090907" stroke="#a98e4f" strokeWidth=".9" />
-              <g className="delivery-shutter">
-                <path d="M888 112h63m-63 4h63m-63 4h63m-63 4h63m-63 4h63m-63 4h63" stroke="#a98e4f" strokeWidth=".8" />
-              </g>
-              <g className="delivery-depot-stock">
-                <rect x="891" y="124" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                <rect x="900" y="124" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                <rect x="909" y="124" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                <rect x="896" y="116" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-                <rect x="905" y="116" width="8" height="7" fill="url(#delivery-box-fill)" stroke="#d4b05a" strokeWidth=".7" />
-              </g>
-            </g>
-            <DeliveryConfirmation />
-          </svg>
+          <DeliveryLoadingScene />
         </div>
       </section>
 
