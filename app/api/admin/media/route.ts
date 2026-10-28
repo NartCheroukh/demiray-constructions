@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import sharp from 'sharp';
 import { requireAdmin } from '@/lib/admin-access';
 import { prisma } from '@/lib/prisma';
+import { projectPageImageSettingKeys } from '@/lib/project-pages';
 import { getStorage } from '@/lib/storage';
 
 export const runtime = 'nodejs';
@@ -67,8 +68,12 @@ export async function DELETE(request: Request) {
     if (typeof id !== 'string' || !id) return NextResponse.json({ error: 'Görsel kimliği gerekli.' }, { status: 400 });
     const asset = await prisma.mediaAsset.findUnique({ where: { id }, include: { productImages: { select: { id: true } } } });
     if (!asset) return NextResponse.json({ error: 'Görsel bulunamadı.' }, { status: 404 });
-    if (asset.productImages.length || asset.productId || asset.categoryId || asset.brandId) {
-      return NextResponse.json({ error: 'Bu görsel kayıtlı bir ürün veya katalog öğesinde kullanılıyor.' }, { status: 409 });
+    const projectPageImage = await prisma.siteSetting.findFirst({
+      where: { key: { in: projectPageImageSettingKeys }, value: id },
+      select: { key: true },
+    });
+    if (asset.productImages.length || asset.productId || asset.categoryId || asset.brandId || projectPageImage) {
+      return NextResponse.json({ error: 'Bu görsel kayıtlı bir içerikte kullanılıyor.' }, { status: 409 });
     }
     await getStorage().delete(asset.storageKey);
     await prisma.$transaction([

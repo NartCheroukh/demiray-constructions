@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import Header from '@/components/store/header';
 import Footer from '@/components/store/footer';
+import PublicGoldDust from '@/components/store/public-gold-dust';
 
 // Katalog verisi admin panelinden değiştiği için hiçbir sayfa build zamanında dondurulmaz.
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="tr">
       <body>
-        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+        <div className="min-h-screen text-[var(--foreground)]">
+          <PublicGoldDust />
           <Header />
           <main>{children}</main>
           <Footer />

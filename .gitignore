@@ -2,6 +2,7 @@ node_modules
 .next
 out
 coverage
+private/project-files/
 *.log
 .env
 .env.local

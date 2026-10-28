@@ -234,6 +234,7 @@ model Product {
   inventoryMovements InventoryMovement[]
   couponAssignments CouponProduct[]
   priceHistory      PriceHistory[]
+  projectReviews    ProjectReview[]
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -604,4 +605,48 @@ model ContactMessage {
   createdAt DateTime @default(now())
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])
+}
+
+model ProjectInquiry {
+  id            String                    @id @default(cuid())
+  categorySlug  String
+  name          String
+  surname       String
+  phone         String
+  email         String
+  status        String                    @default("NEW")
+  isRead        Boolean                   @default(false)
+  internalNotes String?
+  createdAt     DateTime                  @default(now())
+  attachments   ProjectInquiryAttachment[]
+
+  @@index([categorySlug, status, createdAt])
+}
+
+model ProjectInquiryAttachment {
+  id          String         @id @default(cuid())
+  inquiryId   String
+  storageKey  String         @unique
+  fileName    String
+  contentType String
+  fileSize    Int
+  inquiry     ProjectInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+
+  @@index([inquiryId])
+}
+
+model ProjectReview {
+  id           String   @id @default(cuid())
+  categorySlug String?
+  productId    String?
+  product      Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  rating       Int
+  reviewerName String?
+  content      String
+  status       String   @default("PENDING")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([categorySlug, status, createdAt])
+  @@index([productId, status, createdAt])
 }

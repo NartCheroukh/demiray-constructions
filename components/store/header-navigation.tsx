@@ -58,6 +58,13 @@ function CategoryBranch({
 }
 
 function getCategoryHref(path: CategoryNode[]) {
+  if (
+    path.length === 2 &&
+    path[0].slug === 'proje-yonetimi' &&
+    ['mimari-tasarim', 'ic-mimari-tasarim'].includes(path[1].slug)
+  ) {
+    return `/proje-yonetimi/${encodeURIComponent(path[1].slug)}`;
+  }
   const slugs = path.map((category) => encodeURIComponent(category.slug));
   return `/kategori/${slugs.join('/')}`;
 }

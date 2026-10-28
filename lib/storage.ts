@@ -9,10 +9,18 @@ export interface StorageAdapter {
   getPublicUrl(key: string): string;
   /** Only needed by adapters whose public URL is served through an app route (e.g. Netlify Blobs). */
   get?(key: string): Promise<{ bytes: Buffer; contentType: string } | null>;
+  uploadPrivate(key: string, bytes: Buffer, contentType: string): Promise<void>;
+  getPrivate(key: string): Promise<{ bytes: Buffer; contentType: string } | null>;
+  deletePrivate(key: string): Promise<void>;
 }
 
 class LocalStorageAdapter implements StorageAdapter {
   private readonly root = path.join(process.cwd(), 'public', 'uploads');
+  private readonly privateRoot = path.join(process.cwd(), 'private', 'project-files');
+
+  private validatePrivateKey(key: string) {
+    if (!/^[a-f0-9-]{36}\.[a-z0-9]{2,5}$/.test(key)) throw new Error('Invalid private storage key');
+  }
 
   getPublicUrl(key: string) {
     return `/uploads/${encodeURIComponent(key)}`;
@@ -40,6 +48,30 @@ class LocalStorageAdapter implements StorageAdapter {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw error;
     }
+  }
+
+  async uploadPrivate(key: string, bytes: Buffer, _contentType: string) {
+    void _contentType;
+    this.validatePrivateKey(key);
+    await mkdir(this.privateRoot, { recursive: true });
+    await writeFile(path.join(this.privateRoot, key), bytes, { flag: 'wx', mode: 0o600 });
+  }
+
+  async getPrivate(key: string) {
+    this.validatePrivateKey(key);
+    try {
+      return { bytes: await readFile(path.join(this.privateRoot, key)), contentType: 'application/octet-stream' };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+
+  async deletePrivate(key: string) {
+    this.validatePrivateKey(key);
+    await unlink(path.join(this.privateRoot, key)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
   }
 }
 
@@ -75,6 +107,32 @@ class NetlifyBlobStorageAdapter implements StorageAdapter {
     const result = await store.getWithMetadata(key, { type: 'arrayBuffer' });
     if (!result) return null;
     return { bytes: Buffer.from(result.data), contentType: String(result.metadata?.contentType ?? 'image/webp') };
+  }
+
+  private async getPrivateStore() {
+    const { getStore } = await import('@netlify/blobs');
+    return getStore('project-private-files');
+  }
+
+  private validatePrivateKey(key: string) {
+    if (!/^[a-f0-9-]{36}\.[a-z0-9]{2,5}$/.test(key)) throw new Error('Invalid private storage key');
+  }
+
+  async uploadPrivate(key: string, bytes: Buffer, contentType: string) {
+    this.validatePrivateKey(key);
+    const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    await (await this.getPrivateStore()).set(key, arrayBuffer, { metadata: { contentType } });
+  }
+
+  async getPrivate(key: string) {
+    this.validatePrivateKey(key);
+    const result = await (await this.getPrivateStore()).getWithMetadata(key, { type: 'arrayBuffer' });
+    return result ? { bytes: Buffer.from(result.data), contentType: String(result.metadata?.contentType ?? 'application/octet-stream') } : null;
+  }
+
+  async deletePrivate(key: string) {
+    this.validatePrivateKey(key);
+    await (await this.getPrivateStore()).delete(key);
   }
 }
 

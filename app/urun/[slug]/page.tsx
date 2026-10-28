@@ -10,6 +10,7 @@ import ProductFavoriteButton from '@/components/store/product-favorite-button';
 import QuoteRequestForm from '@/components/store/quote-request-form';
 import { buildCategoryTree, findCategoryPathById, getCategoryHref } from '@/lib/categories';
 import { authOptions } from '@/lib/auth';
+import ProjectReviews from '@/components/store/project-reviews';
 
 export default async function ProductPage({ params }: { params: { slug: string } }) {
   const product = await prisma.product.findUnique({
@@ -125,6 +126,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
           <Link href="https://wa.me/905555555555" className="product-contact-link">Ürün hakkında bilgi alın <ArrowRight size={12} /></Link>
         </section>
       </div>
+
+      <ProjectReviews productId={product.id} />
 
       {relatedProducts.length > 0 && (
         <section className="related-products">
