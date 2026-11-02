@@ -73,12 +73,13 @@ export default async function HomePage() {
                 </div>
               ))}
             </div>
-            <section className="delivery-animation" aria-label="Teslimat animasyonu">
-              <div className="delivery-animation-shell">
-                <DeliveryLoadingScene />
-              </div>
-            </section>
           </div>
+        </div>
+      </section>
+
+      <section className="delivery-animation" aria-label="Teslimat animasyonu">
+        <div className="delivery-animation-shell">
+          <DeliveryLoadingScene />
         </div>
       </section>
 

@@ -1,0 +1,8 @@
+[33m689d969[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m)[m Fix safety category selection and navigation
+ app/admin/urunler/actions.ts                 | 19 [32m++++[m[31m---------[m
+ app/kategori/[...slug]/page.tsx              | 41 [32m+++++++++++++++++++++++++[m[31m---[m
+ components/admin/product-category-fields.tsx | 26 [32m+++++++++++++[m[31m-----[m
+ components/admin/product-form.tsx            |  3 [32m+[m[31m-[m
+ components/store/header-navigation.tsx       |  1 [31m-[m
+ components/store/header.tsx                  | 20 [32m+++[m[31m-----------[m
+ 6 files changed, 66 insertions(+), 44 deletions(-)

@@ -1157,11 +1157,29 @@ body { overflow-x: hidden; }
 .admin-form-success { color: #39a47e; font-size: 9px; }
 
 .delivery-animation { width: 100%; margin-top: 12px; overflow: visible; background: transparent; }
-.delivery-animation-shell { display: flex; justify-content: center; width: 100%; overflow: visible; }
-.delivery-scene { display: block; width: 100%; max-width: 1000px; height: auto; overflow: visible; }
+.delivery-animation-shell { position: relative; display: flex; justify-content: center; width: 100%; overflow: visible; }
+.delivery-animation-shell::before,
+.delivery-animation-shell::after { position: absolute; top: 89.1667%; right: 0; left: 0; pointer-events: none; content: ""; }
+.delivery-animation-shell::before {
+  z-index: 0;
+  height: 12px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, transparent 30%, rgba(142, 100, 36, .12) 40%, rgba(196, 154, 69, .48) 48%, rgba(255, 228, 163, .32) 50%, rgba(196, 154, 69, .32) 54%, transparent 72%);
+  filter: drop-shadow(0 0 5px rgba(196, 154, 69, .3));
+}
+.delivery-animation-shell::after {
+  z-index: 0;
+  height: 2px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, rgba(255, 228, 163, .75), transparent) no-repeat;
+  background-size: 220px 100%;
+  animation: delivery-shell-road-sweep 8s linear infinite;
+}
+.delivery-scene { --dv-cycle: 21s; position: relative; z-index: 1; display: block; width: 100%; max-width: 1000px; height: auto; overflow: visible; }
 .delivery-scene .delivery-labels { fill: #777367; }
 .delivery-scene .delivery-road-shadow { fill: none; stroke: #10100e; stroke-width: 12; }
-.delivery-scene .delivery-route-base { fill: none; stroke: rgba(213, 174, 67, .22); stroke-width: 1; }
+.delivery-scene .delivery-road-glow { fill: none; stroke: #c49a45; stroke-opacity: .22; stroke-width: 5; filter: drop-shadow(0 0 3px rgba(196, 154, 69, .45)); }
+.delivery-scene .delivery-route-base { fill: none; stroke: rgba(196, 154, 69, .48); stroke-width: 1; }
 .delivery-scene .delivery-route-dashes {
   fill: none;
   stroke: url(#logistics-route-glint);
@@ -1170,20 +1188,79 @@ body { overflow-x: hidden; }
   stroke-width: 1.6;
   animation: route-dash-flow 1.8s linear infinite;
 }
-.delivery-scene .delivery-horizon { fill: none; stroke: #d4b05a; stroke-opacity: .1; stroke-width: .8; }
-.delivery-scene .dv-factory { opacity: .8; }
-.delivery-scene .dv-rack { fill: none; stroke: #a98e4f; stroke-opacity: .6; stroke-width: 1.2; }
-.delivery-scene .dv-shelf-goods path { fill: #3d3220; stroke: #d4b05a; stroke-opacity: .55; stroke-width: .7; }
+.delivery-scene .delivery-road-sweep { fill: none; stroke: url(#logistics-road-sweep); stroke-dasharray: 100 900; stroke-linecap: round; stroke-width: 3; opacity: .75; animation: delivery-road-sweep 8s cubic-bezier(.45, 0, .55, 1) infinite; }
+.delivery-scene .delivery-road-light { fill: #ffe4a3; opacity: .42; filter: drop-shadow(0 0 2px rgba(240, 197, 106, .9)); animation: delivery-road-light-pulse 4.8s ease-in-out infinite; }
+.delivery-scene .delivery-road-light-b { animation-delay: -1.2s; }
+.delivery-scene .delivery-road-light-c { animation-delay: -2.7s; }
+.delivery-scene .delivery-road-light-d { animation-delay: -3.8s; }
+.delivery-scene .delivery-horizon { fill: none; stroke: #c49a45; stroke-opacity: .2; stroke-width: .8; }
+.delivery-scene .dv-factory { opacity: .98; filter: drop-shadow(0 0 2px rgba(196, 154, 69, .55)) drop-shadow(0 0 4px rgba(142, 100, 36, .22)); }
+.delivery-scene .dv-rack { fill: none; stroke: #c49a45; stroke-opacity: .78; stroke-width: 1.2; filter: drop-shadow(0 0 1px rgba(196, 154, 69, .32)); }
+.delivery-scene .dv-shelf-goods path { fill: #3d3220; stroke: #c49a45; stroke-opacity: .78; stroke-width: .7; }
 .delivery-scene .dv-shelf-goods .dv-pipe { fill: none; stroke: #b99a52; stroke-width: 1.6; }
-.delivery-scene .dv-bags path { fill: #2d2618; stroke: #c5a452; stroke-opacity: .6; stroke-width: .7; }
-.delivery-scene .dv-pallet { fill: #2a2214; stroke: #a98e4f; stroke-width: .8; }
-.delivery-scene .dv-pallet-feet { stroke: #a98e4f; stroke-width: 2; }
-.delivery-scene .delivery-warehouse-glow { opacity: 0; filter: url(#logistics-soft-glow); animation: dv-glow 20s ease-in-out infinite; }
-.delivery-scene .delivery-confirmation { opacity: 0; transform-box: fill-box; transform-origin: center; animation: dv-confirm 20s ease-in-out infinite; }
-.delivery-scene .delivery-confirm-check { stroke-dasharray: 12; stroke-dashoffset: 12; animation: dv-check 20s ease-in-out infinite; }
-@keyframes dv-glow { 0%, 89% { opacity: 0; } 92% { opacity: .5; } 96% { opacity: .15; } 98%, 100% { opacity: 0; } }
-@keyframes dv-confirm { 0%, 90% { opacity: 0; transform: scale(.84); } 93% { opacity: 1; transform: scale(1.06); } 95%, 97% { opacity: 1; transform: scale(1); } 99%, 100% { opacity: 0; transform: scale(.96); } }
-@keyframes dv-check { 0%, 91% { stroke-dashoffset: 12; } 94%, 100% { stroke-dashoffset: 0; } }
+.delivery-scene .dv-bags path { fill: #2d2618; stroke: #c49a45; stroke-opacity: .76; stroke-width: .7; }
+.delivery-scene .dv-pallet { fill: #2a2214; stroke: #c49a45; stroke-width: .8; }
+.delivery-scene .dv-pallet-feet { stroke: #c49a45; stroke-width: 2; }
+.delivery-scene .dv-display { filter: drop-shadow(0 0 1.5px rgba(196, 154, 69, .34)); }
+.delivery-scene .dv-truck-motion { filter: drop-shadow(0 0 2.4px rgba(196, 154, 69, .64)) drop-shadow(0 0 5px rgba(142, 100, 36, .3)); }
+.delivery-scene .dv-truck-reflection { filter: drop-shadow(0 0 3px rgba(240, 197, 106, .75)); }
+.delivery-scene .dv-wheel { filter: drop-shadow(0 0 1.8px rgba(196, 154, 69, .55)); }
+.delivery-scene .dv-warehouse { filter: drop-shadow(0 0 1.8px rgba(196, 154, 69, .48)); }
+.delivery-scene .delivery-warehouse-glow { opacity: 0; filter: url(#logistics-soft-glow); animation: dv-glow var(--dv-cycle) ease-in-out infinite; }
+.delivery-scene .delivery-confirmation {
+  opacity: 0;
+  animation: dv-confirmation var(--dv-cycle) ease-in-out infinite;
+  filter: drop-shadow(0 0 2px rgba(240, 197, 106, .48));
+}
+.delivery-scene .delivery-confirmation-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dv-confirmation-pop var(--dv-cycle) ease-in-out infinite;
+}
+.delivery-scene .delivery-confirm-check { stroke-dasharray: 12; stroke-dashoffset: 12; animation: dv-confirmation-check var(--dv-cycle) ease-in-out infinite; }
+.delivery-scene .dv-aircraft-flight,
+.delivery-scene .dv-aircraft-trail,
+.delivery-scene .dv-aircraft-shadow { animation-duration: var(--dv-cycle); animation-iteration-count: infinite; animation-timing-function: linear; }
+.delivery-scene .dv-aircraft-flight { opacity: 0; transform-box: view-box; transform-origin: 0 0; animation-name: dv-aircraft-arrival; }
+.delivery-scene .dv-aircraft-trail { opacity: 0; filter: drop-shadow(0 0 2px rgba(255, 228, 163, .8)) drop-shadow(0 0 6px rgba(196, 154, 69, .56)); animation-name: dv-aircraft-trail-glide; }
+.delivery-scene .dv-aircraft-shadow { opacity: 0; filter: drop-shadow(0 0 3px rgba(212, 169, 77, .35)); animation-name: dv-aircraft-shadow-fade; }
+.delivery-scene .dv-aircraft-art { transform-box: fill-box; transform-origin: center; filter: drop-shadow(0 0 3px rgba(240, 197, 106, .78)) drop-shadow(0 0 6px rgba(142, 100, 36, .42)); animation: dv-aircraft-pitch var(--dv-cycle) ease-in-out infinite; }
+.delivery-scene .dv-sparkle { fill: #e6bd63; opacity: .2; filter: drop-shadow(0 0 2px rgba(224, 180, 83, .6)); animation: dv-sparkle-twinkle 5.8s ease-in-out infinite; }
+.delivery-scene .dv-sparkle-a { animation-delay: -1.1s; }
+.delivery-scene .dv-sparkle-b { animation-delay: -3.2s; }
+.delivery-scene .dv-sparkle-c { animation-delay: -2.4s; }
+.delivery-scene .dv-sparkle-d { animation-delay: -.6s; }
+.delivery-scene .dv-sparkle-e { animation-delay: -4s; }
+.delivery-scene .dv-sparkle-f { animation-delay: -2.9s; }
+.delivery-scene .dv-sparkle-g { animation-delay: -1.8s; }
+.delivery-scene .dv-sparkle-streak { stroke: #d9b056; stroke-width: .7; stroke-linecap: round; opacity: .18; filter: drop-shadow(0 0 2px rgba(224, 180, 83, .5)); animation: dv-streak-shimmer 7s ease-in-out infinite; }
+@keyframes dv-glow {
+  0%, 75.8% { opacity: 0; }
+  76.19% { opacity: .5; }
+  78% { opacity: .3; }
+  80% { opacity: .42; }
+  95.24% { opacity: .42; }
+  97% { opacity: .2; }
+  100% { opacity: 0; }
+}
+@keyframes dv-confirmation {
+  0%, 76.18% { opacity: 0; }
+  76.19%, 95.24% { opacity: 1; }
+  99% { opacity: .2; }
+  100% { opacity: 0; }
+}
+@keyframes dv-confirmation-pop {
+  0%, 76.18% { transform: scale(.82); }
+  76.19% { transform: scale(1.08); }
+  77.5%, 100% { transform: scale(1); }
+}
+@keyframes dv-confirmation-check {
+  0%, 76.18% { stroke-dashoffset: 12; }
+  77.5%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes delivery-shell-road-sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes delivery-road-sweep { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
+@keyframes delivery-road-light-pulse { 0%, 100% { opacity: .3; } 50% { opacity: .78; } }
 .delivery-scene .dv-zone { fill: rgba(212, 176, 90, .04); stroke: #d4b05a; stroke-opacity: .3; stroke-dasharray: 3 4; stroke-width: .8; }
 .delivery-scene .logistics-smoke {
   opacity: .22;
@@ -1193,17 +1270,18 @@ body { overflow-x: hidden; }
   animation-delay: var(--dv-smoke-delay, 0s);
 }
 
-/* One 20s master timeline: 1% = 0.2s.
-   0-6 scene hold | 6-25 truck arrives | 25-30 ramp lowers | 30.5-56 products ride the ramp in
-   57.5-62.5 ramp closes | 62.5-68 pause | 68-92 truck departs | 92-97 empty scene | 97-100 restock */
+/* One 21s master timeline: arrival at 16s (76.19%), then a full 4s stationary hold. */
 .delivery-scene .dv-stock,
 .delivery-scene .dv-moving,
 .delivery-scene .dv-truck-motion,
 .delivery-scene .dv-ramp,
 .delivery-scene .dv-wheel,
 .delivery-scene .dv-cargo-loaded,
-.delivery-scene .dv-item {
-  animation-duration: 20s;
+.delivery-scene .dv-item,
+.delivery-scene .dv-aircraft-flight,
+.delivery-scene .dv-aircraft-trail,
+.delivery-scene .dv-aircraft-shadow {
+  animation-duration: var(--dv-cycle);
   animation-iteration-count: infinite;
   animation-timing-function: linear;
 }
@@ -1215,10 +1293,50 @@ body { overflow-x: hidden; }
 .delivery-scene .dv-cargo-loaded { animation-name: dv-cargo; opacity: 0; }
 .delivery-scene .dv-item { transform-box: fill-box; transform-origin: 50% 100%; }
 .delivery-scene .dv-moving { opacity: 0; }
-.delivery-scene .dv-item-1 { animation-name: dv-item-1; --dv-b: 29px; --dv-c: 61px; --dv-d: 134px; }
-.delivery-scene .dv-item-2 { animation-name: dv-item-2; --dv-b: 55px; --dv-c: 87px; --dv-d: 136px; }
-.delivery-scene .dv-item-3 { animation-name: dv-item-3; --dv-b: 81px; --dv-c: 113px; --dv-d: 138px; }
+.delivery-scene .dv-item-1 { animation-name: dv-item-1; --dv-b: -52px; --dv-b-y: 7px; --dv-c: -25px; --dv-c-y: 4px; --dv-d: -5px; }
+.delivery-scene .dv-item-2 { animation-name: dv-item-2; --dv-b: -35px; --dv-b-y: 10px; --dv-c: 1px; --dv-c-y: 4px; --dv-d: -3px; }
+.delivery-scene .dv-item-3 { animation-name: dv-item-3; --dv-b: -34px; --dv-b-y: 18px; --dv-c: 10px; --dv-c-y: 4px; --dv-d: -1px; }
 
+@keyframes dv-aircraft-arrival {
+  0%, 55.8% { opacity: 0; transform: translate(26%, -32%); }
+  56% { opacity: .08; transform: translate(26%, -32%); animation-timing-function: cubic-bezier(.28, .04, .68, 1); }
+  62% { opacity: .68; transform: translate(25%, -28%); animation-timing-function: cubic-bezier(.34, .05, .65, .95); }
+  68% { opacity: 1; transform: translate(18%, -22%); animation-timing-function: cubic-bezier(.3, .25, .48, 1); }
+  72% { transform: translate(11%, -14%); animation-timing-function: cubic-bezier(.2, .55, .35, 1); }
+  74.4% { transform: translate(5%, -7%); animation-timing-function: cubic-bezier(.2, .65, .35, 1); }
+  75.6% { transform: translate(1.5%, -2%); animation-timing-function: cubic-bezier(.2, .75, .3, 1); }
+  76.19%, 95.24% { opacity: 1; transform: translate(0, 0); }
+  99% { opacity: .22; transform: translate(0, 0); }
+  100% { opacity: 0; transform: translate(0, 0); }
+}
+@keyframes dv-aircraft-trail-glide {
+  0%, 55.8% { opacity: 0; }
+  58% { opacity: .72; }
+  65% { opacity: .55; }
+  71% { opacity: .28; }
+  75% { opacity: .12; }
+  76.19%, 100% { opacity: 0; }
+}
+@keyframes dv-aircraft-pitch {
+  0%, 55.8% { transform: rotate(0); }
+  62% { transform: rotate(1deg); }
+  68% { transform: rotate(.6deg); }
+  72% { transform: rotate(1.3deg); }
+  76.19%, 95.24%, 100% { transform: rotate(0); }
+}
+@keyframes dv-aircraft-shadow-fade {
+  0%, 72% { opacity: 0; }
+  76.19%, 95.24% { opacity: .22; }
+  100% { opacity: 0; }
+}
+@keyframes dv-sparkle-twinkle {
+  0%, 100% { opacity: .1; transform: scale(.8); }
+  50% { opacity: .36; transform: scale(1.12); }
+}
+@keyframes dv-streak-shimmer {
+  0%, 100% { opacity: .08; }
+  50% { opacity: .28; }
+}
 @keyframes route-dash-flow {
   to { stroke-dashoffset: -13; }
 }
@@ -1227,65 +1345,75 @@ body { overflow-x: hidden; }
   50% { opacity: .32; transform: translate(2px, -4px); }
 }
 @keyframes dv-stock {
-  0%, 29.9% { opacity: 1; }
-  30%, 96.9% { opacity: 0; }
+  0%, 5.9% { opacity: 1; }
+  6%, 95.24% { opacity: 0; }
   100% { opacity: 1; }
 }
 @keyframes dv-moving {
-  0%, 29.9% { opacity: 0; }
-  30%, 56.4% { opacity: 1; }
-  56.5%, 100% { opacity: 0; }
+  0%, 5.9% { opacity: 0; }
+  6%, 35% { opacity: 1; }
+  35.1%, 100% { opacity: 0; }
 }
 @keyframes dv-cargo {
-  0%, 56.4% { opacity: 0; }
-  56.5%, 99.9% { opacity: 1; }
+  0%, 35% { opacity: 0; }
+  35.1%, 95.24% { opacity: 1; }
   100% { opacity: 0; }
 }
 @keyframes dv-truck {
-  0%, 6% { opacity: 1; transform: translateX(-560px); animation-timing-function: cubic-bezier(.2, .65, .3, 1); }
-  25%, 68% { transform: translateX(0); animation-timing-function: cubic-bezier(.45, 0, .3, 1); }
-  90%, 96% { opacity: 1; transform: translateX(330px); }
-  98%, 99.9% { opacity: 0; transform: translateX(330px); }
-  100% { opacity: 1; transform: translateX(-560px); }
+  0%, 44% { opacity: 1; transform: translateX(0); }
+  45% { opacity: 1; transform: translateX(0); animation-timing-function: cubic-bezier(.25, .6, .3, 1); }
+  49% { transform: translateX(5px); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  72% { transform: translateX(110px); animation-timing-function: cubic-bezier(.25, .75, .3, 1); }
+  76.19%, 95.24% { opacity: 1; transform: translateX(125px); }
+  99% { opacity: .22; transform: translateX(125px); }
+  100% { opacity: 0; transform: translateX(125px); }
 }
 @keyframes dv-wheel {
-  0%, 6% { transform: rotate(0); animation-timing-function: cubic-bezier(.2, .65, .3, 1); }
-  25%, 68% { transform:   rotate(11turn); animation-timing-function: cubic-bezier(.45, 0, .3, 1); }
-    90%, 100% { transform: rotate(17.5turn); }
+  0%, 45% { transform: rotate(0); }
+  76.19%, 95.24%, 100% { transform: rotate(2.44turn); }
 }
 @keyframes dv-ramp {
-  0%, 25% { transform: rotate(0); animation-timing-function: cubic-bezier(.45, 0, .35, 1); }
-  30%, 57.5% { transform: rotate(-107deg); animation-timing-function: cubic-bezier(.45, 0, .35, 1); }
-  62.5%, 100% { transform: rotate(0); }
+  0% { transform: rotate(0); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  5% { transform: rotate(-107deg); }
+  39% { transform: rotate(-107deg); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  44% { transform: rotate(0); }
+  100% { transform: rotate(0); }
 }
 @keyframes dv-item-1 {
-  0%, 30.5% { transform: translate(0, 0) rotate(0); }
-  34% { transform: translate(var(--dv-b), 15.8px) rotate(-17deg); }
-  37.5% { transform: translate(var(--dv-c), 6.1px) rotate(-17deg); }
-  38% { transform: translate(calc(var(--dv-c) + 6px), 6.1px) rotate(0); }
-  41%, 100% { transform: translate(var(--dv-d), 6.1px) rotate(0); }
+  0%, 6% { transform: translate(0, 0) rotate(0); }
+  8% { transform: translate(var(--dv-b), var(--dv-b-y)) rotate(-17deg); }
+  9.5% { transform: translate(var(--dv-c), var(--dv-c-y)) rotate(-17deg); }
+  10% { transform: translate(var(--dv-c), var(--dv-c-y)) rotate(0); }
+  11%, 100% { transform: translate(var(--dv-d), 6.1px) rotate(0); }
 }
 @keyframes dv-item-2 {
-  0%, 38% { transform: translate(0, 0) rotate(0); }
-  41.5% { transform: translate(var(--dv-b), 15.8px) rotate(-17deg); }
-  45% { transform: translate(var(--dv-c), 6.1px) rotate(-17deg); }
-  45.5% { transform: translate(calc(var(--dv-c) + 6px), 6.1px) rotate(0); }
-  48.5%, 100% { transform: translate(var(--dv-d), 6.1px) rotate(0); }
+  0%, 16% { transform: translate(0, 0) rotate(0); }
+  18% { transform: translate(var(--dv-b), var(--dv-b-y)) rotate(-17deg); }
+  19.5% { transform: translate(var(--dv-c), var(--dv-c-y)) rotate(-17deg); }
+  20% { transform: translate(var(--dv-c), var(--dv-c-y)) rotate(0); }
+  21%, 100% { transform: translate(var(--dv-d), 6.1px) rotate(0); }
 }
 @keyframes dv-item-3 {
-  0%, 45.5% { transform: translate(0, 0) rotate(0); }
-  49% { transform: translate(var(--dv-b), 15.8px) rotate(-17deg); }
-  52.5% { transform: translate(var(--dv-c), 6.1px) rotate(-17deg); }
-  53% { transform: translate(calc(var(--dv-c) + 6px), 6.1px) rotate(0); }
-  56%, 100% { transform: translate(var(--dv-d), 6.1px) rotate(0); }
+  0%, 26% { transform: translate(0, 0) rotate(0); }
+  28% { transform: translate(var(--dv-b), var(--dv-b-y)) rotate(-17deg); }
+  29.5% { transform: translate(var(--dv-c), var(--dv-c-y)) rotate(-17deg); }
+  30% { transform: translate(var(--dv-c), var(--dv-c-y)) rotate(0); }
+  31%, 100% { transform: translate(var(--dv-d), 6.1px) rotate(0); }
 }
 @media (max-width: 960px) {
   .delivery-scene { max-width: 760px; }
 }
+@media (min-width: 761px) and (max-width: 896px) {
+  .delivery-scene .dv-factory { transform: translate(-8px, 138.4px) scale(.8); }
+  .delivery-scene .dv-display { transform: translate(-93px, 0); }
+}
 @media (max-width: 760px) {
   .delivery-animation { margin-top: 8px; }
+  .delivery-scene .dv-factory { transform: translate(20px, 138.4px) scale(.8); }
+  .delivery-scene .dv-display { transform: translate(-65px, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .delivery-animation-shell::after { animation: none; opacity: .18; }
   .delivery-scene *,
   .delivery-scene *::before,
   .delivery-scene *::after { animation: none !important; }
@@ -1293,10 +1421,18 @@ body { overflow-x: hidden; }
   .delivery-scene .dv-stock,
   .delivery-scene .dv-moving { display: none; }
   .delivery-scene .dv-cargo-loaded { opacity: 1; }
-  .delivery-scene .delivery-confirmation { opacity: 1; transform: none; }
+  .delivery-scene .delivery-confirmation { opacity: 1; }
+  .delivery-scene .delivery-confirmation-pop { transform: none; }
   .delivery-scene .delivery-confirm-check { stroke-dashoffset: 0; }
   .delivery-scene .dv-truck-motion,
   .delivery-scene .dv-ramp { transform: none; }
+  .delivery-scene .dv-aircraft-flight { opacity: 1; transform: none; }
+  .delivery-scene .dv-aircraft-trail { display: none; }
+  .delivery-scene .dv-aircraft-shadow { opacity: .18; }
+  .delivery-scene .dv-sparkle { opacity: .2; transform: none; }
+  .delivery-scene .dv-sparkle-streak { opacity: .14; }
+  .delivery-scene .delivery-road-sweep,
+  .delivery-scene .delivery-road-light { animation: none; }
 }
 
 /* Gold-dust background: fixed, behind all content, never interactive or scrollable. */
