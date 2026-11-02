@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, HardHat, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 
@@ -124,7 +124,21 @@ export default function HeaderNavigation({ categories, accountUser }: { categori
       <div className="header-shell">
         <div className="site-header-row">
           <Link href="/" className="brand-lockup" aria-label="Demiraytedarik.com ana sayfa" onClick={closeMenus}>
-            <span className="brand-mark"><HardHat size={18} strokeWidth={1.5} /></span>
+            <span className="brand-mark brand-mark-header" aria-hidden="true">
+              <svg viewBox="0 0 36 36" role="img" focusable="false">
+                <defs>
+                  <linearGradient id="header-mark-gold" x1="5" y1="5" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+                    <stop stopColor="#f3d98a" />
+                    <stop offset=".52" stopColor="#d4b05a" />
+                    <stop offset="1" stopColor="#9b7835" />
+                  </linearGradient>
+                </defs>
+                <circle cx="18" cy="18" r="15.25" fill="#080807" stroke="url(#header-mark-gold)" strokeWidth=".8" />
+                <path d="m8.3 25.7 8.15-14.2 8.6 14.2" fill="none" stroke="url(#header-mark-gold)" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="m15.1 25.7 5.2-9.25 6.05 9.25m-3.15-4.8 2.85-4.1 3.1 8.9" fill="none" stroke="url(#header-mark-gold)" strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="m14.7 17.8 2.2 1.15 2.4-1.35m3.05 2.7 1.75 1.05" fill="none" stroke="#f4dc9b" strokeOpacity=".78" strokeWidth=".55" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
             <span>
               <span className="brand-name block">DEMİRAY</span>
               <span className="brand-subtitle block">TEDARİK.COM</span>

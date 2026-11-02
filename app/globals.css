@@ -121,6 +121,17 @@ img {
   color: var(--primary);
 }
 
+.brand-mark-header {
+  border: 0;
+  filter: drop-shadow(0 0 2px rgba(212, 176, 90, .28));
+}
+
+.brand-mark-header svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .brand-name {
   color: var(--foreground);
   font-size: 12px;
@@ -1404,13 +1415,11 @@ body { overflow-x: hidden; }
   .delivery-scene { max-width: 760px; }
 }
 @media (min-width: 761px) and (max-width: 896px) {
-  .delivery-scene .dv-factory { transform: translate(-8px, 138.4px) scale(.8); }
-  .delivery-scene .dv-display { transform: translate(-93px, 0); }
+  .delivery-scene { max-width: 760px; }
 }
 @media (max-width: 760px) {
   .delivery-animation { margin-top: 8px; }
-  .delivery-scene .dv-factory { transform: translate(20px, 138.4px) scale(.8); }
-  .delivery-scene .dv-display { transform: translate(-65px, 0); }
+  .delivery-scene { max-width: 760px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .delivery-animation-shell::after { animation: none; opacity: .18; }
