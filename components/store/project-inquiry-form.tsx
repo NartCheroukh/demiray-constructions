@@ -56,7 +56,11 @@ export default function ProjectInquiryForm({ categorySlug, limits }: { categoryS
         <label>E-posta adresi<input name="email" type="email" required maxLength={254} autoComplete="email" /></label>
       </div>
       <label className="project-inquiry-upload">Proje dosyalarınızı buraya ekleyin
-        <input type="file" accept={ACCEPTED} multiple onChange={addFiles} />
+        <span className="project-inquiry-picker">
+          <span className="project-inquiry-picker-button">Dosyaları Seç</span>
+          <span className="project-inquiry-picker-status">{files.length ? `${files.length} dosya seçildi` : 'Dosya seçilmedi'}</span>
+          <input className="project-inquiry-picker-input" type="file" accept={ACCEPTED} multiple onChange={addFiles} aria-label="Proje dosyalarını seç" />
+        </span>
         <small>PDF, görsel, Office, TXT, DWG, DXF veya ZIP · en fazla {limits.count} dosya · {(limits.totalBytes / 1024 / 1024).toFixed(0)} MB toplam. Dosyalar yalnızca yetkili ekip tarafından indirilebilir.</small>
       </label>
       {files.length > 0 && <ul className="project-inquiry-files">{files.map((file, index) => (
