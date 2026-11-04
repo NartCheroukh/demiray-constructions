@@ -1,13 +1,13 @@
 import Link from 'next/link';
-import { HardHat, Mail, MapPin, Phone } from 'lucide-react';
+import { HardHat, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
+import { getSiteContactSettings } from '@/lib/site-settings';
 
 export default async function Footer() {
   const [categories, settings] = await Promise.all([
     prisma.category.findMany({ where: { isActive: true, parentId: null, showInNavigation: true }, orderBy: { sortOrder: 'asc' }, take: 5 }),
-    prisma.siteSetting.findMany({ where: { key: { in: ['company_name', 'address', 'phone', 'email'] } } }),
+    getSiteContactSettings(),
   ]);
-  const settingValues = new Map(settings.map((setting) => [setting.key, setting.value]));
 
   return (
     <footer className="site-footer">
@@ -16,7 +16,7 @@ export default async function Footer() {
           <div className="footer-brand-column">
             <Link href="/" className="brand-lockup footer-brand">
               <span className="brand-mark"><HardHat size={18} strokeWidth={1.5} /></span>
-              <span><span className="brand-name block">DEMİRAY</span><span className="brand-subtitle block">TEDARİK.COM</span></span>
+              <span><span className="brand-name block">{settings.brandName}</span><span className="brand-subtitle block">{settings.brandSubtitle}</span></span>
             </Link>
             <p>İnşaat malzemeleri, hırdavat ve çelik profiller için premium tedarik noktanız.</p>
           </div>
@@ -39,15 +39,16 @@ export default async function Footer() {
           <div className="footer-column footer-contact">
             <h2>İletişim</h2>
             <ul>
-              <li><MapPin size={13} /><span>{settingValues.get('address') ?? 'İstanbul / Türkiye'}</span></li>
-              <li><Phone size={13} /><a href={`tel:${settingValues.get('phone') ?? '+902125551234'}`}>{settingValues.get('phone') ?? '+90 212 555 12 34'}</a></li>
-              <li><Mail size={13} /><a href={`mailto:${settingValues.get('email') ?? 'info@demiray.com.tr'}`}>{settingValues.get('email') ?? 'info@demiray.com.tr'}</a></li>
+              {settings.offices.map((office, index) => <li key={`office-${index}`}><MapPin size={13} /><span>{office.name}: {office.address}</span></li>)}
+              {settings.phones.filter(Boolean).map((phone, index) => <li key={`phone-${index}`}><Phone size={13} /><a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a></li>)}
+              {settings.whatsapps.filter(Boolean).map((phone, index) => <li key={`whatsapp-${index}`}><MessageCircle size={13} /><a href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener">WhatsApp: {phone}</a></li>)}
+              {settings.email && <li><Mail size={13} /><a href={`mailto:${settings.email}`}>{settings.email}</a></li>}
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 {settingValues.get('company_name') ?? 'Demiraytedarik.com'} — Tüm hakları saklıdır.</span>
+          <span>© 2026 {settings.companyName} — Tüm hakları saklıdır.</span>
           <span className="footer-keywords">İnşaat · Çelik · Hırdavat · Dekorasyon</span>
         </div>
       </div>

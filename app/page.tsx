@@ -4,17 +4,10 @@ import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import { orderUnorderedLast } from '@/lib/product-order';
-
-const CONTACT = {
-  phone: '+90 5XX XXX XX XX',
-  whatsapp: '+90 5XX XXX XX XX',
-  email: 'info@demiraytedarik.com',
-  address: 'Düzce, Türkiye',
-  hours: 'Pazartesi - Cumartesi, 08:30 - 18:30',
-};
+import { getSiteContactSettings } from '@/lib/site-settings';
 
 export default async function HomePage() {
-  const [categories, rankedProducts, productCount, stockSummary, settings] = await Promise.all([
+  const [categories, rankedProducts, productCount, stockSummary, settings, contactSettings] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true, parentId: null, showInNavigation: true },
       take: 6,
@@ -29,6 +22,7 @@ export default async function HomePage() {
     prisma.siteSetting.findMany({
       where: { key: { in: ['stat_products', 'stat_categories', 'stat_stock'] } },
     }),
+    getSiteContactSettings(),
   ]);
   const products = orderUnorderedLast(rankedProducts);
   const settingValues = new Map(settings.map((setting) => [setting.key, setting.value]));
@@ -44,9 +38,30 @@ export default async function HomePage() {
     { icon: Award, title: 'En İyi Fiyat', detail: 'Toptan ve perakende' },
   ];
   const contactCards = [
-    { label: 'Telefon', value: CONTACT.phone, href: `tel:${CONTACT.phone.replaceAll(' ', '')}`, icon: Phone },
-    { label: 'WhatsApp', value: CONTACT.whatsapp, href: `https://wa.me/${CONTACT.whatsapp.replace(/[+\s]/g, '')}`, icon: MessageCircle, external: true },
-    { label: 'E-posta', value: CONTACT.email, href: `mailto:${CONTACT.email}`, icon: Mail },
+    ...contactSettings.phones.filter(Boolean).map((value, index) => ({
+      key: `phone-${index}`,
+      label: index === 0 ? 'Telefon' : `Telefon ${index + 1}`,
+      value,
+      href: `tel:${value.replace(/[^\d+]/g, '')}`,
+      icon: Phone,
+      external: false,
+    })),
+    ...contactSettings.whatsapps.filter(Boolean).map((value, index) => ({
+      key: `whatsapp-${index}`,
+      label: index === 0 ? 'WhatsApp' : `WhatsApp ${index + 1}`,
+      value,
+      href: `https://wa.me/${value.replace(/\D/g, '')}`,
+      icon: MessageCircle,
+      external: true,
+    })),
+    ...(contactSettings.email ? [{
+      key: 'email',
+      label: 'E-posta',
+      value: contactSettings.email,
+      href: `mailto:${contactSettings.email}`,
+      icon: Mail,
+      external: false,
+    }] : []),
   ];
 
   return (
@@ -131,21 +146,26 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="contact-grid">
-            {contactCards.map(({ label, value, href, icon: Icon, external }) => (
-              <article className="contact-card" key={label}>
+            {contactCards.map(({ key, label, value, href, icon: Icon, external }) => (
+              <article className="contact-card" key={key}>
                 <Icon className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
                 <span className="contact-card-label">{label}</span>
                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>{value}</a>
               </article>
             ))}
-            <article className="contact-card">
-              <MapPin className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
-              <span className="contact-card-label">Adres</span>
-              <span className="contact-card-value">{CONTACT.address}</span>
-              <a className="contact-directions" href="https://www.google.com/maps/search/?api=1&query=D%C3%BCzce" target="_blank" rel="noopener">Yol tarifi <ArrowRight size={12} /></a>
-            </article>
+            {contactSettings.offices.map((office, index) => {
+              const directionsUrl = office.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`;
+              return (
+                <article className="contact-card" key={`office-${index}`}>
+                  <MapPin className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
+                  <span className="contact-card-label">{office.name || 'Adres'}</span>
+                  <span className="contact-card-value">{office.address}</span>
+                  <a className="contact-directions" href={directionsUrl} target="_blank" rel="noopener">Yol tarifi <ArrowRight size={12} /></a>
+                </article>
+              );
+            })}
           </div>
-          <p className="contact-hours"><Clock3 size={14} strokeWidth={1.5} aria-hidden="true" /><span>Çalışma saatleri: {CONTACT.hours}</span></p>
+          {contactSettings.workingHours && <p className="contact-hours"><Clock3 size={14} strokeWidth={1.5} aria-hidden="true" /><span>Çalışma saatleri: {contactSettings.workingHours}</span></p>}
         </div>
       </section>
     </div>

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Boxes, FileText, Image, LayoutDashboard, Package, ShoppingBag, Users, Tags, ScrollText, ListOrdered, PanelsTopLeft, MessageSquare, Star } from 'lucide-react';
+import { Boxes, FileText, Image, LayoutDashboard, Package, ShoppingBag, Users, Tags, ScrollText, ListOrdered, PanelsTopLeft, MessageSquare, Star, Settings } from 'lucide-react';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
@@ -11,6 +11,7 @@ const navItems = [
   { label: 'Toplu Fiyat Güncelle', href: '/admin/fiyatlar', icon: Tags },
   { label: 'Fiyat Geçmişi', href: '/admin/fiyatlar/gecmis', icon: FileText },
   { label: 'Medya', href: '/admin/medya', icon: Image },
+  { label: 'Site Ayarları', href: '/admin/ayarlar', icon: Settings },
   { label: 'Kategoriler', href: '/admin/kategoriler', icon: Boxes },
   { label: 'Proje Yönetimi', href: '/admin/proje-yonetimi', icon: PanelsTopLeft },
   { label: 'Proje Talepleri', href: '/admin/proje-talepleri', icon: MessageSquare },

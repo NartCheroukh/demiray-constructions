@@ -69,7 +69,17 @@ function getCategoryHref(path: CategoryNode[]) {
   return `/kategori/${slugs.join('/')}`;
 }
 
-export default function HeaderNavigation({ categories, accountUser }: { categories: CategoryNode[]; accountUser: { name: string | null; role: string } | null }) {
+export default function HeaderNavigation({
+  categories,
+  accountUser,
+  brandName,
+  brandSubtitle,
+}: {
+  categories: CategoryNode[];
+  accountUser: { name: string | null; role: string } | null;
+  brandName: string;
+  brandSubtitle: string;
+}) {
   const pathname = usePathname();
   const headerRef = useRef<HTMLElement>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
@@ -140,8 +150,8 @@ export default function HeaderNavigation({ categories, accountUser }: { categori
               </svg>
             </span>
             <span>
-              <span className="brand-name block">DEMİRAY</span>
-              <span className="brand-subtitle block">TEDARİK.COM</span>
+              <span className="brand-name block">{brandName}</span>
+              <span className="brand-subtitle block">{brandSubtitle}</span>
             </span>
           </Link>
 

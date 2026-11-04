@@ -3,15 +3,17 @@ import { buildCategoryTree, type CategoryNode } from '@/lib/categories';
 import HeaderNavigation from '@/components/store/header-navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
+import { getSiteContactSettings } from '@/lib/site-settings';
 
 export default async function Header() {
-  const [categories, session] = await Promise.all([
+  const [categories, session, settings] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: { id: true, name: true, slug: true, parentId: true, sortOrder: true, showInNavigation: true },
     }),
     getServerSession(authOptions),
+    getSiteContactSettings(),
   ]);
   const categoryTree = buildCategoryTree(categories);
 
@@ -61,9 +63,14 @@ export default async function Header() {
   return (
     <>
       <div className="top-strip">
-        <div className="header-shell flex h-full items-center">Türkiye genelinde hızlı teslimat&nbsp; · &nbsp;kaliteli inşaat malzemeleri</div>
+        <div className="header-shell flex h-full items-center">{settings.headerAnnouncement}</div>
       </div>
-      <HeaderNavigation categories={categoryTree} accountUser={session?.user ? { name: session.user.name, role: session.user.role } : null} />
+      <HeaderNavigation
+        categories={categoryTree}
+        accountUser={session?.user ? { name: session.user.name, role: session.user.role } : null}
+        brandName={settings.brandName}
+        brandSubtitle={settings.brandSubtitle}
+      />
     </>
   );
 }

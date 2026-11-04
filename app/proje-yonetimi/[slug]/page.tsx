@@ -14,7 +14,12 @@ export default async function ProjectPage({ params }: { params: { slug: string }
   return (
     <article className="project-page container-shell">
       <header className="project-page-heading">
-        <h1>{page.title}</h1>
+        <p className="project-page-kicker">{page.title}</p>
+        <h1 className="project-page-request-heading">
+          <span>Ölçü Krokisi</span>
+          <strong>İmar Durumu</strong>
+          <span>Vaziyet Planı</span>
+        </h1>
       </header>
       <div className="project-page-content">{page.intro}</div>
       <div className="project-page-images">
