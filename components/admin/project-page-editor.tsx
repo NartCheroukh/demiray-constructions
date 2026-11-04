@@ -18,6 +18,8 @@ function toDraft(page: ProjectPageData): Draft {
   return {
     title: page.title,
     intro: page.intro,
+    requestHeading: page.requestHeading,
+    requestHeadingGoldLine: page.requestHeadingGoldLine,
     drawingHeading: page.drawingHeading,
     drawingContent: page.drawingContent,
     additionalContent1: page.additionalContent1,
@@ -91,9 +93,10 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
     setMessage('');
     const formData = new FormData();
     formData.set('slug', selected);
-    for (const field of ['title', 'intro', 'drawingHeading', 'drawingContent', 'additionalContent1', 'additionalContent2'] as const) {
+    for (const field of ['title', 'intro', 'requestHeading', 'drawingHeading', 'drawingContent', 'additionalContent1', 'additionalContent2'] as const) {
       formData.set(field, draft[field]);
     }
+    formData.set('requestHeadingGoldLine', String(draft.requestHeadingGoldLine));
     draft.images.forEach((image, index) => formData.set(`image${index + 1}`, image.id ?? ''));
     try {
       const result = await saveProjectPage(formData);
@@ -134,6 +137,24 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
         <h3>Başlık ve giriş</h3>
         <label>Sayfa başlığı<input value={draft.title} maxLength={160} onChange={(event) => updateDraft((current) => ({ ...current, title: event.target.value }))} /></label>
         <label>Giriş metni<textarea rows={3} maxLength={20000} value={draft.intro} onChange={(event) => updateDraft((current) => ({ ...current, intro: event.target.value }))} /></label>
+        <label>Sayfada görünen talep başlığı<textarea rows={2} maxLength={240} value={draft.requestHeading} onChange={(event) => {
+          const requestHeading = event.target.value;
+          updateDraft((current) => ({
+            ...current,
+            requestHeading,
+            requestHeadingGoldLine: Math.min(current.requestHeadingGoldLine, requestHeading.split('\n').length - 1),
+          }));
+        }} /></label>
+        <label>Altın renkte gösterilecek satır
+          <select
+            value={draft.requestHeadingGoldLine}
+            onChange={(event) => updateDraft((current) => ({ ...current, requestHeadingGoldLine: Number(event.target.value) }))}
+          >
+            {draft.requestHeading.split('\n').map((line, index) => (
+              <option key={index} value={index}>{line.trim() || `Satır ${index + 1}`}</option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="project-editor-group">

@@ -10,6 +10,8 @@ const projectPageSchema = z.object({
   slug: z.enum(projectPageSlugs),
   title: z.string().trim().min(1).max(160),
   intro: z.string().max(20000),
+  requestHeading: z.string().trim().min(1).max(240),
+  requestHeadingGoldLine: z.coerce.number().int().min(0).max(239),
   drawingHeading: z.string().trim().min(1).max(160),
   drawingContent: z.string().max(20000),
   additionalContent1: z.string().max(20000),
@@ -25,6 +27,8 @@ export async function saveProjectPage(formData: FormData): Promise<{ success?: s
     slug: formData.get('slug'),
     title: formData.get('title'),
     intro: formData.get('intro'),
+    requestHeading: formData.get('requestHeading'),
+    requestHeadingGoldLine: formData.get('requestHeadingGoldLine'),
     drawingHeading: formData.get('drawingHeading'),
     drawingContent: formData.get('drawingContent'),
     additionalContent1: formData.get('additionalContent1'),
@@ -35,7 +39,10 @@ export async function saveProjectPage(formData: FormData): Promise<{ success?: s
   });
   if (!result.success) return { error: 'Metin ve görsel alanlarını kontrol edin.' };
 
-  const { slug, title, intro, drawingHeading, drawingContent, additionalContent1, additionalContent2, image1, image2, image3 } = result.data;
+  const { slug, title, intro, requestHeading, requestHeadingGoldLine, drawingHeading, drawingContent, additionalContent1, additionalContent2, image1, image2, image3 } = result.data;
+  if (requestHeadingGoldLine >= requestHeading.split('\n').length) {
+    return { error: 'Altın renkte gösterilecek başlık satırını seçin.' };
+  }
   const imageIds = [image1, image2, image3].filter(Boolean);
   if (imageIds.length) {
     const assets = await prisma.mediaAsset.findMany({ where: { id: { in: imageIds } }, select: { id: true } });
@@ -46,6 +53,8 @@ export async function saveProjectPage(formData: FormData): Promise<{ success?: s
     ...([
       ['title', title],
       ['intro', intro],
+      ['requestHeading', requestHeading],
+      ['requestHeadingGoldLine', String(requestHeadingGoldLine)],
       ['drawingHeading', drawingHeading],
       ['drawingContent', drawingContent],
       ['additionalContent1', additionalContent1],

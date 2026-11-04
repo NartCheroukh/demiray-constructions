@@ -9,6 +9,8 @@ export type ProjectPageField =
   | 'image2'
   | 'image3'
   | 'intro'
+  | 'requestHeading'
+  | 'requestHeadingGoldLine'
   | 'drawingHeading'
   | 'drawingContent'
   | 'additionalContent1'
@@ -28,6 +30,8 @@ export type ProjectPageData = {
   slug: ProjectPageSlug;
   title: string;
   intro: string;
+  requestHeading: string;
+  requestHeadingGoldLine: number;
   drawingHeading: string;
   drawingContent: string;
   additionalContent1: string;
@@ -40,7 +44,7 @@ export async function getProjectPages(): Promise<ProjectPageData[]> {
     where: { key: { in: projectPageSlugs.flatMap((slug) => [
       projectPageSettingKey(slug, 'title'),
       projectPageSettingKey(slug, 'content'),
-      ...(['image1', 'image2', 'image3', 'intro', 'drawingHeading', 'drawingContent', 'additionalContent1', 'additionalContent2'] as const)
+      ...(['image1', 'image2', 'image3', 'intro', 'requestHeading', 'requestHeadingGoldLine', 'drawingHeading', 'drawingContent', 'additionalContent1', 'additionalContent2'] as const)
         .map((field) => projectPageSettingKey(slug, field)),
     ]) } },
   });
@@ -55,10 +59,23 @@ export async function getProjectPages(): Promise<ProjectPageData[]> {
 
   return projectPageSlugs.map((slug) => {
     const imageIds = (['image1', 'image2', 'image3'] as const).map((field) => values.get(projectPageSettingKey(slug, field)) || null);
+    const requestHeading = values.get(projectPageSettingKey(slug, 'requestHeading'))
+      ?? (slug === 'ic-mimari-tasarim'
+        ? 'Daire içi isteklerinizi belirtin'
+        : 'ÖLÇÜ KROKİSİ\nİMAR DURUMU\nVAZİYET PLANI');
+    const savedGoldLine = Number(values.get(projectPageSettingKey(slug, 'requestHeadingGoldLine')));
+    const defaultGoldLine = slug === 'ic-mimari-tasarim' ? 0 : 1;
+    const requestHeadingGoldLine = Number.isInteger(savedGoldLine)
+      && savedGoldLine >= 0
+      && savedGoldLine < requestHeading.split('\n').length
+      ? savedGoldLine
+      : Math.min(defaultGoldLine, requestHeading.split('\n').length - 1);
     return {
       slug,
       title: values.get(projectPageSettingKey(slug, 'title')) ?? '',
       intro: values.get(projectPageSettingKey(slug, 'intro')) ?? 'Arsa bilgilerini ve imar durumunu gönderin',
+      requestHeading,
+      requestHeadingGoldLine,
       drawingHeading: values.get(projectPageSettingKey(slug, 'drawingHeading')) ?? 'Tüm Projeleri Çizelim',
       drawingContent: values.get(projectPageSettingKey(slug, 'drawingContent')) ?? values.get(projectPageSettingKey(slug, 'content')) ?? '',
       additionalContent1: values.get(projectPageSettingKey(slug, 'additionalContent1')) ?? '',

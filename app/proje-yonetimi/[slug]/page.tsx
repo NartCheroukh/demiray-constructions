@@ -14,11 +14,10 @@ export default async function ProjectPage({ params }: { params: { slug: string }
   return (
     <article className="project-page container-shell">
       <header className="project-page-heading">
-        <p className="project-page-kicker">{page.title}</p>
         <h1 className="project-page-request-heading">
-          <span>Ölçü Krokisi</span>
-          <strong>İmar Durumu</strong>
-          <span>Vaziyet Planı</span>
+          {page.requestHeading.split('\n').map((line, index) => (
+            <span className={index === page.requestHeadingGoldLine ? 'is-gold' : undefined} key={index}>{line}</span>
+          ))}
         </h1>
       </header>
       <div className="project-page-content">{page.intro}</div>
