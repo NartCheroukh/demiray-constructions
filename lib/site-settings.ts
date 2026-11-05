@@ -16,8 +16,6 @@ export type SiteContactSettings = {
   emailLabels: string[];
   phones: string[];
   phoneLabels: string[];
-  whatsapps: string[];
-  whatsappLabels: string[];
   offices: Office[];
   workingHours: string;
 };
@@ -53,12 +51,9 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
           'contact_emails',
           'contact_email_labels',
           'phone',
-          'whatsapp',
           'address',
           'contact_phones',
           'contact_phone_labels',
-          'contact_whatsapps',
-          'contact_whatsapp_labels',
           'offices',
           'working_hours',
         ],
@@ -67,7 +62,6 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
   });
   const values = new Map(settings.map(({ key, value }) => [key, value]));
   const legacyPhone = values.get('phone') ?? '';
-  const legacyWhatsapp = values.get('whatsapp') ?? '';
   const legacyEmail = values.get('email') ?? '';
   const legacyAddress = values.get('address') ?? 'Düzce, Türkiye';
   const phones = values.has('contact_phones')
@@ -75,13 +69,13 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
     : [legacyPhone, '', ''];
   const phoneLabels = values.has('contact_phone_labels')
     ? readJsonSetting(values.get('contact_phone_labels')!, z.array(z.string().max(40)).max(3), 'contact_phone_labels')
-    : ['Telefon', 'Telefon 2', 'Telefon 3'];
-  const whatsapps = values.has('contact_whatsapps')
-    ? readJsonSetting(values.get('contact_whatsapps')!, z.array(z.string()).max(3), 'contact_whatsapps')
-    : [legacyWhatsapp, '', ''];
-  const whatsappLabels = values.has('contact_whatsapp_labels')
-    ? readJsonSetting(values.get('contact_whatsapp_labels')!, z.array(z.string().max(40)).max(3), 'contact_whatsapp_labels')
-    : ['WhatsApp', 'WhatsApp 2', 'WhatsApp 3'];
+    : [];
+  const resolvedPhoneLabels = [...phoneLabels, '', '', ''].slice(0, 3).map((label, index) => {
+    const defaultLabel = index === 0 ? 'Telefon' : `Telefon ${index + 1}`;
+    return !label.trim() || label.trim() === defaultLabel
+      ? (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`)
+      : label;
+  });
   const emails = values.has('contact_emails')
     ? readJsonSetting(values.get('contact_emails')!, z.array(z.string()).max(3), 'contact_emails')
     : [legacyEmail, '', ''];
@@ -100,9 +94,7 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
     emails: [...emails, '', '', ''].slice(0, 3),
     emailLabels: [...emailLabels, 'E-posta', 'E-posta 2', 'E-posta 3'].slice(0, 3),
     phones: [...phones, '', '', ''].slice(0, 3),
-    phoneLabels: [...phoneLabels, 'Telefon', 'Telefon 2', 'Telefon 3'].slice(0, 3),
-    whatsapps: [...whatsapps, '', '', ''].slice(0, 3),
-    whatsappLabels: [...whatsappLabels, 'WhatsApp', 'WhatsApp 2', 'WhatsApp 3'].slice(0, 3),
+    phoneLabels: resolvedPhoneLabels,
     offices,
     workingHours: values.get('working_hours') ?? 'Pazartesi - Cumartesi, 08:30 - 18:30',
   };

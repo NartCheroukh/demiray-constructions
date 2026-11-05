@@ -40,25 +40,19 @@ export default async function HomePage() {
   const contactCards = [
     ...contactSettings.phones.flatMap((value, index) => value ? [{
       key: `phone-${index}`,
-      label: contactSettings.phoneLabels[index]?.trim() || (index === 0 ? 'Telefon' : `Telefon ${index + 1}`),
+      label: contactSettings.phoneLabels[index]?.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),
       value,
       href: `tel:${value.replace(/[^\d+]/g, '')}`,
+      whatsappHref: `https://wa.me/${value.replace(/\D/g, '')}`,
       icon: Phone,
       external: false,
-    }] : []),
-    ...contactSettings.whatsapps.flatMap((value, index) => value ? [{
-      key: `whatsapp-${index}`,
-      label: contactSettings.whatsappLabels[index]?.trim() || (index === 0 ? 'WhatsApp' : `WhatsApp ${index + 1}`),
-      value,
-      href: `https://wa.me/${value.replace(/\D/g, '')}`,
-      icon: MessageCircle,
-      external: true,
     }] : []),
     ...contactSettings.emails.flatMap((value, index) => value ? [{
       key: `email-${index}`,
       label: contactSettings.emailLabels[index]?.trim() || (index === 0 ? 'E-posta' : `E-posta ${index + 1}`),
       value,
       href: `mailto:${value}`,
+      whatsappHref: undefined,
       icon: Mail,
       external: false,
     }] : []),
@@ -146,11 +140,12 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="contact-grid">
-            {contactCards.map(({ key, label, value, href, icon: Icon, external }) => (
+            {contactCards.map(({ key, label, value, href, whatsappHref, icon: Icon, external }) => (
               <article className="contact-card" key={key}>
                 <Icon className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
                 <span className="contact-card-label">{label}</span>
                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>{value}</a>
+                {whatsappHref && <a href={whatsappHref} target="_blank" rel="noopener"><MessageCircle size={12} aria-hidden="true" /> WhatsApp'tan yazın</a>}
               </article>
             ))}
             {contactSettings.offices.map((office, index) => {

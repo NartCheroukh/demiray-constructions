@@ -53,26 +53,16 @@ export default function SiteSettingsEditor({ settings }: { settings: SiteContact
 
       <section className="site-settings-group">
         <header className="admin-panel-heading">
-          <div><h2>Telefon, WhatsApp ve e-posta</h2><p>Her iletişim türü için en fazla üç bilgi ve özel etiket ekleyebilirsiniz. Boş alanlar sitede gösterilmez.</p></div>
+          <div><h2>Telefon / WhatsApp ve e-posta</h2><p>Telefon numarası hem arama hem WhatsApp bağlantısı olarak kullanılır. En fazla üç numara ve özel etiket ekleyebilirsiniz.</p></div>
         </header>
         <div className="site-settings-fields">
           {[0, 1, 2].map((index) => (
             <Fragment key={`phone-${index}`}>
-              <label>Telefon {index + 1} etiketi
-                <input name={`phoneLabel${index + 1}`} defaultValue={settings.phoneLabels[index] ?? ''} maxLength={40} placeholder="Telefon / Türkiye" />
+              <label>Telefon / WhatsApp {index + 1} etiketi
+                <input name={`phoneLabel${index + 1}`} defaultValue={settings.phoneLabels[index] ?? ''} maxLength={40} placeholder="Telefon / WhatsApp / Türkiye" />
               </label>
-              <label>Telefon {index + 1} numarası
+              <label>Telefon / WhatsApp {index + 1} numarası
                 <input name={`phone${index + 1}`} type="tel" defaultValue={settings.phones[index] ?? ''} maxLength={40} />
-              </label>
-            </Fragment>
-          ))}
-          {[0, 1, 2].map((index) => (
-            <Fragment key={`whatsapp-${index}`}>
-              <label>WhatsApp {index + 1} etiketi
-                <input name={`whatsappLabel${index + 1}`} defaultValue={settings.whatsappLabels[index] ?? ''} maxLength={40} placeholder="WhatsApp / Türkiye" />
-              </label>
-              <label>WhatsApp {index + 1} numarası
-                <input name={`whatsapp${index + 1}`} type="tel" defaultValue={settings.whatsapps[index] ?? ''} maxLength={40} />
               </label>
             </Fragment>
           ))}

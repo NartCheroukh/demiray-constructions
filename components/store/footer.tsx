@@ -40,8 +40,17 @@ export default async function Footer() {
             <h2>İletişim</h2>
             <ul>
               {settings.offices.map((office, index) => <li key={`office-${index}`}><MapPin size={13} /><span>{office.name}: {office.address}</span></li>)}
-              {settings.phones.map((phone, index) => phone && <li key={`phone-${index}`}><Phone size={13} /><a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{settings.phoneLabels[index]?.trim() || (index === 0 ? 'Telefon' : `Telefon ${index + 1}`)}: {phone}</a></li>)}
-              {settings.whatsapps.map((phone, index) => phone && <li key={`whatsapp-${index}`}><MessageCircle size={13} /><a href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener">{settings.whatsappLabels[index]?.trim() || (index === 0 ? 'WhatsApp' : `WhatsApp ${index + 1}`)}: {phone}</a></li>)}
+              {settings.phones.map((phone, index) => phone && (
+                <li key={`phone-${index}`}>
+                  <Phone size={13} />
+                  <span>
+                    {settings.phoneLabels[index]?.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`)}:{' '}
+                    <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}>{phone}</a>
+                    {' · '}
+                    <a href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener"><MessageCircle size={12} aria-hidden="true" /> WhatsApp</a>
+                  </span>
+                </li>
+              ))}
               {settings.emails.map((email, index) => email && <li key={`email-${index}`}><Mail size={13} /><a href={`mailto:${email}`}>{settings.emailLabels[index]?.trim() || (index === 0 ? 'E-posta' : `E-posta ${index + 1}`)}: {email}</a></li>)}
             </ul>
           </div>

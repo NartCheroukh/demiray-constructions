@@ -56,9 +56,9 @@ export async function saveSiteSettings(formData: FormData): Promise<{ success?: 
     emailLabels: [1, 2, 3].map((index) => formData.get(`emailLabel${index}`) ?? ''),
     workingHours: formData.get('workingHours'),
     phoneLabels: [1, 2, 3].map((index) => formData.get(`phoneLabel${index}`) ?? ''),
-    whatsappLabels: [1, 2, 3].map((index) => formData.get(`whatsappLabel${index}`) ?? ''),
+    whatsappLabels: [1, 2, 3].map((index) => formData.get(`phoneLabel${index}`) ?? ''),
     phones: [1, 2, 3].map((index) => formData.get(`phone${index}`) ?? ''),
-    whatsapps: [1, 2, 3].map((index) => formData.get(`whatsapp${index}`) ?? ''),
+    whatsapps: [1, 2, 3].map((index) => formData.get(`phone${index}`) ?? ''),
     offices,
   });
   if (!result.success) return { error: result.error.issues[0]?.message ?? 'Site ayarlarını kontrol edin.' };
