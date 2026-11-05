@@ -145,7 +145,7 @@ export default async function HomePage() {
                 <Icon className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
                 <span className="contact-card-label">{label}</span>
                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>{value}</a>
-                {whatsappHref && <a href={whatsappHref} target="_blank" rel="noopener"><MessageCircle size={12} aria-hidden="true" /> WhatsApp'tan yazın</a>}
+                {whatsappHref && <a href={whatsappHref} target="_blank" rel="noopener"><MessageCircle size={12} aria-hidden="true" /> WhatsApp&apos;tan yazın</a>}
               </article>
             ))}
             {contactSettings.offices.map((office, index) => {
