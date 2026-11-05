@@ -28,8 +28,11 @@ const settingsSchema = z.object({
   brandName: z.string().trim().min(1).max(80),
   brandSubtitle: z.string().trim().max(100),
   headerAnnouncement: z.string().trim().max(180),
-  email: z.union([z.literal(''), z.string().trim().email().max(254)]),
+  emails: z.array(z.union([z.literal(''), z.string().trim().email().max(254)])).length(3),
+  emailLabels: z.array(z.string().trim().max(40)).length(3),
   workingHours: z.string().trim().max(160),
+  phoneLabels: z.array(z.string().trim().max(40)).length(3),
+  whatsappLabels: z.array(z.string().trim().max(40)).length(3),
   phones: z.array(phoneSchema).length(3),
   whatsapps: z.array(phoneSchema).length(3),
   offices: z.array(officeSchema).max(20),
@@ -49,25 +52,32 @@ export async function saveSiteSettings(formData: FormData): Promise<{ success?: 
     brandName: formData.get('brandName'),
     brandSubtitle: formData.get('brandSubtitle'),
     headerAnnouncement: formData.get('headerAnnouncement'),
-    email: formData.get('email'),
+    emails: [1, 2, 3].map((index) => formData.get(`email${index}`) ?? ''),
+    emailLabels: [1, 2, 3].map((index) => formData.get(`emailLabel${index}`) ?? ''),
     workingHours: formData.get('workingHours'),
+    phoneLabels: [1, 2, 3].map((index) => formData.get(`phoneLabel${index}`) ?? ''),
+    whatsappLabels: [1, 2, 3].map((index) => formData.get(`whatsappLabel${index}`) ?? ''),
     phones: [1, 2, 3].map((index) => formData.get(`phone${index}`) ?? ''),
     whatsapps: [1, 2, 3].map((index) => formData.get(`whatsapp${index}`) ?? ''),
     offices,
   });
   if (!result.success) return { error: result.error.issues[0]?.message ?? 'Site ayarlarını kontrol edin.' };
 
-  const { companyName, brandName, brandSubtitle, headerAnnouncement, email, workingHours, phones, whatsapps } = result.data;
+  const { companyName, brandName, brandSubtitle, headerAnnouncement, emails, emailLabels, workingHours, phoneLabels, whatsappLabels, phones, whatsapps } = result.data;
   const firstOffice = result.data.offices[0];
   const savedSettings = [
     ['company_name', companyName],
     ['brand_name', brandName],
     ['brand_subtitle', brandSubtitle],
     ['header_announcement', headerAnnouncement],
-    ['email', email],
+    ['email', emails.find(Boolean) ?? ''],
+    ['contact_emails', JSON.stringify(emails)],
+    ['contact_email_labels', JSON.stringify(emailLabels)],
     ['working_hours', workingHours],
     ['contact_phones', JSON.stringify(phones)],
+    ['contact_phone_labels', JSON.stringify(phoneLabels)],
     ['contact_whatsapps', JSON.stringify(whatsapps)],
+    ['contact_whatsapp_labels', JSON.stringify(whatsappLabels)],
     ['offices', JSON.stringify(result.data.offices)],
     ['phone', phones.find(Boolean) ?? ''],
     ['whatsapp', whatsapps.find(Boolean) ?? ''],
@@ -88,6 +98,7 @@ export async function saveSiteSettings(formData: FormData): Promise<{ success?: 
         metadata: JSON.stringify({
           phoneCount: phones.filter(Boolean).length,
           whatsappCount: whatsapps.filter(Boolean).length,
+          emailCount: emails.filter(Boolean).length,
           officeCount: result.data.offices.length,
         }),
       },

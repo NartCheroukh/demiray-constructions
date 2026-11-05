@@ -38,27 +38,27 @@ export default async function HomePage() {
     { icon: Award, title: 'En İyi Fiyat', detail: 'Toptan ve perakende' },
   ];
   const contactCards = [
-    ...contactSettings.phones.filter(Boolean).map((value, index) => ({
+    ...contactSettings.phones.flatMap((value, index) => value ? [{
       key: `phone-${index}`,
-      label: index === 0 ? 'Telefon' : `Telefon ${index + 1}`,
+      label: contactSettings.phoneLabels[index]?.trim() || (index === 0 ? 'Telefon' : `Telefon ${index + 1}`),
       value,
       href: `tel:${value.replace(/[^\d+]/g, '')}`,
       icon: Phone,
       external: false,
-    })),
-    ...contactSettings.whatsapps.filter(Boolean).map((value, index) => ({
+    }] : []),
+    ...contactSettings.whatsapps.flatMap((value, index) => value ? [{
       key: `whatsapp-${index}`,
-      label: index === 0 ? 'WhatsApp' : `WhatsApp ${index + 1}`,
+      label: contactSettings.whatsappLabels[index]?.trim() || (index === 0 ? 'WhatsApp' : `WhatsApp ${index + 1}`),
       value,
       href: `https://wa.me/${value.replace(/\D/g, '')}`,
       icon: MessageCircle,
       external: true,
-    })),
-    ...(contactSettings.email ? [{
-      key: 'email',
-      label: 'E-posta',
-      value: contactSettings.email,
-      href: `mailto:${contactSettings.email}`,
+    }] : []),
+    ...contactSettings.emails.flatMap((value, index) => value ? [{
+      key: `email-${index}`,
+      label: contactSettings.emailLabels[index]?.trim() || (index === 0 ? 'E-posta' : `E-posta ${index + 1}`),
+      value,
+      href: `mailto:${value}`,
       icon: Mail,
       external: false,
     }] : []),
@@ -154,7 +154,11 @@ export default async function HomePage() {
               </article>
             ))}
             {contactSettings.offices.map((office, index) => {
-              const directionsUrl = office.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`;
+              const normalizedOfficeName = office.name.toLocaleLowerCase('tr-TR');
+              const isIstanbulHeadOffice = normalizedOfficeName.includes('merkez ofis') && normalizedOfficeName.includes('istanbul');
+              const directionsUrl = office.mapUrl || (isIstanbulHeadOffice
+                ? 'https://maps.app.goo.gl/UKoU1mxwuNXzTURz8'
+                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`);
               return (
                 <article className="contact-card" key={`office-${index}`}>
                   <MapPin className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
