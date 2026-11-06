@@ -7,6 +7,13 @@ export type Office = {
   mapUrl: string;
 };
 
+export type PhoneContact = {
+  label: string;
+  phone: string;
+  countryCode: string | null;
+  whatsappEnabled: boolean;
+};
+
 export type SiteContactSettings = {
   companyName: string;
   brandName: string;
@@ -16,6 +23,7 @@ export type SiteContactSettings = {
   emailLabels: string[];
   phones: string[];
   phoneLabels: string[];
+  phoneContacts: PhoneContact[];
   offices: Office[];
   workingHours: string;
 };
@@ -25,6 +33,54 @@ const officeSchema = z.object({
   address: z.string(),
   mapUrl: z.string(),
 });
+
+const phoneContactSchema = z.object({
+  label: z.string().max(40),
+  phone: z.string().max(40),
+  countryCode: z.string().regex(/^[A-Z]{2}$/).nullable(),
+  whatsappEnabled: z.boolean(),
+});
+
+const existingPhoneCountryLabels: Record<string, string> = {
+  'bosna hersek': 'BA',
+  'bosna and herzegovina': 'BA',
+  'bosnia and herzegovina': 'BA',
+  'romanya': 'RO',
+  'romania': 'RO',
+  'türkiye': 'TR',
+  'turkiye': 'TR',
+  'turkey': 'TR',
+  'suriye': 'SY',
+  'syria': 'SY',
+  'suudi arabistan': 'SA',
+  'saudi arabia': 'SA',
+  'almanya': 'DE',
+  'germany': 'DE',
+  'italya': 'IT',
+  'italy': 'IT',
+};
+
+function inferExistingPhoneCountryCode(label: string, phone: string): string | null {
+  const normalizedLabel = label.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  for (const [countryName, countryCode] of Object.entries(existingPhoneCountryLabels)) {
+    const normalizedName = countryName.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (normalizedLabel.includes(normalizedName)) return countryCode;
+  }
+
+  const internationalPhone = phone.trim().replace(/^00/, '+');
+  if (!internationalPhone.startsWith('+')) return null;
+  const digits = internationalPhone.replace(/\D/g, '');
+  const callingCodes: Array<[string, string]> = [
+    ['966', 'SA'],
+    ['963', 'SY'],
+    ['387', 'BA'],
+    ['49', 'DE'],
+    ['40', 'RO'],
+    ['39', 'IT'],
+    ['90', 'TR'],
+  ];
+  return callingCodes.find(([callingCode]) => digits.startsWith(callingCode))?.[1] ?? null;
+}
 
 function readJsonSetting<T>(value: string, schema: z.ZodType<T>, key: string): T {
   let parsed: unknown;
@@ -54,6 +110,7 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
           'address',
           'contact_phones',
           'contact_phone_labels',
+          'contact_phone_contacts',
           'offices',
           'working_hours',
         ],
@@ -65,23 +122,42 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
   const legacyEmail = values.get('email') ?? '';
   const legacyAddress = values.get('address') ?? 'Düzce, Türkiye';
   const phones = values.has('contact_phones')
-    ? readJsonSetting(values.get('contact_phones')!, z.array(z.string()).max(3), 'contact_phones')
+    ? readJsonSetting(values.get('contact_phones')!, z.array(z.string()).max(10), 'contact_phones')
     : [legacyPhone, '', ''];
   const phoneLabels = values.has('contact_phone_labels')
-    ? readJsonSetting(values.get('contact_phone_labels')!, z.array(z.string().max(40)).max(3), 'contact_phone_labels')
+    ? readJsonSetting(values.get('contact_phone_labels')!, z.array(z.string().max(40)).max(10), 'contact_phone_labels')
     : [];
-  const resolvedPhoneLabels = [...phoneLabels, '', '', ''].slice(0, 3).map((label, index) => {
+  const storedPhoneContacts = values.has('contact_phone_contacts')
+    ? readJsonSetting(values.get('contact_phone_contacts')!, z.array(phoneContactSchema).max(10), 'contact_phone_contacts')
+    : null;
+  const contactCount = Math.max(3, phones.length, phoneLabels.length);
+  const resolvedPhoneLabels = Array.from({ length: contactCount }, (_, index) => {
+    const label = phoneLabels[index] ?? '';
     const defaultLabel = index === 0 ? 'Telefon' : `Telefon ${index + 1}`;
     return !label.trim() || label.trim() === defaultLabel
       ? (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`)
       : label;
   });
+  const phoneContacts = Array.from({ length: Math.max(contactCount, storedPhoneContacts?.length ?? 0) }, (_, index) => {
+    const storedContact = storedPhoneContacts?.[index];
+    const label = storedContact?.label ?? resolvedPhoneLabels[index] ?? (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`);
+    const phone = storedContact?.phone ?? phones[index] ?? '';
+    return {
+      label,
+      phone,
+      countryCode: storedContact ? storedContact.countryCode : inferExistingPhoneCountryCode(label, phone),
+      whatsappEnabled: storedContact?.whatsappEnabled ?? true,
+    };
+  });
   const emails = values.has('contact_emails')
-    ? readJsonSetting(values.get('contact_emails')!, z.array(z.string()).max(3), 'contact_emails')
+    ? readJsonSetting(values.get('contact_emails')!, z.array(z.string()).max(10), 'contact_emails')
     : [legacyEmail, '', ''];
   const emailLabels = values.has('contact_email_labels')
-    ? readJsonSetting(values.get('contact_email_labels')!, z.array(z.string().max(40)).max(3), 'contact_email_labels')
+    ? readJsonSetting(values.get('contact_email_labels')!, z.array(z.string().max(40)).max(10), 'contact_email_labels')
     : ['E-posta', 'E-posta 2', 'E-posta 3'];
+  const resolvedEmailLabels = Array.from({ length: Math.max(3, emails.length, emailLabels.length) }, (_, index) =>
+    emailLabels[index] ?? (index === 0 ? 'E-posta' : `E-posta ${index + 1}`),
+  );
   const offices = values.has('offices')
     ? readJsonSetting(values.get('offices')!, z.array(officeSchema).max(20), 'offices')
     : [{ name: 'Merkez Ofis', address: legacyAddress, mapUrl: '' }];
@@ -91,10 +167,11 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
     brandName: values.get('brand_name') ?? 'DEMİRAY',
     brandSubtitle: values.get('brand_subtitle') ?? 'TEDARİK.COM',
     headerAnnouncement: values.get('header_announcement') ?? 'Türkiye genelinde hızlı teslimat · kaliteli inşaat malzemeleri',
-    emails: [...emails, '', '', ''].slice(0, 3),
-    emailLabels: [...emailLabels, 'E-posta', 'E-posta 2', 'E-posta 3'].slice(0, 3),
-    phones: [...phones, '', '', ''].slice(0, 3),
+    emails: Array.from({ length: contactCount }, (_, index) => emails[index] ?? ''),
+    emailLabels: resolvedEmailLabels,
+    phones: Array.from({ length: contactCount }, (_, index) => phones[index] ?? ''),
     phoneLabels: resolvedPhoneLabels,
+    phoneContacts,
     offices,
     workingHours: values.get('working_hours') ?? 'Pazartesi - Cumartesi, 08:30 - 18:30',
   };

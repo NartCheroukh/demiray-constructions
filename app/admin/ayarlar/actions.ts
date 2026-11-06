@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-access';
 import { prisma } from '@/lib/prisma';
+import countryCodes from '@/lib/country-codes.json';
 
 const phoneSchema = z.string().trim().max(40).refine(
   (value) => {
@@ -23,28 +24,43 @@ const officeSchema = z.object({
   ),
 });
 
+const phoneContactSchema = z.object({
+  label: z.string().trim().max(40),
+  phone: phoneSchema,
+  countryCode: z.string().regex(/^[A-Z]{2}$/).refine(
+    (countryCode) => countryCodes.includes(countryCode),
+    'Ülke seçimini kontrol edin.',
+  ).nullable(),
+  whatsappEnabled: z.boolean(),
+});
+
+const emailContactSchema = z.object({
+  label: z.string().trim().max(40),
+  value: z.union([z.literal(''), z.string().trim().email().max(254)]),
+});
+
 const settingsSchema = z.object({
   companyName: z.string().trim().min(1).max(120),
   brandName: z.string().trim().min(1).max(80),
   brandSubtitle: z.string().trim().max(100),
   headerAnnouncement: z.string().trim().max(180),
-  emails: z.array(z.union([z.literal(''), z.string().trim().email().max(254)])).length(3),
-  emailLabels: z.array(z.string().trim().max(40)).length(3),
+  emails: z.array(emailContactSchema).max(10),
   workingHours: z.string().trim().max(160),
-  phoneLabels: z.array(z.string().trim().max(40)).length(3),
-  whatsappLabels: z.array(z.string().trim().max(40)).length(3),
-  phones: z.array(phoneSchema).length(3),
-  whatsapps: z.array(phoneSchema).length(3),
+  phones: z.array(phoneContactSchema).max(10),
   offices: z.array(officeSchema).max(20),
 });
 
 export async function saveSiteSettings(formData: FormData): Promise<{ success?: string; error?: string }> {
   const admin = await requireAdmin();
   let offices: unknown;
+  let phoneContacts: unknown;
+  let emails: unknown;
   try {
     offices = JSON.parse(String(formData.get('offices') ?? ''));
+    phoneContacts = JSON.parse(String(formData.get('phoneContacts') ?? ''));
+    emails = JSON.parse(String(formData.get('emails') ?? ''));
   } catch {
-    return { error: 'Ofis bilgilerini kontrol edin.' };
+    return { error: 'İletişim ve ofis bilgilerini kontrol edin.' };
   }
 
   const result = settingsSchema.safeParse({
@@ -52,35 +68,36 @@ export async function saveSiteSettings(formData: FormData): Promise<{ success?: 
     brandName: formData.get('brandName'),
     brandSubtitle: formData.get('brandSubtitle'),
     headerAnnouncement: formData.get('headerAnnouncement'),
-    emails: [1, 2, 3].map((index) => formData.get(`email${index}`) ?? ''),
-    emailLabels: [1, 2, 3].map((index) => formData.get(`emailLabel${index}`) ?? ''),
+    emails,
     workingHours: formData.get('workingHours'),
-    phoneLabels: [1, 2, 3].map((index) => formData.get(`phoneLabel${index}`) ?? ''),
-    whatsappLabels: [1, 2, 3].map((index) => formData.get(`phoneLabel${index}`) ?? ''),
-    phones: [1, 2, 3].map((index) => formData.get(`phone${index}`) ?? ''),
-    whatsapps: [1, 2, 3].map((index) => formData.get(`phone${index}`) ?? ''),
+    phones: phoneContacts,
     offices,
   });
   if (!result.success) return { error: result.error.issues[0]?.message ?? 'Site ayarlarını kontrol edin.' };
 
-  const { companyName, brandName, brandSubtitle, headerAnnouncement, emails, emailLabels, workingHours, phoneLabels, whatsappLabels, phones, whatsapps } = result.data;
+  const { companyName, brandName, brandSubtitle, headerAnnouncement, workingHours } = result.data;
+  const savedPhones = result.data.phones.map(({ phone }) => phone);
+  const phoneLabels = result.data.phones.map(({ label }) => label);
+  const savedEmails = result.data.emails.map(({ value }) => value);
+  const emailLabels = result.data.emails.map(({ label }) => label);
   const firstOffice = result.data.offices[0];
   const savedSettings = [
     ['company_name', companyName],
     ['brand_name', brandName],
     ['brand_subtitle', brandSubtitle],
     ['header_announcement', headerAnnouncement],
-    ['email', emails.find(Boolean) ?? ''],
-    ['contact_emails', JSON.stringify(emails)],
+    ['email', savedEmails.find(Boolean) ?? ''],
+    ['contact_emails', JSON.stringify(savedEmails)],
     ['contact_email_labels', JSON.stringify(emailLabels)],
     ['working_hours', workingHours],
-    ['contact_phones', JSON.stringify(phones)],
+    ['contact_phones', JSON.stringify(savedPhones)],
     ['contact_phone_labels', JSON.stringify(phoneLabels)],
-    ['contact_whatsapps', JSON.stringify(whatsapps)],
-    ['contact_whatsapp_labels', JSON.stringify(whatsappLabels)],
+    ['contact_phone_contacts', JSON.stringify(result.data.phones)],
+    ['contact_whatsapps', JSON.stringify(savedPhones)],
+    ['contact_whatsapp_labels', JSON.stringify(phoneLabels)],
     ['offices', JSON.stringify(result.data.offices)],
-    ['phone', phones.find(Boolean) ?? ''],
-    ['whatsapp', whatsapps.find(Boolean) ?? ''],
+    ['phone', savedPhones.find(Boolean) ?? ''],
+    ['whatsapp', savedPhones.find(Boolean) ?? ''],
     ['address', firstOffice?.address ?? ''],
   ] as const;
 
@@ -96,9 +113,9 @@ export async function saveSiteSettings(formData: FormData): Promise<{ success?: 
         action: 'site_settings_updated',
         entity: 'SiteSetting',
         metadata: JSON.stringify({
-          phoneCount: phones.filter(Boolean).length,
-          whatsappCount: whatsapps.filter(Boolean).length,
-          emailCount: emails.filter(Boolean).length,
+          phoneCount: savedPhones.filter(Boolean).length,
+          whatsappCount: savedPhones.filter(Boolean).length,
+          emailCount: savedEmails.filter(Boolean).length,
           officeCount: result.data.offices.length,
         }),
       },

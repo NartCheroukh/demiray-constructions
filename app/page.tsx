@@ -3,6 +3,7 @@ import { ArrowRight, Award, Clock3, Layers3, Mail, MapPin, MessageCircle, Packag
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
+import CountryOutline from '@/components/store/country-outline';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
 
@@ -38,12 +39,13 @@ export default async function HomePage() {
     { icon: Award, title: 'En İyi Fiyat', detail: 'Toptan ve perakende' },
   ];
   const contactCards = [
-    ...contactSettings.phones.flatMap((value, index) => value ? [{
+    ...contactSettings.phoneContacts.flatMap((contact, index) => contact.phone ? [{
       key: `phone-${index}`,
-      label: contactSettings.phoneLabels[index]?.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),
-      value,
-      href: `tel:${value.replace(/[^\d+]/g, '')}`,
-      whatsappHref: `https://wa.me/${value.replace(/\D/g, '')}`,
+      label: contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),
+      value: contact.phone,
+      href: `tel:${contact.phone.replace(/[^\d+]/g, '')}`,
+      whatsappHref: contact.whatsappEnabled ? `https://wa.me/${contact.phone.replace(/\D/g, '')}` : undefined,
+      countryCode: contact.countryCode,
       icon: Phone,
       external: false,
     }] : []),
@@ -53,6 +55,7 @@ export default async function HomePage() {
       value,
       href: `mailto:${value}`,
       whatsappHref: undefined,
+      countryCode: null,
       icon: Mail,
       external: false,
     }] : []),
@@ -140,8 +143,9 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="contact-grid">
-            {contactCards.map(({ key, label, value, href, whatsappHref, icon: Icon, external }) => (
-              <article className="contact-card" key={key}>
+            {contactCards.map(({ key, label, value, href, whatsappHref, countryCode, icon: Icon, external }) => (
+              <article className={`contact-card${countryCode ? ' contact-card--map' : ''}`} key={key}>
+                {countryCode && <CountryOutline countryCode={countryCode} />}
                 <Icon className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
                 <span className="contact-card-label">{label}</span>
                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>{value}</a>
