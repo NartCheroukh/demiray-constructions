@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-const PARTICLE_COUNT = 112;
+const PARTICLE_COUNT = 224;
 
 // Deterministic pseudo-random values keep server and client markup identical.
 function seeded(index: number, salt: number) {
@@ -9,8 +9,8 @@ function seeded(index: number, salt: number) {
 }
 
 const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => {
-  const layer = i < 56 ? 'fine' : i < 96 ? 'warm' : 'glimmer';
-  const layerIndex = i < 56 ? i : i < 96 ? i - 56 : i - 96;
+  const layer = i < 112 ? 'fine' : i < 192 ? 'warm' : 'glimmer';
+  const layerIndex = i < 112 ? i : i < 192 ? i - 112 : i - 192;
   const layerSalt = layer === 'fine' ? 1 : layer === 'warm' ? 13 : 29;
   const size = layer === 'fine'
     ? 0.8 + seeded(i, 1) * 0.9
@@ -28,10 +28,10 @@ const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => {
   const curveX = (seeded(i, 8) - 0.5) * 18;
   const curveY = (seeded(i, 9) - 0.5) * 14;
   const mobileHidden = layer === 'fine'
-    ? layerIndex >= 30
+    ? layerIndex >= 60
     : layer === 'warm'
-      ? layerIndex >= 24
-      : layerIndex >= 10;
+      ? layerIndex >= 45
+      : layerIndex >= 18;
   return {
     left: (seeded(i, 4) * 100).toFixed(1),
     top: (seeded(i, 5) * 100).toFixed(1),
@@ -75,45 +75,9 @@ const streaks = [
   { left: '42%', top: '86%', width: 96, duration: 47, delay: -31 },
 ];
 
-const snowflakes = Array.from({ length: 28 }, (_, i) => ({
-  left: `${(seeded(i, 41) * 100).toFixed(1)}%`,
-  size: `${(9 + seeded(i, 43) * 10).toFixed(1)}px`,
-  duration: `${(20 + seeded(i, 47) * 18).toFixed(1)}s`,
-  delay: `${(-seeded(i, 53) * 36).toFixed(1)}s`,
-  driftStart: `${((seeded(i, 59) - 0.5) * 10).toFixed(1)}vw`,
-  driftMid: `${((seeded(i, 67) - 0.5) * 16).toFixed(1)}vw`,
-  driftEnd: `${((seeded(i, 71) - 0.5) * 12).toFixed(1)}vw`,
-  rotationDirection: seeded(i, 73) > 0.5 ? 1 : -1,
-  opacity: (0.36 + seeded(i, 61) * 0.3).toFixed(2),
-}));
-
 export default function GoldDust() {
   return (
     <div className="gold-dust" aria-hidden="true">
-      {snowflakes.map((snowflake, i) => (
-        <span
-          className="gold-dust__snowflake"
-          key={i}
-          style={{
-            left: snowflake.left,
-            width: snowflake.size,
-            height: snowflake.size,
-            '--snow-opacity': snowflake.opacity,
-            '--snow-drift-start': snowflake.driftStart,
-            '--snow-drift-mid': snowflake.driftMid,
-            '--snow-drift-end': snowflake.driftEnd,
-            '--snow-rotation-mid': `${snowflake.rotationDirection * 150}deg`,
-            '--snow-rotation-late': `${snowflake.rotationDirection * 300}deg`,
-            '--snow-rotation': `${snowflake.rotationDirection * 450}deg`,
-            animationDuration: snowflake.duration,
-            animationDelay: snowflake.delay,
-          } as CSSProperties}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M12 2 9.5 4.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5M3.34 7l3.4.2-.2 3.4M3.34 7l.2 3.4M20.66 17l-3.4-.2.2-3.4M20.66 17l-.2-3.4M3.34 17l.2-3.4M3.34 17l3.4-.2M20.66 7l-.2 3.4M20.66 7l-3.4.2" />
-          </svg>
-        </span>
-      ))}
       <span className="gold-dust__sheen" />
       <span className="gold-dust__sheen gold-dust__sheen--secondary" />
       {streaks.map((streak, i) => (

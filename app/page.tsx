@@ -4,7 +4,6 @@ import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import CountryOutline from '@/components/store/country-outline';
-import StatsLedDecoration from '@/components/store/stats-led-decoration';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
 
@@ -109,7 +108,6 @@ export default async function HomePage() {
           </div>
           <div className="hero-visual">
             <div className="hero-stats" aria-label="Güncel katalog bilgileri">
-              <StatsLedDecoration />
               {stats.map((stat) => (
                 <div className="hero-stat" key={stat.label}>
                   <div><span>{stat.label}</span><small>{stat.caption}</small></div>

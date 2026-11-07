@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
-import ChristmasOrnaments from '@/components/store/christmas-ornaments';
+import { supportedLocales } from '@/lib/i18n';
+import { useSiteLocale } from '@/components/store/site-locale-provider';
 
 function CategoryBranch({
   categories,
@@ -87,12 +88,16 @@ export default function HeaderNavigation({
   const [activePath, setActivePath] = useState<string[]>([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [languageError, setLanguageError] = useState<string | null>(null);
+  const { locale, changeLocale, error: localeError } = useSiteLocale();
 
   function closeMenus() {
     setActiveMenu(null);
     setActivePath([]);
     setMobileOpen(false);
     setAccountOpen(false);
+    setLanguageOpen(false);
   }
 
   useEffect(() => {
@@ -100,6 +105,7 @@ export default function HeaderNavigation({
     setActivePath([]);
     setMobileOpen(false);
     setAccountOpen(false);
+    setLanguageOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -108,6 +114,7 @@ export default function HeaderNavigation({
       setActivePath([]);
       setMobileOpen(false);
       setAccountOpen(false);
+      setLanguageOpen(false);
     };
     const handlePointerDown = (event: PointerEvent) => {
       if (headerRef.current && !headerRef.current.contains(event.target as Node)) close();
@@ -198,6 +205,41 @@ export default function HeaderNavigation({
               <button type="submit" aria-label="Ara"><Search size={13} /></button>
             </form>
             <Link className="header-icon" href="/sepet" aria-label="Alışveriş sepeti"><ShoppingCart size={15} strokeWidth={1.5} /></Link>
+            <div className="language-switcher">
+              <button
+                className="header-icon language-switcher-trigger"
+                type="button"
+                aria-label="Dil seçimi"
+                aria-expanded={languageOpen}
+                onClick={() => { setLanguageError(null); setLanguageOpen((open) => !open); }}
+              >
+                <Globe2 size={15} strokeWidth={1.5} />
+                <span>{locale.toUpperCase()}</span>
+              </button>
+              {languageOpen && (
+                <div className="language-switcher-menu" role="menu" aria-label="Dil seçimi">
+                  {supportedLocales.map((language) => (
+                    <button
+                      className="language-switcher-option"
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={locale === language.code}
+                      key={language.code}
+                      onClick={() => {
+                        setLanguageError(null);
+                        void changeLocale(language.code)
+                          .then(() => setLanguageOpen(false))
+                          .catch((cause: unknown) => setLanguageError(cause instanceof Error ? cause.message : 'Dil değiştirilemedi.'));
+                      }}
+                    >
+                      <span>{language.name}</span>
+                      <small>{language.code.toUpperCase()}</small>
+                    </button>
+                  ))}
+                  {(languageError || localeError) && <p className="language-switcher-error" role="alert">{languageError || localeError}</p>}
+                </div>
+              )}
+            </div>
             <div className="account-menu-wrap">
               <button className="header-icon" type="button" aria-label="Hesap menüsü" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}><UserRound size={15} strokeWidth={1.5} /></button>
               {accountOpen && <div className="account-menu">
@@ -215,7 +257,6 @@ export default function HeaderNavigation({
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
-        <ChristmasOrnaments />
         {mobileOpen && (
           <nav className="mobile-categories" aria-label="Mobil ürün kategorileri">
             {visibleCategories.map((category) => {
