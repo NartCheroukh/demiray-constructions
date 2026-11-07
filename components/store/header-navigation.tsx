@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ArrowRight, ChevronDown, ChevronRight, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
+import ChristmasOrnaments from '@/components/store/christmas-ornaments';
 
 function CategoryBranch({
   categories,
@@ -214,6 +215,7 @@ export default function HeaderNavigation({
             {mobileOpen ? <X size={19} /> : <Menu size={19} />}
           </button>
         </div>
+        <ChristmasOrnaments />
         {mobileOpen && (
           <nav className="mobile-categories" aria-label="Mobil ürün kategorileri">
             {visibleCategories.map((category) => {

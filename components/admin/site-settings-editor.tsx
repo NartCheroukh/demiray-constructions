@@ -14,7 +14,11 @@ type EmailDraft = { localId: number; label: string; value: string };
 const countryDisplayNames = new Intl.DisplayNames(['tr'], { type: 'region' });
 const countryOptions = (countryCodes as string[])
   .map((code) => ({ code, name: countryDisplayNames.of(code) ?? code }))
-  .sort((left, right) => left.name.localeCompare(right.name, 'tr'));
+  .sort((left, right) => {
+    if (left.code === 'TR') return 1;
+    if (right.code === 'TR') return -1;
+    return left.name.localeCompare(right.name, 'tr');
+  });
 
 function defaultPhoneLabel(index: number) {
   return index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`;

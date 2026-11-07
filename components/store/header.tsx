@@ -63,7 +63,7 @@ export default async function Header() {
   return (
     <>
       <div className="top-strip">
-        <div className="header-shell flex h-full items-center">{settings.headerAnnouncement}</div>
+        <div className="header-shell top-strip-content flex h-full items-center">{settings.headerAnnouncement}</div>
       </div>
       <HeaderNavigation
         categories={categoryTree}

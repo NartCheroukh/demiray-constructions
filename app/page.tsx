@@ -4,8 +4,37 @@ import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import CountryOutline from '@/components/store/country-outline';
+import StatsLedDecoration from '@/components/store/stats-led-decoration';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
+
+const countryDisplayNames = [
+  new Intl.DisplayNames(['tr'], { type: 'region' }),
+  new Intl.DisplayNames(['en'], { type: 'region' }),
+];
+
+function ContactCardLabel({ label, countryCode }: { label: string; countryCode: string | null }) {
+  const countryNames = countryCode
+    ? countryDisplayNames.map((displayNames) => displayNames.of(countryCode)).filter((name): name is string => Boolean(name))
+    : [];
+  const matchingCountryName = countryNames.find((name) =>
+    label.toLocaleLowerCase('tr-TR').endsWith(name.toLocaleLowerCase('tr-TR')),
+  );
+  const countryLabel = matchingCountryName ?? (
+    countryCode && /^telefon\s*\/\s*whatsapp\s*\/\s*/i.test(label)
+      ? label.slice(label.lastIndexOf('/') + 1).trim()
+      : undefined
+  );
+
+  if (!countryLabel) return <span className="contact-card-label">{label}</span>;
+
+  return (
+    <span className="contact-card-label">
+      {label.slice(0, -countryLabel.length)}
+      <span className="contact-card-country">{label.slice(-countryLabel.length)}</span>
+    </span>
+  );
+}
 
 export default async function HomePage() {
   const [categories, rankedProducts, productCount, stockSummary, settings, contactSettings] = await Promise.all([
@@ -39,16 +68,18 @@ export default async function HomePage() {
     { icon: Award, title: 'En İyi Fiyat', detail: 'Toptan ve perakende' },
   ];
   const contactCards = [
-    ...contactSettings.phoneContacts.flatMap((contact, index) => contact.phone ? [{
-      key: `phone-${index}`,
-      label: contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),
-      value: contact.phone,
-      href: `tel:${contact.phone.replace(/[^\d+]/g, '')}`,
-      whatsappHref: contact.whatsappEnabled ? `https://wa.me/${contact.phone.replace(/\D/g, '')}` : undefined,
-      countryCode: contact.countryCode,
-      icon: Phone,
-      external: false,
-    }] : []),
+    ...[...contactSettings.phoneContacts]
+      .sort((left, right) => Number(left.countryCode === 'TR') - Number(right.countryCode === 'TR'))
+      .flatMap((contact, index) => contact.phone ? [{
+        key: `phone-${index}`,
+        label: contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),
+        value: contact.phone,
+        href: `tel:${contact.phone.replace(/[^\d+]/g, '')}`,
+        whatsappHref: contact.whatsappEnabled ? `https://wa.me/${contact.phone.replace(/\D/g, '')}` : undefined,
+        countryCode: contact.countryCode,
+        icon: Phone,
+        external: false,
+      }] : []),
     ...contactSettings.emails.flatMap((value, index) => value ? [{
       key: `email-${index}`,
       label: contactSettings.emailLabels[index]?.trim() || (index === 0 ? 'E-posta' : `E-posta ${index + 1}`),
@@ -78,6 +109,7 @@ export default async function HomePage() {
           </div>
           <div className="hero-visual">
             <div className="hero-stats" aria-label="Güncel katalog bilgileri">
+              <StatsLedDecoration />
               {stats.map((stat) => (
                 <div className="hero-stat" key={stat.label}>
                   <div><span>{stat.label}</span><small>{stat.caption}</small></div>
@@ -147,7 +179,7 @@ export default async function HomePage() {
               <article className={`contact-card${countryCode ? ' contact-card--map' : ''}`} key={key}>
                 {countryCode && <CountryOutline countryCode={countryCode} />}
                 <Icon className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
-                <span className="contact-card-label">{label}</span>
+                <ContactCardLabel label={label} countryCode={countryCode} />
                 <a href={href} {...(external ? { target: '_blank', rel: 'noopener' } : {})}>{value}</a>
                 {whatsappHref && <a href={whatsappHref} target="_blank" rel="noopener"><MessageCircle size={12} aria-hidden="true" /> WhatsApp&apos;tan yazın</a>}
               </article>
