@@ -36,7 +36,7 @@ function ContactCardLabel({ label, countryCode }: { label: string; countryCode: 
 }
 
 export default async function HomePage() {
-  const [categories, rankedProducts, productCount, stockSummary, settings, contactSettings] = await Promise.all([
+  const [categories, rankedProducts, productCount, settings, contactSettings] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true, parentId: null, showInNavigation: true },
       take: 6,
@@ -47,9 +47,8 @@ export default async function HomePage() {
       include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } },
     }),
     prisma.product.count({ where: { isActive: true } }),
-    prisma.product.aggregate({ where: { isActive: true }, _sum: { stockQuantity: true } }),
     prisma.siteSetting.findMany({
-      where: { key: { in: ['stat_products', 'stat_categories', 'stat_stock'] } },
+      where: { key: { in: ['stat_products', 'stat_categories'] } },
     }),
     getSiteContactSettings(),
   ]);
@@ -58,7 +57,6 @@ export default async function HomePage() {
   const stats = [
     { label: 'Ürün Çeşidi', caption: 'Aktif ürün kataloğu', value: settingValues.get('stat_products') ?? String(productCount) },
     { label: 'Kategori', caption: 'Ürün grubu', value: settingValues.get('stat_categories') ?? String(categories.length) },
-    { label: 'Hazır Stok', caption: 'Mevcut toplam adet', value: settingValues.get('stat_stock') ?? String(stockSummary._sum.stockQuantity ?? 0) },
   ];
   const services = [
     { icon: Truck, title: 'Hızlı Teslimat', detail: 'Türkiye geneline sevkiyat' },
