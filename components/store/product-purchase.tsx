@@ -2,12 +2,14 @@
 
 import { useState, useTransition } from 'react';
 import { Minus, Plus, ShoppingCart } from 'lucide-react';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, type CurrencyCode } from '@/lib/utils';
 import { addToCart } from '@/app/sepet/actions';
 
 type ProductVariantOption = {
   id: string;
   name: string;
+  sku: string | null;
+  imageUrl: string | null;
   price: number | null;
   stock: number;
 };
@@ -15,6 +17,8 @@ type ProductVariantOption = {
 export default function ProductPurchase({
   price,
   stock,
+  sku,
+  currencyCode,
   variants,
   variantType = 'Ürün Seçeneği',
   productId,
@@ -23,6 +27,8 @@ export default function ProductPurchase({
 }: {
   price: number;
   stock: number;
+  sku: string;
+  currencyCode: CurrencyCode;
   productId: string;
   variants: ProductVariantOption[];
   variantType?: string;
@@ -30,7 +36,7 @@ export default function ProductPurchase({
   unit?: string;
 }) {
   const hasVariants = variants.length > 0;
-  const [selectedVariantId, setSelectedVariantId] = useState(variants.find((variant) => variant.stock > 0)?.id ?? '');
+  const [selectedVariantId, setSelectedVariantId] = useState(variants[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
@@ -46,8 +52,9 @@ export default function ProductPurchase({
     <>
       <div className="purchase-price">
         <span>Fiyat</span>
-        <div><strong>{formatPrice(displayedPrice)}</strong><small>/ {unit}</small></div>
+        <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong><small>/ {unit}</small></div>
       </div>
+      {hasVariants && <p className="selected-variant-sku">Seçili SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong></p>}
       <p className={availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
         <span /> {hasVariants && !selectedVariant ? 'Lütfen seçim yapın' : availableStock > 0 ? `Stokta Var — ${availableStock} adet` : 'Stokta Yok'}
       </p>
@@ -60,13 +67,13 @@ export default function ProductPurchase({
               className={selectedVariantId === variant.id ? 'variant-option is-selected' : 'variant-option'}
               key={variant.id}
               type="button"
-              disabled={variant.stock < 1}
               aria-pressed={selectedVariantId === variant.id}
               onClick={() => { setSelectedVariantId(variant.id); setQuantity(1); }}
             >
               <span className="variant-radio" />
+              <span className="variant-thumbnail" aria-hidden="true" style={{ backgroundImage: variant.imageUrl ? `url(${JSON.stringify(variant.imageUrl)})` : undefined }} />
               <span className="variant-name">{variant.name}{variant.stock < 1 ? ' (Stokta yok)' : ''}</span>
-              <strong>{formatPrice(variant.price ?? price)}</strong>
+              <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{formatPrice(variant.price ?? price, currencyCode)}</strong></span>
             </button>
           ))}
         </fieldset>

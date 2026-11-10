@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useTransition, type FormEvent } from 'react';
+import { useRef, useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Product } from '@prisma/client';
 import type { CategoryNode } from '@/lib/categories';
-import { deleteProduct, saveProduct } from '@/app/admin/urunler/actions';
+import { deleteProduct, saveProduct, suggestProductSku } from '@/app/admin/urunler/actions';
 import ProductImageManager, { type InitialProductImage } from '@/components/admin/product-image-manager';
 import ProductCategoryFields from '@/components/admin/product-category-fields';
 import ProductAttributeEditor from '@/components/admin/product-attribute-editor';
@@ -12,7 +12,7 @@ import ProductVariantEditor, { type InitialVariant } from '@/components/admin/pr
 
 type EditableProduct = Pick<Product,
   'id' | 'name' | 'slug' | 'sku' | 'barcode' | 'shortDescription' | 'description' |
-  'regularPrice' | 'pricingMode' | 'salePrice' | 'costPrice' | 'vatRate' | 'stockQuantity' | 'unit' |
+  'regularPrice' | 'currencyCode' | 'customsShippingNote' | 'pricingMode' | 'salePrice' | 'costPrice' | 'vatRate' | 'stockQuantity' | 'unit' |
   'lowStockThreshold' | 'brandId' | 'categoryId' | 'isActive' | 'isFeatured' |
   'isBestseller' | 'isNew' | 'sortOrder' | 'variantType' | 'seoTitle' | 'seoDescription'
 > & { images?: InitialProductImage[]; variants?: InitialVariant[]; attributes?: Array<{ key: string; value: string }>; imageUrl?: string };
@@ -32,6 +32,24 @@ export default function ProductForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sku, setSku] = useState(product?.sku ?? '');
+  const [categoryId, setCategoryId] = useState(product?.categoryId ?? '');
+  const [skuSuggestionError, setSkuSuggestionError] = useState('');
+  const categoryRequest = useRef(0);
+
+  async function changeCategory(nextCategoryId: string) {
+    setCategoryId(nextCategoryId);
+    if (product || !nextCategoryId) return;
+    const requestId = ++categoryRequest.current;
+    const suggestion = await suggestProductSku(nextCategoryId);
+    if (requestId !== categoryRequest.current) return;
+    if (suggestion.ok) {
+      setSku(suggestion.sku);
+      setSkuSuggestionError('');
+    } else {
+      setSkuSuggestionError(suggestion.error);
+    }
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,9 +77,10 @@ export default function ProductForm({
       <div className="admin-product-wide"><span className="admin-form-section-label">GENEL</span></div>
       <label>Ürün Adı<input name="name" defaultValue={product?.name} required minLength={2} maxLength={180} /></label>
       <label>Slug<input name="slug" key={product?.slug} defaultValue={product?.slug} placeholder="Otomatik oluşturulur" maxLength={180} /></label>
-      <label>SKU<input name="sku" defaultValue={product?.sku} required minLength={2} maxLength={80} /></label>
+      <label>SKU<input name="sku" value={sku} onChange={(event) => setSku(event.target.value)} minLength={2} maxLength={80} /></label>
       <label>Barkod<input name="barcode" defaultValue={product?.barcode ?? ''} maxLength={80} /></label>
-      <ProductCategoryFields categories={categories} initialCategoryId={product?.categoryId ?? ''} />
+      <ProductCategoryFields categories={categories} categoryId={categoryId} onCategoryChange={changeCategory} />
+      {skuSuggestionError && <p className="admin-order-error admin-product-wide" role="alert">{skuSuggestionError}</p>}
       <label>Marka
         <select name="brandId" defaultValue={product?.brandId ?? ''}>
           <option value="">Markasız</option>
@@ -75,6 +94,14 @@ export default function ProductForm({
           <option value="QUOTE_ONLY">Fiyat İçin Teklif Al</option>
         </select>
       </label>
+      <label>Para Birimi
+        <select name="currencyCode" defaultValue={product?.currencyCode ?? 'TRY'}>
+          <option value="TRY">TRY — Türk Lirası</option>
+          <option value="EUR">EUR — Euro</option>
+          <option value="USD">USD — ABD Doları</option>
+          <option value="GBP">GBP — İngiliz Sterlini</option>
+        </select>
+      </label>
       <label>Alış Fiyatı<input name="costPrice" type="number" min="0" step="0.01" defaultValue={product?.costPrice ?? ''} /></label>
       <label>Normal Fiyat{isDevelopmentSample ? ' (resmi fiyat)' : ''}<input name="regularPrice" type="number" min="0.01" step="0.01" defaultValue={isDevelopmentSample ? '' : product?.regularPrice} /></label>
       <label>İndirimli Fiyat<input name="salePrice" type="number" min="0.01" step="0.01" defaultValue={product?.salePrice ?? ''} /></label>
@@ -83,11 +110,12 @@ export default function ProductForm({
       <label>Stok{isDevelopmentSample ? ' (resmi stok)' : ''}<input name="stockQuantity" type="number" min="0" step="1" defaultValue={isDevelopmentSample ? '' : product?.stockQuantity ?? 0} /></label>
       <label>Kritik Stok Eşiği<input name="lowStockThreshold" type="number" min="0" step="1" defaultValue={product?.lowStockThreshold ?? 5} /></label>
       <label>Birim<input name="unit" defaultValue={product?.unit ?? 'adet'} required maxLength={24} /></label>
-      <div className="admin-product-wide"><span className="admin-form-section-label">VARYANTLAR</span><ProductVariantEditor initialType={product?.variantType} initialVariants={product?.variants} /></div>
+      <div className="admin-product-wide"><span className="admin-form-section-label">VARYANTLAR</span><ProductVariantEditor categoryId={categoryId} productId={product?.id} initialType={product?.variantType} initialVariants={product?.variants} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">GÖRSELLER</span><ProductImageManager initialImages={product?.images?.map((image) => ({ ...image, mediaAssetId: null }))} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">AÇIKLAMA</span></div>
       <label className="admin-product-wide">Kısa Açıklama<input name="shortDescription" defaultValue={product?.shortDescription ?? ''} maxLength={500} /></label>
       <label className="admin-product-wide">Ürün Açıklaması<textarea name="description" defaultValue={product?.description ?? ''} rows={3} maxLength={10000} /></label>
+      <label className="admin-product-wide">Satış notu<input name="customsShippingNote" defaultValue={product?.customsShippingNote ?? ''} maxLength={240} placeholder="+ Gümrük + Nakliye" /></label>
       <div className="admin-product-wide"><span className="admin-form-section-label">TEKNİK ÖZELLİKLER</span><ProductAttributeEditor initialAttributes={product?.attributes} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">SEO</span></div>
       <label className="admin-product-wide">SEO Başlığı<input name="seoTitle" defaultValue={product?.seoTitle ?? ''} maxLength={160} /></label>

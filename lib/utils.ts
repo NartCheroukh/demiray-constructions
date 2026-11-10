@@ -1,7 +1,9 @@
-export function formatPrice(value: number) {
+export type CurrencyCode = 'TRY' | 'EUR' | 'USD' | 'GBP';
+
+export function formatPrice(value: number, currency: CurrencyCode = 'TRY') {
   return new Intl.NumberFormat('tr-TR', {
     style: 'currency',
-    currency: 'TRY',
+    currency,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value);

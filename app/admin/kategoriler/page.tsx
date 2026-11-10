@@ -19,7 +19,7 @@ function CategoryRows({
       <div className="admin-category-row" style={{ paddingLeft: `${12 + depth * 16}px` }}>
         <div className="admin-category-name">
           <span className="admin-category-marker" />
-          <span><strong>{category.name}</strong><small>{category.slug} · {counts.get(category.id) ?? 0} ürün</small></span>
+          <span><strong>{category.name}</strong><small>{category.slug} · SKU: {category.skuPrefix ?? 'Kod atanmalı'} · {counts.get(category.id) ?? 0} ürün</small></span>
         </div>
         <div className="admin-category-row-actions">
           <span className={category.showInNavigation ? 'admin-visibility is-visible' : 'admin-visibility'}>
@@ -37,6 +37,7 @@ function CategoryRows({
               <input type="hidden" name="id" value={category.id} />
               <label>Ad<input name="name" defaultValue={category.name} required minLength={2} maxLength={120} /></label>
               <label>Slug<input name="slug" defaultValue={category.slug} required maxLength={140} /></label>
+              <label>Ürün kodu kısaltması<input name="skuPrefix" defaultValue={category.skuPrefix ?? ''} required pattern="[A-Z0-9]{1,8}" maxLength={8} placeholder="Örn. BW" /></label>
               <label>Üst kategori
                 <select name="parentId" defaultValue={category.parentId ?? ''}>
                   <option value="">Ana kategori</option>
@@ -63,7 +64,7 @@ function CategoryRows({
   ));
 }
 
-export default async function AdminCategoriesPage() {
+export default async function AdminCategoriesPage({ searchParams }: { searchParams?: { hata?: string } }) {
   await requireAdmin();
   const categories = await prisma.category.findMany({
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -78,12 +79,14 @@ export default async function AdminCategoriesPage() {
         <div><p className="eyebrow"><span />KATALOG YÖNETİMİ</p><h1>Kategoriler</h1></div>
         <span>{categories.length} kategori</span>
       </header>
+      {searchParams?.hata === 'sku-cakismasi' && <p className="admin-order-error" role="alert">Bu kısaltma başka bir kategoride kullanılıyor. Her kategoriye benzersiz bir ürün kodu kısaltması verin.</p>}
 
       <section className="admin-panel admin-category-create-panel">
         <header className="admin-panel-heading"><div><h2>Yeni Kategori</h2><p>Mevcut ağaçta yeni kategori oluşturun.</p></div></header>
         <form action={saveCategory} className="admin-category-form admin-category-create-form">
           <label>Ad<input name="name" placeholder="Kategori adı" required minLength={2} maxLength={120} /></label>
           <label>Slug<input name="slug" placeholder="Otomatik oluşturulur" maxLength={140} /></label>
+          <label>Ürün kodu kısaltması<input name="skuPrefix" maxLength={8} pattern="[A-Z0-9]{1,8}" placeholder="Otomatik oluşturulur" /></label>
           <label>Üst kategori
             <select name="parentId" defaultValue="">
               <option value="">Ana kategori</option>

@@ -1,11 +1,11 @@
 import type { Category } from '@prisma/client';
 
 export type CategoryNode = Pick<Category, 'id' | 'name' | 'slug' | 'parentId' | 'sortOrder' | 'showInNavigation'> &
-  Partial<Pick<Category, 'isActive' | 'description' | 'seoTitle' | 'seoDescription'>> & {
+  Partial<Pick<Category, 'isActive' | 'description' | 'seoTitle' | 'seoDescription' | 'skuPrefix'>> & {
   children: CategoryNode[];
 };
 
-export function buildCategoryTree(categories: Array<Pick<Category, 'id' | 'name' | 'slug' | 'parentId' | 'sortOrder' | 'showInNavigation'>>): CategoryNode[] {
+export function buildCategoryTree(categories: Array<Pick<Category, 'id' | 'name' | 'slug' | 'parentId' | 'sortOrder' | 'showInNavigation'> & Partial<Pick<Category, 'skuPrefix'>>>): CategoryNode[] {
   const nodes = new Map(categories.map((category) => [category.id, { ...category, children: [] as CategoryNode[] }]));
   const roots: CategoryNode[] = [];
 

@@ -8,7 +8,7 @@ export default async function CustomerDashboardPage() {
   const sessionUser = await requireCustomer();
   const [user, orders, addressCount, favoriteCount, quoteCount] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: sessionUser.id }, select: { name: true } }),
-    prisma.order.findMany({ where: { userId: sessionUser.id }, orderBy: { createdAt: 'desc' }, take: 3, select: { id: true, orderNumber: true, status: true, total: true, createdAt: true } }),
+    prisma.order.findMany({ where: { userId: sessionUser.id }, orderBy: { createdAt: 'desc' }, take: 3, select: { id: true, orderNumber: true, status: true, total: true, currencyCode: true, createdAt: true } }),
     prisma.address.count({ where: { userId: sessionUser.id } }),
     prisma.wishlistItem.count({ where: { wishlist: { userId: sessionUser.id } } }),
     prisma.quoteRequest.count({ where: { userId: sessionUser.id } }),
@@ -23,7 +23,7 @@ export default async function CustomerDashboardPage() {
       <Link href="/hesabim/teklifler"><FileText /><span><small>Teklifler</small><strong>{quoteCount}</strong></span></Link>
     </div>
     <section className="customer-account-section"><header><h2>Son Siparişler</h2><Link href="/hesabim/siparisler">Tümünü Gör <ArrowRight size={13} /></Link></header>
-      {orders.length ? <div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · {order.status}</small></span><strong>{formatPrice(order.total)}</strong><ArrowRight size={14} /></Link>)}</div> : <p className="customer-empty-state">Henüz siparişiniz bulunmuyor.</p>}
+      {orders.length ? <div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · {order.status}</small></span><strong>{formatPrice(order.total, order.currencyCode)}</strong><ArrowRight size={14} /></Link>)}</div> : <p className="customer-empty-state">Henüz siparişiniz bulunmuyor.</p>}
     </section>
   </div>;
 }

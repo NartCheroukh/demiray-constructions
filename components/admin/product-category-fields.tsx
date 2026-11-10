@@ -1,6 +1,4 @@
 'use client';
-
-import { useState } from 'react';
 import type { CategoryNode } from '@/lib/categories';
 
 function flattenCategories(categories: CategoryNode[], depth = 0): Array<{ category: CategoryNode; depth: number }> {
@@ -10,11 +8,10 @@ function flattenCategories(categories: CategoryNode[], depth = 0): Array<{ categ
   ]);
 }
 
-export default function ProductCategoryFields({ categories, initialCategoryId = '' }: { categories: CategoryNode[]; initialCategoryId?: string }) {
-  const [categoryId, setCategoryId] = useState(initialCategoryId);
+export default function ProductCategoryFields({ categories, categoryId = '', onCategoryChange }: { categories: CategoryNode[]; categoryId?: string; onCategoryChange: (categoryId: string) => void }) {
   return (
     <label>Kategori
-      <select name="categoryId" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+      <select name="categoryId" value={categoryId} onChange={(event) => onCategoryChange(event.target.value)}>
         <option value="">Kategori seçin</option>
         {flattenCategories(categories).map(({ category, depth }) => (
           <option key={category.id} value={category.id}>{`${'— '.repeat(depth)}${category.name}`}</option>

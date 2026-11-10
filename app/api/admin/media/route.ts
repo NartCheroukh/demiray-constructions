@@ -18,7 +18,11 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get('file');
     const altText = String(formData.get('altText') ?? '').trim().slice(0, 240) || null;
+    const productId = String(formData.get('productId') ?? '').trim() || null;
     if (!(file instanceof File)) return NextResponse.json({ error: 'Görsel dosyası seçin.' }, { status: 400 });
+    if (productId && !(await prisma.product.findUnique({ where: { id: productId }, select: { id: true } }))) {
+      return NextResponse.json({ error: 'Görselin bağlanacağı ürün bulunamadı.' }, { status: 404 });
+    }
     if (file.size < 1 || file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: `Dosya boyutu ${(MAX_UPLOAD_BYTES / (1024 * 1024)).toFixed(0)} MB sınırını aşamaz.` }, { status: 413 });
     if (!allowedExtensions.has(path.extname(file.name).toLowerCase())) return NextResponse.json({ error: 'JPG, PNG veya WEBP uzantılı görsel seçin.' }, { status: 415 });
     const input = Buffer.from(await file.arrayBuffer());
@@ -41,7 +45,7 @@ export async function POST(request: Request) {
     try {
       const asset = await prisma.$transaction(async (transaction) => {
         const created = await transaction.mediaAsset.create({
-          data: { storageKey, url: stored.url, mimeType: 'image/webp', width: output.info.width, height: output.info.height, fileSize: output.data.length, uploadedById: admin.id, altText },
+          data: { storageKey, url: stored.url, mimeType: 'image/webp', width: output.info.width, height: output.info.height, fileSize: output.data.length, uploadedById: admin.id, altText, productId },
           select: { id: true, storageKey: true, url: true, width: true, height: true, fileSize: true },
         });
         await transaction.auditLog.create({

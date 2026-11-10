@@ -55,6 +55,13 @@ enum PricingMode {
   QUOTE_ONLY
 }
 
+enum CurrencyCode {
+  TRY
+  EUR
+  USD
+  GBP
+}
+
 model User {
   id                 String      @id @default(cuid())
   name               String?
@@ -176,6 +183,8 @@ model Category {
   id          String     @id @default(cuid())
   name        String
   slug        String     @unique
+  skuPrefix   String?    @unique
+  skuCounter  Int        @default(0)
   description String?
   parentId    String?
   parent      Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
@@ -204,6 +213,7 @@ model Product {
   shortDescription  String?
   description       String?
   regularPrice      Float
+  currencyCode      CurrencyCode      @default(TRY)
   pricingMode       PricingMode       @default(FIXED)
   unit              String            @default("adet")
   salePrice         Float?
@@ -220,6 +230,7 @@ model Product {
   views             Int               @default(0)
   sortOrder         Int               @default(0)
   variantType       String?
+  customsShippingNote String?
   brandId           String?
   categoryId        String?
   brand             Brand?            @relation(fields: [brandId], references: [id])
@@ -340,6 +351,7 @@ model ProductVariant {
   productId   String
   name        String
   sku         String?
+  imageUrl    String?
   price       Float?
   salePrice   Float?
   stock       Int      @default(0)
@@ -349,6 +361,7 @@ model ProductVariant {
   cartItems   CartItem[]
 
   @@index([productId])
+  @@index([sku])
 }
 
 model Cart {
@@ -403,6 +416,7 @@ model Order {
   user            User?           @relation(fields: [userId], references: [id])
   status          OrderStatus     @default(BEKLIYOR)
   subtotal        Float
+  currencyCode    CurrencyCode    @default(TRY)
   discountAmount  Float           @default(0)
   taxAmount       Float           @default(0)
   shippingAmount  Float           @default(0)
@@ -424,6 +438,8 @@ model OrderItem {
   orderId   String
   productId String
   name      String
+  sku       String?
+  currencyCode CurrencyCode @default(TRY)
   quantity  Int
   price     Float
   subtotal  Float

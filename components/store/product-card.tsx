@@ -16,7 +16,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
   return (
     <article className="product-card">
       <Link className="product-card-media" href={`/urun/${product.slug}`}>
-        <span className="product-card-label">{isDevelopmentSample ? 'ÖRNEK KAYIT' : product.categoryId ? 'ÜRÜN' : 'STEEL'}</span>
+        <span className="product-card-label" data-no-translate>{product.sku}</span>
         <Image
           src={image?.url ?? 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=80'}
           alt={image?.altText ?? product.name}
@@ -32,7 +32,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label">{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</span>
-            <div className="product-card-price">{isDevelopmentSample ? 'Bekleniyor' : isQuoteOnly ? 'Fiyat İçin Teklif Al' : formatPrice(product.salePrice ?? product.regularPrice)}</div>
+            <div className="product-card-price">{isDevelopmentSample ? 'Bekleniyor' : isQuoteOnly ? 'Fiyat İçin Teklif Al' : formatPrice(product.salePrice ?? product.regularPrice, product.currencyCode)}</div>
           </div>
           {!isQuoteOnly && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>

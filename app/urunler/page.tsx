@@ -120,6 +120,7 @@ export default async function CatalogPage({
       OR: [
         { name: { contains: query, mode: 'insensitive' as const } },
         { sku: { contains: query, mode: 'insensitive' as const } },
+        { variants: { some: { sku: { contains: query, mode: 'insensitive' as const } } } },
         { description: { contains: query, mode: 'insensitive' as const } },
         { brand: { is: { name: { contains: query, mode: 'insensitive' as const } } } },
         { category: { is: { name: { contains: query, mode: 'insensitive' as const } } } },

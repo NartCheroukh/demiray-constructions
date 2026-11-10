@@ -18,7 +18,7 @@ const statusLabels: Record<OrderStatus, string> = {
 export default async function AdminOrdersPage() {
   await requireAdmin();
   const [orders, orderCount] = await Promise.all([
-    prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { user: { select: { name: true, email: true } }, items: { select: { name: true, quantity: true } } } }),
+    prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { user: { select: { name: true, email: true } }, items: { select: { name: true, sku: true, quantity: true } } } }),
     prisma.order.count(),
   ]);
 
@@ -34,8 +34,8 @@ export default async function AdminOrdersPage() {
           <article className="admin-managed-order" key={order.id}>
             <div><strong>#{order.orderNumber}</strong><small>{order.items.reduce((quantity, item) => quantity + item.quantity, 0)} adet</small></div>
             <div><strong>{order.user?.name ?? 'Misafir müşteri'}</strong><small>{order.user?.email ?? 'Üye girişi yok'}</small></div>
-            <div className="admin-order-products">{order.items.map((item) => <span key={item.name}>{item.quantity} × {item.name}</span>)}</div>
-            <strong className="admin-order-total">{formatPrice(order.total)}</strong>
+            <div className="admin-order-products">{order.items.map((item) => <span key={item.name}>{item.quantity} × {item.name}{item.sku ? ` · ${item.sku}` : ''}</span>)}</div>
+            <strong className="admin-order-total">{formatPrice(order.total, order.currencyCode)}</strong>
             <time dateTime={order.createdAt.toISOString()}>{order.createdAt.toLocaleDateString('tr-TR')}</time>
             <form action={updateOrderStatus} className="admin-order-status-form">
               <input type="hidden" name="id" value={order.id} />

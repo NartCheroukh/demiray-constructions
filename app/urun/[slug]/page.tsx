@@ -58,7 +58,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
       <div className="product-detail-grid">
         <section className="product-gallery" aria-label="Ürün görselleri">
           <div className="product-gallery-main">
-            <span className="product-card-label">{product.category?.name ?? 'ÜRÜN'}</span>
+            <span className="product-card-label" data-no-translate>{product.sku}</span>
             <Image
               src={mainImage?.url ?? 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&q=80'}
               alt={mainImage?.altText ?? product.name}
@@ -82,7 +82,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
         <section className="product-information">
           <p className="detail-category">{product.category?.name ?? 'İnşaat Malzemeleri'}</p>
           <h1>{product.name}</h1>
-          <p className="detail-brand">Marka: <strong>{isDevelopmentSample ? 'Bilgi bekleniyor' : product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</strong><span>SKU: {product.sku}</span></p>
+          <p className="detail-brand">Marka: <strong>{isDevelopmentSample ? 'Bilgi bekleniyor' : product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</strong><span>SKU: <span data-no-translate>{product.sku}</span></span></p>
           <div className="detail-divider" />
           {product.pricingMode === 'QUOTE_ONLY' ? (
             <>
@@ -92,6 +92,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
           ) : (
             <ProductPurchase
               productId={product.id}
+              sku={product.sku}
+              currencyCode={product.currencyCode}
               price={product.salePrice ?? product.regularPrice}
               stock={product.stockQuantity}
               unit={product.unit}
@@ -100,11 +102,14 @@ export default async function ProductPage({ params }: { params: { slug: string }
               variants={product.variants.map((variant) => ({
                 id: variant.id,
                 name: variant.name,
+                sku: variant.sku,
+                imageUrl: variant.imageUrl,
                 price: variant.salePrice ?? variant.price,
                 stock: variant.stock,
               }))}
             />
           )}
+          {product.customsShippingNote && <p className="customs-shipping-note">{product.customsShippingNote}</p>}
           <ProductFavoriteButton productId={product.id} isCustomer={Boolean(customerId)} initialFavorite={Boolean(favorite)} />
 
           <div className="product-description">

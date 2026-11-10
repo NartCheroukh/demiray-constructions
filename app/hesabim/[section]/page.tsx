@@ -29,7 +29,7 @@ export default async function CustomerAccountSection({ params }: { params: { sec
   }
   if (params.section === 'siparisler') {
     const orders = await prisma.order.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, include: { payment: true } });
-    return <main className={base}><AccountHeading title={title} /><div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · {order.status} · Ödeme: {order.payment?.status ?? 'Bekleniyor'}</small></span><strong>{formatPrice(order.total)}</strong></Link>)}{!orders.length && <p className="customer-empty-state">Siparişiniz bulunmuyor.</p>}</div></main>;
+    return <main className={base}><AccountHeading title={title} /><div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · {order.status} · Ödeme: {order.payment?.status ?? 'Bekleniyor'}</small></span><strong>{formatPrice(order.total, order.currencyCode)}</strong></Link>)}{!orders.length && <p className="customer-empty-state">Siparişiniz bulunmuyor.</p>}</div></main>;
   }
   if (params.section === 'favoriler') {
     const wishlist = await prisma.wishlist.findUnique({ where: { userId: user.id }, include: { items: { include: { product: { include: { brand: true, images: true } } } } } });

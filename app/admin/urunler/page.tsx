@@ -16,6 +16,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
       where: query ? { OR: [
         { name: { contains: query, mode: 'insensitive' } },
         { sku: { contains: query, mode: 'insensitive' } },
+        { variants: { some: { sku: { contains: query, mode: 'insensitive' } } } },
       ] } : {},
       orderBy: { updatedAt: 'desc' },
       take: 50,
@@ -60,7 +61,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                 <span><strong>{product.name}</strong><small>{product.sku}</small></span>
               </div>
               <div className="admin-product-taxonomy"><span>{product.category?.parent?.name ?? product.category?.name ?? 'Kategorisiz'}</span><small>{product.category?.parent ? `${product.category.name} · ` : ''}{product.brand?.name ?? (product.sku.startsWith('DEV-') ? 'Geliştirme örneği' : 'Markasız')}</small></div>
-              <strong className="admin-product-price">{product.sku.startsWith('DEV-') ? 'Örnek kayıt' : product.pricingMode === 'QUOTE_ONLY' ? 'Teklif ile' : formatPrice(product.salePrice ?? product.regularPrice)}</strong>
+              <strong className="admin-product-price">{product.sku.startsWith('DEV-') ? 'Örnek kayıt' : product.pricingMode === 'QUOTE_ONLY' ? 'Teklif ile' : formatPrice(product.salePrice ?? product.regularPrice, product.currencyCode)}</strong>
               <span className={product.sku.startsWith('DEV-') ? 'admin-product-stock' : product.pricingMode === 'QUOTE_ONLY' ? 'admin-product-stock' : product.stockQuantity <= product.lowStockThreshold ? 'admin-product-stock is-low' : 'admin-product-stock'}>{product.sku.startsWith('DEV-') ? 'Örnek' : product.pricingMode === 'QUOTE_ONLY' ? 'Teklifte belirlenir' : product.stockQuantity}</span>
               <span className={product.isActive ? 'admin-product-status is-active' : 'admin-product-status'}>{product.isActive ? 'Aktif' : 'Pasif'}</span>
               <div className="admin-product-actions">
@@ -90,4 +91,3 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
     </div>
   );
 }
-

@@ -1,14 +1,17 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-access';
 import { slugify } from '@/lib/utils';
+import { categorySkuPrefix } from '@/lib/sku';
 
 const categoryFormSchema = z.object({
   name: z.string().trim().min(2).max(120),
   slug: z.string().trim().max(140).optional(),
+  skuPrefix: z.string().trim().regex(/^[A-Z0-9]{1,8}$/),
   parentId: z.string().optional(),
   description: z.string().trim().max(2000).optional(),
   sortOrder: z.coerce.number().int().min(0).max(100000),
@@ -44,9 +47,11 @@ export async function saveCategory(formData: FormData) {
   const parentId = optionalValue(formData, 'parentId');
   const name = String(formData.get('name') ?? '').trim();
   const slug = slugify(optionalValue(formData, 'slug') ?? name);
+  const skuPrefix = (optionalValue(formData, 'skuPrefix') ?? categorySkuPrefix(name)).toUpperCase();
   const result = categoryFormSchema.safeParse({
     name,
     slug,
+    skuPrefix,
     parentId,
     description: optionalValue(formData, 'description'),
     sortOrder: formData.get('sortOrder') ?? 0,
@@ -59,6 +64,10 @@ export async function saveCategory(formData: FormData) {
 
   const duplicate = await prisma.category.findUnique({ where: { slug: result.data.slug } });
   if (duplicate && duplicate.id !== id) throw new Error('Bu kategori adresi zaten kullanılıyor.');
+  const duplicatePrefix = await prisma.category.findUnique({ where: { skuPrefix: result.data.skuPrefix } });
+  if (duplicatePrefix && duplicatePrefix.id !== id) {
+    redirect('/admin/kategoriler?hata=sku-cakismasi');
+  }
   await validateParentChange(id, result.data.parentId);
 
   const data = { ...result.data, slug: result.data.slug || slugify(result.data.name), parentId: result.data.parentId ?? null };

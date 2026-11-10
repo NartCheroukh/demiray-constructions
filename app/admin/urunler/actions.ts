@@ -8,15 +8,17 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-access';
 import { slugify } from '@/lib/utils';
 import { nextSortOrder, normalizeCategoryOrder } from '@/lib/catalog-order';
+import { nextCategorySku, nextCategorySkus } from '@/lib/sku';
 
 const productSchema = z.object({
   name: z.string().trim().min(2).max(180),
   slug: z.string().trim().max(180).optional(),
-  sku: z.string().trim().min(2).max(80),
+  sku: z.string().trim().min(2).max(80).optional(),
   barcode: z.string().trim().max(80).optional(),
   shortDescription: z.string().trim().max(500).optional(),
   description: z.string().trim().max(10000).optional(),
   regularPrice: z.number().min(0).max(100000000),
+  currencyCode: z.enum(['TRY', 'EUR', 'USD', 'GBP']),
   pricingMode: z.enum(['FIXED', 'QUOTE_ONLY']),
   salePrice: z.number().positive().max(100000000).optional(),
   costPrice: z.number().min(0).max(100000000).optional(),
@@ -34,6 +36,7 @@ const productSchema = z.object({
   sortOrder: z.number().int().min(0).max(100000),
   seoTitle: z.string().trim().max(160).optional(),
   seoDescription: z.string().trim().max(320).optional(),
+  customsShippingNote: z.string().trim().max(240).optional(),
 }).refine((product) => product.pricingMode === 'QUOTE_ONLY' || product.regularPrice > 0, {
   message: 'Sabit fiyatlı ürünler için normal fiyat girilmelidir.',
   path: ['regularPrice'],
@@ -57,6 +60,7 @@ const variantsSchema = z.object({
     id: z.string().optional(),
     name: z.string().trim().min(1).max(80),
     sku: z.string().trim().max(80).optional(),
+    imageUrl: z.string().url().max(2000).optional(),
     price: z.number().positive().max(100000000).nullable(),
     salePrice: z.number().positive().max(100000000).nullable(),
     stock: z.number().int().min(0).max(100000000),
@@ -84,12 +88,27 @@ export async function saveProduct(formData: FormData): Promise<SaveProductResult
   } catch (error) {
     if (error instanceof Error && (error.message.startsWith('NEXT_REDIRECT') || (error as { digest?: string }).digest?.startsWith('NEXT_REDIRECT'))) throw error;
     if (error instanceof ProductInputError) return { ok: false, error: error.message };
+    if (error instanceof Error && error.message.includes('SKU_ALREADY_EXISTS')) return { ok: false, error: 'Bu SKU zaten kullanılıyor. Lütfen başka bir kod seçin.' };
     console.error('Product save failed:', error);
     return { ok: false, error: 'Ürün kaydedilemedi. Lütfen tekrar deneyin.' };
   }
 }
 
 class ProductInputError extends Error {}
+
+export async function suggestProductSku(categoryId: string): Promise<{ ok: true; sku: string } | { ok: false; error: string }> {
+  try {
+    await requireAdmin();
+    if (!categoryId) throw new ProductInputError('Önce bir kategori seçin.');
+    const sku = await prisma.$transaction((transaction) => nextCategorySku(transaction, categoryId));
+    return { ok: true, sku };
+  } catch (error) {
+    if (error instanceof ProductInputError) return { ok: false, error: error.message };
+    if (error instanceof Error && error.message === 'Bu kategori için SKU kısaltması tanımlanmalıdır.') return { ok: false, error: error.message };
+    console.error('SKU suggestion failed:', error);
+    return { ok: false, error: 'SKU önerisi oluşturulamadı.' };
+  }
+}
 
 async function saveProductInternal(formData: FormData) {
   const admin = await requireAdmin();
@@ -120,11 +139,12 @@ async function saveProductInternal(formData: FormData) {
   const result = productSchema.safeParse({
     name,
     slug,
-    sku: formData.get('sku'),
+    sku: textValue(formData, 'sku'),
     barcode: textValue(formData, 'barcode'),
     shortDescription: textValue(formData, 'shortDescription'),
     description: textValue(formData, 'description'),
     regularPrice: numberValue(formData, 'regularPrice'),
+    currencyCode: formData.get('currencyCode'),
     pricingMode: formData.get('pricingMode') === 'QUOTE_ONLY' ? 'QUOTE_ONLY' : 'FIXED',
     salePrice: textValue(formData, 'salePrice') ? numberValue(formData, 'salePrice') : undefined,
     costPrice: textValue(formData, 'costPrice') ? numberValue(formData, 'costPrice') : undefined,
@@ -142,12 +162,11 @@ async function saveProductInternal(formData: FormData) {
     sortOrder: numberValue(formData, 'sortOrder', 0),
     seoTitle: textValue(formData, 'seoTitle'),
     seoDescription: textValue(formData, 'seoDescription'),
+    customsShippingNote: textValue(formData, 'customsShippingNote'),
   });
   if (!result.success) throw new ProductInputError(`Ürün alanlarını kontrol edin: ${result.error.issues.map((issue) => issue.path.join('.')).filter(Boolean).join(', ')}`);
 
-  const duplicateSku = await prisma.product.findUnique({ where: { sku: result.data.sku } });
   const duplicateSlug = await prisma.product.findUnique({ where: { slug: result.data.slug } });
-  if (duplicateSku && duplicateSku.id !== id) throw new ProductInputError('Bu SKU başka bir üründe kullanılıyor.');
   if (duplicateSlug && duplicateSlug.id !== id) throw new ProductInputError('Bu ürün adresi başka bir üründe kullanılıyor.');
   if (result.data.categoryId) {
     const category = await prisma.category.findUnique({
@@ -162,17 +181,38 @@ async function saveProductInternal(formData: FormData) {
 
   const existing = id ? await prisma.product.findUnique({ where: { id }, include: { images: { orderBy: { sortOrder: 'asc' } } } }) : null;
   if (id && !existing) throw new ProductInputError('Ürün bulunamadı.');
+  const requestedSku = result.data.sku ?? existing?.sku;
+  if (requestedSku && variantSkus.includes(requestedSku)) throw new ProductInputError('Ürün SKU’su ve varyant SKU’ları birbirinden farklı olmalıdır.');
+  if (requestedSku) {
+    const duplicateSku = await prisma.product.findUnique({ where: { sku: requestedSku } });
+    if (duplicateSku && duplicateSku.id !== id) throw new ProductInputError('Bu SKU başka bir üründe kullanılıyor.');
+    if (requestedSku !== existing?.sku) {
+      const variantSku = await prisma.productVariant.findFirst({ where: { sku: requestedSku }, select: { sku: true } });
+      if (variantSku) throw new ProductInputError(`Bu SKU bir varyantta kullanılıyor: ${variantSku.sku}`);
+    }
+  }
   const existingImageIds = new Set(existing?.images.map((image) => image.id) ?? []);
   if (mediaImages.some((image) => image.productImageId && !existingImageIds.has(image.productImageId))) throw new ProductInputError('Ürün görseli bu ürüne ait değil.');
   const assetIds = mediaImages.flatMap((image) => image.mediaAssetId ? [image.mediaAssetId] : []);
   const assets = assetIds.length ? await prisma.mediaAsset.findMany({ where: { id: { in: assetIds } } }) : [];
   if (assets.length !== assetIds.length || assets.some((asset) => asset.productId && asset.productId !== id)) throw new ProductInputError('Yüklenen görsellerden biri bulunamadı veya başka ürüne bağlı.');
   const stockDelta = existing ? result.data.stockQuantity - existing.stockQuantity : result.data.stockQuantity;
-  const { imageUrl: nextImageUrl, ...productFields } = result.data;
-  const existingVariantIds = new Set(existing ? (await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true } })).map((variant) => variant.id) : []);
+  const { imageUrl: nextImageUrl, sku: submittedSku, ...productFields } = result.data;
+  const existingVariants = existing ? await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true, sku: true } }) : [];
+  const existingVariantIds = new Set(existingVariants.map((variant) => variant.id));
+  const existingVariantSkus = new Map(existingVariants.map((variant) => [variant.id, variant.sku]));
   if (variantItems.some((item) => item.id && !existingVariantIds.has(item.id))) throw new ProductInputError('Varyant bu ürüne ait değil.');
   if (variantSkus.length) {
-    const clash = await prisma.productVariant.findFirst({ where: { sku: { in: variantSkus }, NOT: { productId: existing?.id ?? '' } }, select: { sku: true } });
+    const changedVariantSkus = variantItems
+      .filter((item) => item.sku && item.sku !== (item.id ? existingVariantSkus.get(item.id) : null))
+      .map((item) => item.sku!);
+    const productClash = changedVariantSkus.length
+      ? await prisma.product.findFirst({ where: { sku: { in: changedVariantSkus } }, select: { sku: true } })
+      : null;
+    const clash = changedVariantSkus.length
+      ? await prisma.productVariant.findFirst({ where: { sku: { in: changedVariantSkus }, id: { notIn: [...existingVariantIds] } }, select: { sku: true } })
+      : null;
+    if (productClash) throw new ProductInputError(`Varyant SKU bir üründe kullanılıyor: ${productClash.sku}`);
     if (clash) throw new ProductInputError(`Varyant SKU başka bir üründe kullanılıyor: ${clash.sku}`);
   }
   if (productFields.pricingMode === 'QUOTE_ONLY' && productFields.regularPrice <= 0) productFields.regularPrice = 0.01;
@@ -181,8 +221,11 @@ async function saveProductInternal(formData: FormData) {
     const nextCategoryId = result.data.categoryId ?? null;
     const categoryChanged = Boolean(existing) && (existing!.categoryId ?? null) !== nextCategoryId;
     const movedSortOrder = categoryChanged ? (nextCategoryId ? await nextSortOrder(transaction, nextCategoryId) : 0) : undefined;
+    const sku = submittedSku ?? existing?.sku ?? (nextCategoryId ? await nextCategorySku(transaction, nextCategoryId) : null);
+    if (!sku) throw new ProductInputError('SKU girin veya otomatik kod üretmek için bir kategori seçin.');
     const data = {
       ...productFields,
+      sku,
       ...(movedSortOrder === undefined ? {} : { sortOrder: movedSortOrder }),
       slug: result.data.slug || slugify(result.data.name),
       barcode: result.data.barcode ?? null,
@@ -255,10 +298,24 @@ async function saveProductInternal(formData: FormData) {
     const deactivate = droppedVariants.filter((variant) => !deletable.includes(variant.id)).map((variant) => variant.id);
     if (deletable.length) await transaction.productVariant.deleteMany({ where: { id: { in: deletable } } });
     if (deactivate.length) await transaction.productVariant.updateMany({ where: { id: { in: deactivate } }, data: { isActive: false } });
+    const variantsNeedingSku = variantItems.filter((item) => !item.sku && !(item.id ? existingVariantSkus.get(item.id) : null));
+    const generatedVariantSkus = nextCategoryId && variantsNeedingSku.length
+      ? await nextCategorySkus(transaction, nextCategoryId, variantsNeedingSku.length)
+      : [];
+    let generatedVariantIndex = 0;
     for (const [index, item] of variantItems.entries()) {
-      const variantData = { name: item.name, sku: item.sku || null, price: item.price, salePrice: item.salePrice, stock: item.stock, isActive: item.isActive, sortOrder: index + 1 };
+      const variantSku = item.sku || (item.id ? existingVariantSkus.get(item.id) : null) || generatedVariantSkus[generatedVariantIndex++];
+      if (!variantSku) throw new ProductInputError('Varyant SKU girin veya otomatik kod üretmek için ürüne kategori atayın.');
+      const variantData = { name: item.name, sku: variantSku, imageUrl: item.imageUrl ?? null, price: item.price, salePrice: item.salePrice, stock: item.stock, isActive: item.isActive, sortOrder: index + 1 };
       if (item.id) await transaction.productVariant.update({ where: { id: item.id }, data: variantData });
       else await transaction.productVariant.create({ data: { ...variantData, productId: product.id } });
+    }
+    const variantImageUrls = [...new Set(variantItems.flatMap((item) => item.imageUrl ? [item.imageUrl] : []))];
+    if (variantImageUrls.length) {
+      await transaction.mediaAsset.updateMany({
+        where: { url: { in: variantImageUrls }, productId: null },
+        data: { productId: product.id },
+      });
     }
     if (stockDelta !== 0) {
       await transaction.inventoryMovement.create({
