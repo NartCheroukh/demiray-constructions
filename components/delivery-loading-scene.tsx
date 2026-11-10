@@ -40,7 +40,8 @@ export default function DeliveryLoadingScene() {
   return (
     <svg
       className="delivery-scene"
-      viewBox={isCompact ? '-80 0 900 240' : '0 0 1000 240'}
+      viewBox={isCompact ? '-80 60 900 180' : '0 60 1000 180'}
+      preserveAspectRatio={isCompact ? 'none' : 'xMidYMax meet'}
       role="img"
       aria-labelledby="delivery-title delivery-description"
     >

@@ -2392,6 +2392,7 @@ body { overflow-x: hidden; }
   .site-settings-actions .admin-action-button { align-self: start; }
 }
 
+.hero-section { padding-bottom: 0; }
 .hero-visual { align-self: center; }
 .hero-stats {
   display: grid;
@@ -2427,18 +2428,17 @@ body { overflow-x: hidden; }
 
 .delivery-animation {
   display: block;
-  min-height: clamp(130px, 18vw, 240px);
-  margin-top: 0;
-  padding: 8px 0 0;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0;
   overflow: visible;
 }
-.delivery-animation-shell { min-height: inherit; align-items: flex-end; }
-.delivery-scene { display: block; width: min(100%, 1000px); height: auto; flex: 0 1 1000px; }
+.delivery-animation-shell { min-height: 0; align-items: flex-end; }
+.delivery-scene { display: block; width: 100%; max-width: none; height: auto; flex: 0 1 100%; }
 
 @media (max-width: 960px) {
   .hero-stats { padding: 30px 24px; }
   .hero-stat { min-height: 82px; padding: 16px 18px; }
-  .delivery-animation { min-height: clamp(120px, 22vw, 190px); }
 }
 
 @media (max-width: 760px) {
@@ -2446,11 +2446,11 @@ body { overflow-x: hidden; }
   .hero-stats { gap: 10px; padding: 26px 18px; }
   .hero-stat { min-height: 72px; padding: 13px 15px; }
   .hero-stat strong { font-size: 27px; }
-  .delivery-animation { min-height: 132px; padding-top: 4px; }
+  .delivery-animation { margin-top: 0; }
   .delivery-animation-shell { align-items: center; }
   .delivery-animation-shell::before,
   .delivery-animation-shell::after { display: none; }
-  .delivery-scene { width: 100%; max-width: 760px; }
+  .delivery-scene { width: 100%; height: clamp(112px, 27vw, 170px); }
 }
 
 @media (max-width: 460px) {
@@ -2460,5 +2460,5 @@ body { overflow-x: hidden; }
   .hero-stat div > span { font-size: 8px; }
   .hero-stat small { font-size: 8px; }
   .hero-stat strong { font-size: 24px; }
-  .delivery-animation { min-height: 118px; }
+  .delivery-scene { height: 118px; }
 }
