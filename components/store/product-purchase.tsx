@@ -1,19 +1,11 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Minus, Plus, ShoppingCart } from 'lucide-react';
 import { formatPrice, type CurrencyCode } from '@/lib/utils';
 import { addToCart } from '@/app/sepet/actions';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
-
-type ProductVariantOption = {
-  id: string;
-  name: string;
-  sku: string | null;
-  imageUrl: string | null;
-  price: number | null;
-  stock: number;
-};
+import { useProductVariant, type ProductVariantOption } from '@/components/store/product-variant-experience';
 
 export default function ProductPurchase({
   price,
@@ -37,14 +29,15 @@ export default function ProductPurchase({
   unit?: string;
 }) {
   const { translate } = useSiteLocale();
+  const { selectedVariant, selectVariant } = useProductVariant();
   const hasVariants = variants.length > 0;
-  const [selectedVariantId, setSelectedVariantId] = useState(variants[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
-  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId);
   const displayedPrice = selectedVariant?.price ?? price;
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
+
+  useEffect(() => setQuantity(1), [selectedVariant?.id]);
 
   if (isDevelopmentSample) {
     return <p className="development-product-notice">{translate('Geliştirme örneği. Resmi fiyat ve stok bilgisi henüz girilmedi.')}</p>;
@@ -56,7 +49,12 @@ export default function ProductPurchase({
         <span>{translate('Fiyat')}</span>
         <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong>        <small data-no-translate>/ {unit}</small></div>
       </div>
-      {hasVariants && <p className="selected-variant-sku">Seçili SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong></p>}
+      {hasVariants && (
+        <p className="selected-variant-sku">
+          Seçili varyant: <strong data-no-translate>{selectedVariant?.name ?? '—'}</strong>
+          {' · '}SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong>
+        </p>
+      )}
       <p className={availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
         <span className="detail-stock-indicator" aria-hidden="true" /> {hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate('adet')}</> : translate('Stokta Yok')}
       </p>
@@ -66,11 +64,11 @@ export default function ProductPurchase({
           <legend>{translate(variantType)}</legend>
           {variants.map((variant) => (
             <button
-              className={selectedVariantId === variant.id ? 'variant-option is-selected' : 'variant-option'}
+              className={selectedVariant?.id === variant.id ? 'variant-option is-selected' : 'variant-option'}
               key={variant.id}
               type="button"
-              aria-pressed={selectedVariantId === variant.id}
-              onClick={() => { setSelectedVariantId(variant.id); setQuantity(1); }}
+              aria-pressed={selectedVariant?.id === variant.id}
+              onClick={() => selectVariant(variant.id)}
             >
               <span className="variant-radio" />
               <span className="variant-thumbnail" aria-hidden="true" style={{ backgroundImage: variant.imageUrl ? `url(${JSON.stringify(variant.imageUrl)})` : undefined }} />

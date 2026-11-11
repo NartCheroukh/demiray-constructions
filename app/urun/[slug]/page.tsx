@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
 import ProductPurchase from '@/components/store/product-purchase';
+import { ProductGallery, ProductVariantProvider, SelectedProductSku } from '@/components/store/product-variant-experience';
 import ProductCard from '@/components/store/product-card';
 import ProductFavoriteButton from '@/components/store/product-favorite-button';
 import QuoteRequestForm from '@/components/store/quote-request-form';
@@ -11,10 +12,15 @@ import { buildCategoryTree, findCategoryPathById, getCategoryHref } from '@/lib/
 import { authOptions } from '@/lib/auth';
 import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
-import ResilientImage from '@/components/store/resilient-image';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
 
-export default async function ProductPage({ params }: { params: { slug: string } }) {
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: { slug: string };
+  searchParams?: { variant?: string | string[] };
+}) {
   const product = await prisma.product.findUnique({
     where: { slug: params.slug },
     include: {
@@ -44,8 +50,21 @@ export default async function ProductPage({ params }: { params: { slug: string }
     : null;
   const customerId = session?.user?.role === 'CUSTOMER' ? session.user.id : null;
   const favorite = customerId ? await prisma.wishlistItem.findFirst({ where: { productId: product.id, wishlist: { userId: customerId } }, select: { id: true } }) : null;
-  const mainImage = product.images[0];
   const isDevelopmentSample = product.sku.startsWith('DEV-');
+  const variants = product.variants.map((variant) => ({
+    id: variant.id,
+    name: variant.name,
+    sku: variant.sku,
+    imageUrl: variant.imageUrl,
+    price: variant.salePrice ?? variant.price,
+    stock: variant.stock,
+  }));
+  const requestedVariantId = Array.isArray(searchParams?.variant)
+    ? searchParams.variant[0]
+    : searchParams?.variant;
+  const initialVariantId = variants.find((variant) => variant.id === requestedVariantId)?.id
+    ?? variants[0]?.id
+    ?? '';
 
   return (
     <div className="container-shell product-page">
@@ -58,34 +77,18 @@ export default async function ProductPage({ params }: { params: { slug: string }
         <strong><LocaleText>{product.name}</LocaleText></strong>
       </div>
 
-      <div className="product-detail-grid">
-        <section className="product-gallery" aria-label="Ürün görselleri">
-          <div className="product-gallery-main">
-            <span className="product-card-label" data-no-translate>{product.sku}</span>
-            <ResilientImage
-              src={mainImage?.url ?? '/product-image-placeholder.svg'}
-              alt={mainImage?.altText ?? product.name}
-              fill
-              priority
-              sizes="(max-width: 800px) 100vw, 50vw"
-              className="product-main-image"
-            />
-          </div>
-          {product.images.length > 1 && (
-            <div className="product-thumbnails">
-              {product.images.map((image) => (
-                <div className="product-thumbnail" key={image.id}>
-                  <ResilientImage src={image.url} alt={image.altText ?? product.name} fill sizes="100px" />
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+      <ProductVariantProvider variants={variants} initialVariantId={initialVariantId}>
+        <div className="product-detail-grid">
+          <ProductGallery
+            productName={product.name}
+            productSku={product.sku}
+            images={product.images.map(({ id, url, altText }) => ({ id, url, altText }))}
+          />
 
-        <section className="product-information">
+          <section className="product-information">
           <p className="detail-category"><LocaleText>{product.category?.name ?? 'İnşaat Malzemeleri'}</LocaleText></p>
           <h1><LocaleText>{product.name}</LocaleText></h1>
-          <p className="detail-brand"><LocaleText>Marka:</LocaleText> <strong>{isDevelopmentSample ? <LocaleText>Bilgi bekleniyor</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</strong><span><LocaleText>SKU:</LocaleText> <span data-no-translate>{product.sku}</span></span></p>
+          <p className="detail-brand"><LocaleText>Marka:</LocaleText> <strong>{isDevelopmentSample ? <LocaleText>Bilgi bekleniyor</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</strong><span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
           {product.pricingMode === 'QUOTE_ONLY' ? (
             <>
@@ -102,14 +105,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
               unit={product.unit}
               isDevelopmentSample={isDevelopmentSample}
               variantType={product.variantType ?? 'Ürün Seçeneği'}
-              variants={product.variants.map((variant) => ({
-                id: variant.id,
-                name: variant.name,
-                sku: variant.sku,
-                imageUrl: variant.imageUrl,
-                price: variant.salePrice ?? variant.price,
-                stock: variant.stock,
-              }))}
+              variants={variants}
             />
           )}
           {product.customsShippingNote && <p className="customs-shipping-note"><LocaleText>{product.customsShippingNote}</LocaleText></p>}
@@ -132,8 +128,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
             </div>
           )}
           <Link href="https://wa.me/905555555555" className="product-contact-link"><LocaleText>Ürün hakkında bilgi alın</LocaleText> <ArrowRight size={12} /></Link>
-        </section>
-      </div>
+          </section>
+        </div>
+      </ProductVariantProvider>
 
       <ProjectReviews productId={product.id} />
 
