@@ -25,6 +25,7 @@ npm run prisma:generate
 ```
 
 Do not use `prisma migrate reset` or `prisma db push` against production.
+Netlify runs `npx prisma generate && npm run build`, generating Prisma Client once from the checked-out schema before `next build`, even when dependencies were restored from cache. No migration runs as part of the build. If the Netlify site overrides the build command, it must preserve this generation step.
 
 ## Translation behavior
 
@@ -38,6 +39,12 @@ The quota display reads the official `GET /v2/usage` response. Translation failu
 
 The storefront loads only non-empty translations whose stored source hash still matches the source text. This current translation map is passed into the initial render and refreshed in memory when the visitor changes language. Missing translations for visible menu and submenu categories are requested on demand and saved through the same translation cache; only those navigation categories are considered, not the product catalog. These requests share the existing 10,000-character daily automatic-translation limit. Listing pages use saved product translations and Turkish fallback only; opening a product detail page, or changing the language while it is open, can translate that active product's name, displayed description, category, shipping note, and specification labels. Only database-derived text is sent; technical specification values, SKU, brand, prices, and stock are not submitted as fields. Missing, unsupported, invalid, or failed translations fall back to Turkish.
 
+The browser retains separate translation maps for languages visited in the current page session and immediately displays those maps on a return visit. A background refresh incorporates manual edits and persisted translations; only the latest language selection can update the screen. The server coalesces concurrent locale-map reads and caches validated records for five seconds per process, invalidating the local cache after edits and automatic writes. Other server instances may therefore show an older value for up to five seconds; the browser refreshes on each selection. Neon remains the source of truth.
+
+Automatic category and product fields are processed with bounded concurrency. Requests for the same target arriving in the same process within 40 ms are batched (at most 20 texts and 80 KB of encoded text per batch). Each source retains its own database lock, quota reservation, protected terms, persistence and manual-override protection. Different server instances may send separate batches, but the per-source database lock prevents duplicate translation of the same source and locale. Failed or ambiguous automatic requests are not retried, to avoid charging the same text twice; admin requests use bounded retry. DeepL receives shared construction-domain context, which does not itself count as translated text.
+
+DeepL glossary support is checked against the live text-translation language features. To opt in, create and review a glossary in the DeepL account with a Turkish-to-target dictionary, then set the server-side `DEEPL_GLOSSARY_ID_EN`, `DEEPL_GLOSSARY_ID_DE`, etc. for the desired target language. No glossary is created or activated automatically; a configured unsupported pair or invalid glossary produces a logged translation error and Turkish fallback. As checked against the live API, Turkish and EN/AR/DE/FR/RO support the glossary feature; BS/HR/SR did not. The glossary applies to newly generated translations, not existing cached records. Admin manual edits remain the authoritative way to correct terminology.
+
 If a product's SKU is identical to its multiword, digit-free name, the SKU protection is not applied to that name field; the SKU itself remains unchanged. An older automatic translation that exactly matches the source is retried once on demand for this case and marked `DEEPL_PRODUCT_NAME`, including when the retry produces the same text. Manual translations are never replaced.
 
 Automatic product-detail and navigation-category requests share a persistent, atomic daily limit of 10,000 characters, resetting at midnight UTC. The reservation counts the XML-escaped request text, including protection markup, and is not refunded on errors, so it may be more conservative than DeepL's billed character count. An automatic translation is attempted only once per reservation. The cap applies across visitors and locales, not to authenticated admin translations or other uses of the DeepL account. Once the limit is reached, cached translations still work and uncached text stays in Turkish. The daily counter uses `SiteSetting` rows and needs no additional migration. Manual translations are not overwritten. Automatic translation is public and the cap limits, but does not eliminate, quota consumption by automated visitors.
@@ -48,6 +55,7 @@ Images served from `/api/media/` are rendered without the Next.js optimizer so t
 
 ```powershell
 npx tsx --test lib/deepl.test.ts
+npx tsx --test lib/category-translation.test.mjs lib/product-translation.test.mjs lib/site-translations.test.ts
 npm run typecheck
 npm run lint
 npm run build

@@ -287,9 +287,12 @@ export default function HeaderNavigation({
                       key={language.code}
                       onClick={() => {
                         setLanguageError(null);
+                        setLanguageOpen(false);
                         void changeLocale(language.code)
-                          .then(() => setLanguageOpen(false))
-                          .catch((cause: unknown) => setLanguageError(cause instanceof Error ? cause.message : 'Dil değiştirilemedi.'));
+                          .catch((cause: unknown) => {
+                            setLanguageError(cause instanceof Error ? cause.message : 'Dil değiştirilemedi.');
+                            setLanguageOpen(true);
+                          });
                       }}
                     >
                       <span>{language.name}</span>

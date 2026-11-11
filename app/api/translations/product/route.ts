@@ -38,6 +38,7 @@ export async function POST(request: Request) {
       },
     });
     if (!product) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    const { name: productName, sku } = product;
     const sources = Array.from(new Set([
       product.name,
       product.description ?? product.shortDescription,
@@ -48,24 +49,29 @@ export async function POST(request: Request) {
     const preserve = [product.sku, product.brand?.name].filter((value): value is string => Boolean(value && value.length <= 200));
     const translations: TranslationMap = {};
     let incomplete = false;
-    for (const source of sources) {
-      if (source.length > 4000) {
-        incomplete = true;
-        continue;
-      }
-      const nameIsSku = source === product.name && source.trim() === product.sku.trim()
-        && /\s/u.test(source) && !/\d/u.test(source);
-      const termsToPreserve = nameIsSku ? preserve.filter((term) => term !== product.sku) : preserve;
-      const result = await translateTextWithDeepLService(
-        { source, locale, preserve: termsToPreserve },
-        { dailyLimit: DAILY_CHARACTER_LIMIT, retryUntranslatedProductName: nameIsSku },
-      );
-      if (result.value) translations[source] = result.value;
-      else {
-        incomplete = true;
-        console.warn('Product translation unavailable:', result.error);
+    let nextSource = 0;
+    async function translateNext() {
+      while (nextSource < sources.length && !request.signal.aborted) {
+        const source = sources[nextSource++];
+        if (source.length > 4000) {
+          incomplete = true;
+          continue;
+        }
+        const nameIsSku = source === productName && source.trim() === sku.trim()
+          && /\s/u.test(source) && !/\d/u.test(source);
+        const termsToPreserve = nameIsSku ? preserve.filter((term) => term !== sku) : preserve;
+        const result = await translateTextWithDeepLService(
+          { source, locale, preserve: termsToPreserve },
+          { dailyLimit: DAILY_CHARACTER_LIMIT, retryUntranslatedProductName: nameIsSku },
+        );
+        if (result.value) translations[source] = result.value;
+        else {
+          incomplete = true;
+          console.warn('Product translation unavailable:', result.error);
+        }
       }
     }
+    await Promise.all(Array.from({ length: Math.min(4, sources.length) }, () => translateNext()));
     return NextResponse.json({ translations, incomplete }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Product translation request failed:', error);

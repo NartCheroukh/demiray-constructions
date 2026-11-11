@@ -65,8 +65,9 @@ async function requestDeepL(path: string, init?: RequestInit, version: 'v2' | 'v
   }
 }
 
-type DeepLLanguage = { lang: string; usable_as_target: boolean };
+type DeepLLanguage = { lang: string; usable_as_target: boolean; features?: { glossary?: unknown } };
 let supportedTargetsCache: { expiresAt: number; codes: Set<string> } | null = null;
+let glossaryTargets = new Set<string>();
 let supportedTargetsRequest: Promise<Set<string>> | null = null;
 
 async function getSupportedTargets() {
@@ -84,6 +85,9 @@ async function getSupportedTargets() {
           .filter((language) => language.usable_as_target)
           .map((language) => language.lang.toUpperCase()),
       );
+      glossaryTargets = new Set((body as DeepLLanguage[])
+        .filter((language) => language.features?.glossary)
+        .map((language) => language.lang.toUpperCase()));
       supportedTargetsCache = { codes, expiresAt: Date.now() + 10 * 60 * 1000 };
       return codes;
     })();
@@ -147,6 +151,82 @@ export function getDeepLRequestCharacters(source: string, preserve: string[] = [
   return countTranslationCharacters(protectTerms(source, preserve).text);
 }
 
+type BatchEntry = {
+  text: string;
+  resolve: (value: { text: unknown; traceId: string | null }) => void;
+  reject: (error: unknown) => void;
+};
+const pendingBatches = new Map<string, BatchEntry[]>();
+
+async function sendBatch(targetCode: string, maxAttempts: number, entries: BatchEntry[]) {
+  try {
+    const glossaryId = process.env[`DEEPL_GLOSSARY_ID_${targetCode.split('-')[0]}`];
+    if (glossaryId && (!glossaryTargets.has('TR') || !glossaryTargets.has(targetCode))) {
+      throw new Error('Yapılandırılan DeepL sözlüğü bu dil çiftinde desteklenmiyor.');
+    }
+    const body = {
+      text: entries.map((entry) => entry.text),
+      source_lang: 'TR',
+      target_lang: targetCode,
+      tag_handling: 'xml',
+      tag_handling_version: 'v2',
+      ignore_tags: ['x'],
+      context: 'Bu metinler inşaat malzemeleri, iş güvenliği ekipmanları, mimarlık ve proje yönetimi alanında faaliyet gösteren bir ticaret sitesine aittir. Şantiye, internet sitesi değil, inşaat sahası anlamındadır. Teknik ve sektörel terminolojiyi kullanın.',
+      ...(glossaryId ? { glossary_id: glossaryId } : {}),
+    };
+    let result: Awaited<ReturnType<typeof requestDeepL>> | undefined;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        result = await requestDeepL('/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        break;
+      } catch (error) {
+        const status = (error as Error & { statusCode?: number }).statusCode;
+        if (attempt === maxAttempts - 1 || (status !== undefined && status !== 429 && status < 500)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
+      }
+    }
+    const translations = (result?.body as { translations?: { text?: unknown }[] } | null)?.translations;
+    if (!Array.isArray(translations) || translations.length !== entries.length) {
+      throw new Error('DeepL toplu çeviri yanıtı beklenen biçimde değil.');
+    }
+    entries.forEach((entry, index) => entry.resolve({ text: translations[index]?.text, traceId: result?.traceId ?? null }));
+  } catch (error) {
+    entries.forEach((entry) => entry.reject(error));
+  }
+}
+
+function enqueueTranslation(targetCode: string, maxAttempts: number, text: string) {
+  const key = `${targetCode}:${maxAttempts}`;
+  return new Promise<{ text: unknown; traceId: string | null }>((resolve, reject) => {
+    let entries = pendingBatches.get(key);
+    if (entries?.length && Buffer.byteLength(JSON.stringify([...entries.map((item) => item.text), text]), 'utf8') > 80_000) {
+      pendingBatches.delete(key);
+      void sendBatch(targetCode, maxAttempts, entries);
+      entries = undefined;
+    }
+    if (!entries) {
+      entries = [];
+      pendingBatches.set(key, entries);
+      const scheduled = entries;
+      setTimeout(() => {
+        if (pendingBatches.get(key) === scheduled) {
+          pendingBatches.delete(key);
+          if (scheduled.length) void sendBatch(targetCode, maxAttempts, scheduled);
+        }
+      }, 40);
+    }
+    entries.push({ text, resolve, reject });
+    if (entries.length >= 20) {
+      pendingBatches.delete(key);
+      void sendBatch(targetCode, maxAttempts, entries);
+    }
+  });
+}
+
 export async function translateWithDeepL(
   source: string,
   locale: string,
@@ -161,33 +241,8 @@ export async function translateWithDeepL(
   }
 
   const protectedSource = protectTerms(source, preserve);
-  const body = {
-    text: [protectedSource.text],
-    source_lang: 'TR',
-    target_lang: targetCode,
-    tag_handling: 'xml',
-    tag_handling_version: 'v2',
-    ignore_tags: ['x'],
-  };
-  let result: Awaited<ReturnType<typeof requestDeepL>> | undefined;
-  const maxAttempts = options.maxAttempts ?? 3;
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    try {
-      result = await requestDeepL('/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      break;
-    } catch (error) {
-      const status = (error as Error & { statusCode?: number }).statusCode;
-      if (attempt === maxAttempts - 1 || (status !== 429 && (status === undefined || status < 500))) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 250 * (2 ** attempt)));
-    }
-  }
-
-  const translations = (result?.body as { translations?: { text?: unknown }[] } | null)?.translations;
-  const translated = translations?.[0]?.text;
+  const result = await enqueueTranslation(targetCode, options.maxAttempts ?? 3, protectedSource.text);
+  const translated = result.text;
   if (typeof translated !== 'string' || !translated.trim()) {
     throw new Error('DeepL geçerli bir çeviri döndürmedi.');
   }
@@ -209,7 +264,7 @@ export async function translateWithDeepL(
       '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'",
     })[entity] ?? entity),
     characters: countTranslationCharacters(source),
-    traceId: result?.traceId,
+    traceId: result.traceId,
   };
 }
 

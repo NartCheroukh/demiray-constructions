@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { isLocale } from '@/lib/i18n';
 import { getDeepLRequestCharacters, hashTranslationSource, isDeepLTargetSupported, translateWithDeepL } from '@/lib/deepl';
 import { prisma } from '@/lib/prisma';
+import { invalidateStoredTranslations } from '@/lib/site-translations';
 
 const translateSchema = z.object({
   source: z.string().min(1).max(4000).refine((value) => Boolean(value.trim())),
@@ -180,6 +181,7 @@ export async function translateTextWithDeepLService(input: unknown, options: { d
     }
     const translated = await translateWithDeepL(source, locale, preserve, options.dailyLimit === undefined ? {} : { maxAttempts: 1 });
     await persistAutomaticTranslation(source, locale, sourceHash, translated.value, options.retryUntranslatedProductName ? 'DEEPL_PRODUCT_NAME' : 'DEEPL');
+    invalidateStoredTranslations(locale);
     const saved = await readFreshTranslation(source, locale, sourceHash);
     if (!saved || saved.sourceHash !== sourceHash || !saved.value.trim()) {
       return { error: 'Çeviri kaydı güncellendi; kaynak metin gösteriliyor.' };

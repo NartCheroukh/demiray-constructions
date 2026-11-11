@@ -31,29 +31,44 @@ function preserveWhitespace(source: string, translated: string) {
   return `${leading}${translated}${trailing}`;
 }
 
-function findTranslation(source: string, translations: TranslationMap) {
-  const normalized = normalizeText(source);
-  const exact = translations[source] ?? translations[source.trim()] ?? translations[normalized];
-  if (exact) return preserveWhitespace(source, exact);
-
-  for (const [template, translated] of Object.entries(translations)) {
-    const placeholders = [...template.matchAll(/\{(\w+)\}/g)];
-    if (!placeholders.length) continue;
+function makeTranslator(translations: TranslationMap) {
+  const templates = Object.entries(translations).flatMap(([template, translated]) => {
+    const placeholders = [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
+    if (!placeholders.length) return [];
     const pattern = template.split(/\{\w+\}/g).map((part, index, parts) => {
       const escaped = part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       return index < parts.length - 1 ? `${escaped}(\\d+)` : escaped;
     }).join('');
-    const match = normalized.match(new RegExp(`^${pattern}$`));
+    return [{ regex: new RegExp(`^${pattern}$`), placeholders, translated }];
+  });
+  const memo = new Map<string, string>();
+  return (source: string) => {
+  const existing = memo.get(source);
+  if (existing !== undefined) return existing;
+  const normalized = normalizeText(source);
+  const exact = translations[source] ?? translations[source.trim()] ?? translations[normalized];
+  if (exact) {
+    const output = preserveWhitespace(source, exact);
+    memo.set(source, output);
+    return output;
+  }
+
+  for (const { regex, placeholders, translated } of templates) {
+    const match = normalized.match(regex);
     if (!match) continue;
 
     const values = new Map<string, string>();
-    placeholders.forEach(({ 1: key }, index) => {
+    placeholders.forEach((key, index) => {
       if (key) values.set(key, match[index + 1] ?? '');
     });
     const output = translated.replace(/\{(\w+)\}/g, (token, key: string) => values.get(key) ?? token);
-    return preserveWhitespace(source, output);
+    const result = preserveWhitespace(source, output);
+    memo.set(source, result);
+    return result;
   }
+  memo.set(source, source);
   return source;
+  };
 }
 
 function readTranslationMap(value: unknown): TranslationMap {
@@ -90,6 +105,7 @@ export default function SiteLocaleProvider({
   const attributeStates = useRef(new WeakMap<Element, AttributeStates>());
   const localeRef = useRef(initialLocale);
   const changeSequence = useRef(0);
+  const localeCache = useRef<Partial<Record<Locale, TranslationMap>>>({ [initialLocale]: initialTranslations });
   const [locale, setLocale] = useState(initialLocale);
   const [overrides, setOverrides] = useState(initialTranslations);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +115,7 @@ export default function SiteLocaleProvider({
     () => ({ ...getBuiltinTranslations(locale), ...overrides }),
     [locale, overrides],
   );
+  const translate = useMemo(() => makeTranslator(translations), [translations]);
 
   const changeLocale = useCallback(async (nextLocale: Locale) => {
     if (!activeLocales.includes(nextLocale)) {
@@ -108,8 +125,9 @@ export default function SiteLocaleProvider({
     localeRef.current = nextLocale;
     document.cookie = `site-locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
     setError(null);
-    setLoadingTranslations(nextLocale !== 'tr');
-    setOverrides({});
+    const cached = localeCache.current[nextLocale];
+    setLoadingTranslations(nextLocale !== 'tr' && !cached);
+    setOverrides(cached ?? {});
     setLocale(nextLocale);
     try {
       let nextTranslations: TranslationMap = {};
@@ -121,7 +139,17 @@ export default function SiteLocaleProvider({
         nextTranslations = readTranslationMap(await response.json());
       }
 
-      if (sequence === changeSequence.current) setOverrides((current) => ({ ...nextTranslations, ...current }));
+      if (sequence === changeSequence.current) {
+        setOverrides((current) => {
+          if (sequence !== changeSequence.current || localeRef.current !== nextLocale) return current;
+          const additions = Object.fromEntries(
+            Object.entries(current).filter(([source, value]) => cached?.[source] !== value),
+          );
+          const merged = { ...nextTranslations, ...additions };
+          localeCache.current[nextLocale] = merged;
+          return merged;
+        });
+      }
     } catch (cause) {
       if (sequence !== changeSequence.current) return;
       const message = cause instanceof Error ? cause.message : 'Dil değiştirilemedi.';
@@ -147,7 +175,7 @@ export default function SiteLocaleProvider({
       if (!current.trim() || node.parentElement?.closest(ignoredTextParents)) return;
       const previous = textStates.current.get(node);
       const source = previous?.translated === current ? previous.source : current;
-      const output = findTranslation(source, translations);
+      const output = translate(source);
       textStates.current.set(node, { source, translated: output });
       if (output !== current) node.nodeValue = output;
     };
@@ -158,7 +186,7 @@ export default function SiteLocaleProvider({
       const states = attributeStates.current.get(element) ?? new Map<string, TranslationState>();
       const previous = states.get(attribute);
       const source = previous?.translated === current ? previous.source : current;
-      const output = findTranslation(source, translations);
+      const output = translate(source);
       states.set(attribute, { source, translated: output });
       attributeStates.current.set(element, states);
       if (output !== current) element.setAttribute(attribute, output);
@@ -199,15 +227,15 @@ export default function SiteLocaleProvider({
       subtree: true,
     });
     return () => observer.disconnect();
-  }, [locale, pathname, translations]);
-
-  const translate = useCallback(
-    (source: string) => findTranslation(source, translations),
-    [translations],
-  );
+  }, [locale, pathname, translate]);
   const mergeTranslations = useCallback((targetLocale: Locale, additions: TranslationMap) => {
     if (localeRef.current === targetLocale) {
-      setOverrides((current) => ({ ...current, ...additions }));
+      setOverrides((current) => {
+        if (localeRef.current !== targetLocale) return current;
+        const merged = { ...current, ...additions };
+        localeCache.current[targetLocale] = merged;
+        return merged;
+      });
     }
   }, []);
   const value = useMemo(

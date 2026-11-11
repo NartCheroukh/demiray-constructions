@@ -7,6 +7,7 @@ import { isLocale } from '@/lib/i18n';
 import { getDeepLUsage, hashTranslationSource } from '@/lib/deepl';
 import { errorMetadata, recordTranslationError, translateTextWithDeepLService } from '@/lib/translation-service';
 import { prisma } from '@/lib/prisma';
+import { invalidateStoredTranslations } from '@/lib/site-translations';
 
 const translationSchema = z.object({
   source: z.string().trim().min(1, 'Kaynak metin boş olamaz.').max(4000, 'Kaynak metin çok uzun.'),
@@ -41,6 +42,7 @@ export async function saveTranslation(input: unknown): Promise<{ success?: strin
       },
     }),
   ]);
+  invalidateStoredTranslations(locale);
   revalidatePath('/admin/ceviriler');
   return { success: 'Çeviri kaydedildi.' };
 }
@@ -62,6 +64,7 @@ export async function deleteTranslation(input: unknown): Promise<{ success?: str
       },
     }),
   ]);
+  invalidateStoredTranslations(locale);
   revalidatePath('/admin/ceviriler');
   return { success: 'Çeviri silindi.' };
 }

@@ -155,6 +155,27 @@ test('all supported locale codes use the v3 target list and unsupported targets 
   await assert.rejects(translateWithDeepL('Kaynak', 'sr'), /desteklemiyor/);
 });
 
+test('simultaneous texts use one DeepL request and preserve each text independently', async () => {
+  let requests = 0;
+  globalThis.fetch = async (input, init) => {
+    assert.ok(String(input).endsWith('/v2/translate'));
+    requests += 1;
+    const body = JSON.parse(String(init?.body)) as { text: string[]; context: string };
+    assert.equal(body.text.length, 3);
+    assert.match(body.context, /inşaat/);
+    return Response.json({ translations: body.text.map((text) => ({ text: `translated ${text}` })) });
+  };
+  const results = await Promise.all([
+    translateWithDeepL('Panel SKU-123', 'de'),
+    translateWithDeepL('Profil 25 mm', 'de'),
+    translateWithDeepL('İş güvenliği', 'de'),
+  ]);
+  assert.equal(requests, 1);
+  assert.deepEqual(results.map((result) => result.value), [
+    'translated Panel SKU-123', 'translated Profil 25 mm', 'translated İş güvenliği',
+  ]);
+});
+
 test('budget reservation includes XML markup and protects repeated technical terms', async () => {
   const source = 'Brand SKU-123 Brand SKU-123';
   let submitted = '';
