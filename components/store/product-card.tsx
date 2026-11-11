@@ -1,8 +1,9 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ShoppingCart } from 'lucide-react';
 import type { Prisma } from '@prisma/client';
 import { formatPrice } from '@/lib/utils';
+import LocaleText from '@/components/store/locale-text';
+import ResilientImage from '@/components/store/resilient-image';
 
 type ProductCardData = Prisma.ProductGetPayload<{
   include: { brand: true; images: true };
@@ -17,8 +18,8 @@ export default function ProductCard({ product, priority = false }: { product: Pr
     <article className="product-card">
       <Link className="product-card-media" href={`/urun/${product.slug}`}>
         <span className="product-card-label" data-no-translate>{product.sku}</span>
-        <Image
-          src={image?.url ?? 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=80'}
+        <ResilientImage
+          src={image?.url ?? '/product-image-placeholder.svg'}
           alt={image?.altText ?? product.name}
           fill
           priority={priority}
@@ -27,22 +28,22 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         />
       </Link>
       <div className="product-card-body">
-        <div className="product-card-brand">{isDevelopmentSample ? 'GELİŞTİRME ÖRNEĞİ' : product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</div>
-        <Link href={`/urun/${product.slug}`} className="product-card-name">{product.name}</Link>
+        <div className="product-card-brand">{isDevelopmentSample ? <LocaleText>GELİŞTİRME ÖRNEĞİ</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</div>
+        <Link href={`/urun/${product.slug}`} className="product-card-name"><LocaleText>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
-            <span className="product-card-price-label">{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</span>
-            <div className="product-card-price">{isDevelopmentSample ? 'Bekleniyor' : isQuoteOnly ? 'Fiyat İçin Teklif Al' : formatPrice(product.salePrice ?? product.regularPrice, product.currencyCode)}</div>
+            <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</LocaleText></span>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : isQuoteOnly ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : formatPrice(product.salePrice ?? product.regularPrice, product.currencyCode)}</div>
           </div>
           {!isQuoteOnly && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
-              {isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}
+              <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
             </span>
           )}
         </div>
         <Link href={isQuoteOnly ? `/urun/${product.slug}#teklif-iste` : `/urun/${product.slug}`} className="product-card-action">
           {isDevelopmentSample || isQuoteOnly ? <ArrowRight size={13} strokeWidth={1.6} /> : <ShoppingCart size={13} strokeWidth={1.6} />}
-          {isDevelopmentSample ? 'Ürün Detayı' : isQuoteOnly ? 'TEKLİF İSTE' : 'Sepete Ekle'}
+          <LocaleText>{isDevelopmentSample ? 'Ürün Detayı' : isQuoteOnly ? 'TEKLİF İSTE' : 'Sepete Ekle'}</LocaleText>
         </Link>
       </div>
     </article>

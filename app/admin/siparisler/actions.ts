@@ -5,6 +5,7 @@ import { OrderStatus } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-access';
+import { createOrderProforma, orderCanHaveProforma } from '@/lib/proforma';
 
 export async function updateOrderStatus(formData: FormData) {
   const admin = await requireAdmin();
@@ -33,4 +34,13 @@ export async function updateOrderStatus(formData: FormData) {
   ]);
   revalidatePath('/admin/siparisler');
   revalidatePath('/admin');
+  if (orderCanHaveProforma({ status: parsed.data.status })) {
+    try {
+      await createOrderProforma(order.id, admin.id, 'AUTOMATIC');
+    } catch (error) {
+      console.error(`Sipariş ${order.id} güncellendi ancak proforma oluşturulamadı.`, error);
+      throw new Error('Sipariş durumu kaydedildi ancak proforma oluşturulamadı. Proforma yönetiminden yeniden deneyin.');
+    }
+    revalidatePath('/admin/proforma');
+  }
 }

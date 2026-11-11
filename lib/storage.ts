@@ -105,7 +105,7 @@ class NetlifyBlobStorageAdapter implements StorageAdapter {
     if (!/^[a-f0-9-]+\.webp$/.test(key)) return null;
     const store = await this.getStore();
     const result = await store.getWithMetadata(key, { type: 'arrayBuffer' });
-    if (!result) return null;
+    if (!result) return new LocalStorageAdapter().get(key);
     return { bytes: Buffer.from(result.data), contentType: String(result.metadata?.contentType ?? 'image/webp') };
   }
 

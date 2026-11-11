@@ -4,8 +4,10 @@ import Header from '@/components/store/header';
 import Footer from '@/components/store/footer';
 import PublicGoldDust from '@/components/store/public-gold-dust';
 import SiteLocaleProvider from '@/components/store/site-locale-provider';
-import { isLocale } from '@/lib/i18n';
-import { cookies } from 'next/headers';
+import { getLocaleDirection, isLocale } from '@/lib/i18n';
+import { cookies, headers } from 'next/headers';
+import { prisma } from '@/lib/prisma';
+import { getStoredTranslations } from '@/lib/site-translations';
 
 // Katalog verisi admin panelinden değiştiği için hiçbir sayfa build zamanında dondurulmaz.
 export const dynamic = 'force-dynamic';
@@ -16,18 +18,27 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const isOfflineProformaDemo = headers().get('x-proforma-demo') === '1';
+  const localeSettings = isOfflineProformaDemo ? [] : await prisma.siteLocale.findMany({
+    where: { isActive: true },
+    select: { code: true },
+  });
+  const activeLocales = isOfflineProformaDemo
+    ? ['tr' as const]
+    : localeSettings.map(({ code }) => code).filter(isLocale);
   const localeCookie = cookies().get('site-locale')?.value;
-  const locale = isLocale(localeCookie) ? localeCookie : 'tr';
+  const locale = isLocale(localeCookie) && activeLocales.includes(localeCookie) ? localeCookie : 'tr';
+  const initialTranslations = isOfflineProformaDemo ? {} : await getStoredTranslations(locale);
 
   return (
-    <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>
+    <html lang={locale} dir={getLocaleDirection(locale)}>
       <body>
-        <SiteLocaleProvider initialLocale={locale} initialTranslations={{}}>
+        <SiteLocaleProvider initialLocale={locale} initialTranslations={initialTranslations} activeLocales={activeLocales}>
           <div className="min-h-screen text-[var(--foreground)]">
             <PublicGoldDust />
-            <Header />
+            {!isOfflineProformaDemo && <Header />}
             <main>{children}</main>
-            <Footer />
+            {!isOfflineProformaDemo && <Footer />}
           </div>
         </SiteLocaleProvider>
       </body>

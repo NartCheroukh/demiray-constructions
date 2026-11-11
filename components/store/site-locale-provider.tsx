@@ -2,11 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { getBuiltinTranslations, type Locale, type TranslationMap } from '@/lib/i18n';
+import { getBuiltinTranslations, getLocaleDirection, type Locale, type TranslationMap } from '@/lib/i18n';
 
 type LocaleContextValue = {
   locale: Locale;
+  activeLocales: Locale[];
+  loadingTranslations: boolean;
   changeLocale: (locale: Locale) => Promise<void>;
+  mergeTranslations: (locale: Locale, translations: TranslationMap) => void;
+  translate: (source: string) => string;
   error: string | null;
 };
 
@@ -25,6 +29,31 @@ function preserveWhitespace(source: string, translated: string) {
   const leading = source.match(/^\s*/)?.[0] ?? '';
   const trailing = source.match(/\s*$/)?.[0] ?? '';
   return `${leading}${translated}${trailing}`;
+}
+
+function findTranslation(source: string, translations: TranslationMap) {
+  const normalized = normalizeText(source);
+  const exact = translations[source] ?? translations[source.trim()] ?? translations[normalized];
+  if (exact) return preserveWhitespace(source, exact);
+
+  for (const [template, translated] of Object.entries(translations)) {
+    const placeholders = [...template.matchAll(/\{(\w+)\}/g)];
+    if (!placeholders.length) continue;
+    const pattern = template.split(/\{\w+\}/g).map((part, index, parts) => {
+      const escaped = part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return index < parts.length - 1 ? `${escaped}(\\d+)` : escaped;
+    }).join('');
+    const match = normalized.match(new RegExp(`^${pattern}$`));
+    if (!match) continue;
+
+    const values = new Map<string, string>();
+    placeholders.forEach(({ 1: key }, index) => {
+      if (key) values.set(key, match[index + 1] ?? '');
+    });
+    const output = translated.replace(/\{(\w+)\}/g, (token, key: string) => values.get(key) ?? token);
+    return preserveWhitespace(source, output);
+  }
+  return source;
 }
 
 function readTranslationMap(value: unknown): TranslationMap {
@@ -48,19 +77,23 @@ export default function SiteLocaleProvider({
   children,
   initialLocale,
   initialTranslations,
+  activeLocales,
 }: {
   children: React.ReactNode;
   initialLocale: Locale;
   initialTranslations: TranslationMap;
+  activeLocales: Locale[];
 }) {
   const pathname = usePathname();
   const rootRef = useRef<HTMLDivElement>(null);
   const textStates = useRef(new WeakMap<Text, TranslationState>());
   const attributeStates = useRef(new WeakMap<Element, AttributeStates>());
   const localeRef = useRef(initialLocale);
+  const changeSequence = useRef(0);
   const [locale, setLocale] = useState(initialLocale);
   const [overrides, setOverrides] = useState(initialTranslations);
   const [error, setError] = useState<string | null>(null);
+  const [loadingTranslations, setLoadingTranslations] = useState(false);
   localeRef.current = locale;
   const translations = useMemo(
     () => ({ ...getBuiltinTranslations(locale), ...overrides }),
@@ -68,7 +101,16 @@ export default function SiteLocaleProvider({
   );
 
   const changeLocale = useCallback(async (nextLocale: Locale) => {
+    if (!activeLocales.includes(nextLocale)) {
+      throw new Error('Bu dil şu anda etkin değil.');
+    }
+    const sequence = ++changeSequence.current;
+    localeRef.current = nextLocale;
+    document.cookie = `site-locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
     setError(null);
+    setLoadingTranslations(nextLocale !== 'tr');
+    setOverrides({});
+    setLocale(nextLocale);
     try {
       let nextTranslations: TranslationMap = {};
       if (nextLocale !== 'tr') {
@@ -79,42 +121,21 @@ export default function SiteLocaleProvider({
         nextTranslations = readTranslationMap(await response.json());
       }
 
-      document.cookie = `site-locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
-      setOverrides(nextTranslations);
-      setLocale(nextLocale);
+      if (sequence === changeSequence.current) setOverrides((current) => ({ ...nextTranslations, ...current }));
     } catch (cause) {
+      if (sequence !== changeSequence.current) return;
       const message = cause instanceof Error ? cause.message : 'Dil değiştirilemedi.';
       setError(message);
-      if (nextLocale !== 'tr') {
-        document.cookie = `site-locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
-        setOverrides({});
-        setLocale(nextLocale);
-      }
       throw cause;
+    } finally {
+      if (sequence === changeSequence.current) setLoadingTranslations(false);
     }
-  }, []);
-
-  useEffect(() => {
-    if (initialLocale === 'tr') return;
-    let active = true;
-    void fetch(`/api/translations?locale=${encodeURIComponent(initialLocale)}`, { cache: 'no-store' })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Kaydedilmiş çeviriler yüklenemedi.');
-        return readTranslationMap(await response.json());
-      })
-      .then((savedTranslations) => {
-        if (active && localeRef.current === initialLocale) setOverrides(savedTranslations);
-      })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Kaydedilmiş çeviriler yüklenemedi.');
-      });
-    return () => { active = false; };
-  }, [initialLocale]);
+  }, [activeLocales]);
 
   useEffect(() => {
     const isAdmin = pathname.startsWith('/admin') || pathname === '/admin-login';
     document.documentElement.lang = isAdmin ? 'tr' : locale;
-    document.documentElement.dir = !isAdmin && locale === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = isAdmin ? 'ltr' : getLocaleDirection(locale);
   }, [locale, pathname]);
 
   useEffect(() => {
@@ -126,8 +147,7 @@ export default function SiteLocaleProvider({
       if (!current.trim() || node.parentElement?.closest(ignoredTextParents)) return;
       const previous = textStates.current.get(node);
       const source = previous?.translated === current ? previous.source : current;
-      const translated = translations[normalizeText(source)];
-      const output = translated ? preserveWhitespace(source, translated) : source;
+      const output = findTranslation(source, translations);
       textStates.current.set(node, { source, translated: output });
       if (output !== current) node.nodeValue = output;
     };
@@ -138,8 +158,7 @@ export default function SiteLocaleProvider({
       const states = attributeStates.current.get(element) ?? new Map<string, TranslationState>();
       const previous = states.get(attribute);
       const source = previous?.translated === current ? previous.source : current;
-      const translated = translations[normalizeText(source)];
-      const output = translated ? preserveWhitespace(source, translated) : source;
+      const output = findTranslation(source, translations);
       states.set(attribute, { source, translated: output });
       attributeStates.current.set(element, states);
       if (output !== current) element.setAttribute(attribute, output);
@@ -182,7 +201,19 @@ export default function SiteLocaleProvider({
     return () => observer.disconnect();
   }, [locale, pathname, translations]);
 
-  const value = useMemo(() => ({ locale, changeLocale, error }), [locale, changeLocale, error]);
+  const translate = useCallback(
+    (source: string) => findTranslation(source, translations),
+    [translations],
+  );
+  const mergeTranslations = useCallback((targetLocale: Locale, additions: TranslationMap) => {
+    if (localeRef.current === targetLocale) {
+      setOverrides((current) => ({ ...current, ...additions }));
+    }
+  }, []);
+  const value = useMemo(
+    () => ({ locale, activeLocales, loadingTranslations, changeLocale, mergeTranslations, translate, error }),
+    [locale, activeLocales, loadingTranslations, changeLocale, mergeTranslations, translate, error],
+  );
 
   return (
     <LocaleContext.Provider value={value}>

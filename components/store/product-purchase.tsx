@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { Minus, Plus, ShoppingCart } from 'lucide-react';
 import { formatPrice, type CurrencyCode } from '@/lib/utils';
 import { addToCart } from '@/app/sepet/actions';
+import { useSiteLocale } from '@/components/store/site-locale-provider';
 
 type ProductVariantOption = {
   id: string;
@@ -35,6 +36,7 @@ export default function ProductPurchase({
   isDevelopmentSample?: boolean;
   unit?: string;
 }) {
+  const { translate } = useSiteLocale();
   const hasVariants = variants.length > 0;
   const [selectedVariantId, setSelectedVariantId] = useState(variants[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
@@ -45,23 +47,23 @@ export default function ProductPurchase({
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
 
   if (isDevelopmentSample) {
-    return <p className="development-product-notice">Geliştirme örneği. Resmi fiyat ve stok bilgisi henüz girilmedi.</p>;
+    return <p className="development-product-notice">{translate('Geliştirme örneği. Resmi fiyat ve stok bilgisi henüz girilmedi.')}</p>;
   }
 
   return (
     <>
       <div className="purchase-price">
-        <span>Fiyat</span>
-        <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong><small>/ {unit}</small></div>
+        <span>{translate('Fiyat')}</span>
+        <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong>        <small data-no-translate>/ {unit}</small></div>
       </div>
       {hasVariants && <p className="selected-variant-sku">Seçili SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong></p>}
       <p className={availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
-        <span /> {hasVariants && !selectedVariant ? 'Lütfen seçim yapın' : availableStock > 0 ? `Stokta Var — ${availableStock} adet` : 'Stokta Yok'}
+        <span className="detail-stock-indicator" aria-hidden="true" /> {hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate('adet')}</> : translate('Stokta Yok')}
       </p>
 
       {hasVariants && (
         <fieldset className="variant-selector">
-          <legend>{variantType}</legend>
+          <legend>{translate(variantType)}</legend>
           {variants.map((variant) => (
             <button
               className={selectedVariantId === variant.id ? 'variant-option is-selected' : 'variant-option'}
@@ -72,7 +74,7 @@ export default function ProductPurchase({
             >
               <span className="variant-radio" />
               <span className="variant-thumbnail" aria-hidden="true" style={{ backgroundImage: variant.imageUrl ? `url(${JSON.stringify(variant.imageUrl)})` : undefined }} />
-              <span className="variant-name">{variant.name}{variant.stock < 1 ? ' (Stokta yok)' : ''}</span>
+              <span className="variant-name"><span data-no-translate>{variant.name}</span>{variant.stock < 1 ? ` ${translate('(Stokta yok)')}` : ''}</span>
               <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{formatPrice(variant.price ?? price, currencyCode)}</strong></span>
             </button>
           ))}
@@ -80,20 +82,20 @@ export default function ProductPurchase({
       )}
 
       <div className="purchase-controls">
-        <div className="quantity-control" aria-label="Miktar">
-          <button type="button" aria-label="Miktarı azalt" onClick={() => setQuantity((current) => Math.max(1, current - 1))}>
+        <div className="quantity-control" aria-label={translate('Miktar')}>
+          <button type="button" aria-label={translate('Miktarı azalt')} onClick={() => setQuantity((current) => Math.max(1, current - 1))}>
             <Minus size={12} />
           </button>
           <span aria-live="polite">{quantity}</span>
-          <button type="button" aria-label="Miktarı artır" onClick={() => setQuantity((current) => Math.min(Math.max(availableStock, 1), current + 1))}>
+          <button type="button" aria-label={translate('Miktarı artır')} onClick={() => setQuantity((current) => Math.min(Math.max(availableStock, 1), current + 1))}>
             <Plus size={12} />
           </button>
         </div>
         <button className="purchase-submit" type="button" disabled={availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
-          <ShoppingCart size={14} /> {pending ? 'Ekleniyor...' : 'Sepete Ekle'}
+          <ShoppingCart size={14} /> {pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
         </button>
       </div>
-      {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{message} {message.startsWith('Ürün sepete') && <a href="/sepet">Sepete Git</a>}</p>}
+      {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
     </>
   );
 }

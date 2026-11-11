@@ -4,6 +4,7 @@ import { getProjectPages, projectPageSlugs } from '@/lib/project-pages';
 import ProjectInquiryForm from '@/components/store/project-inquiry-form';
 import ProjectReviews from '@/components/store/project-reviews';
 import { getProjectUploadLimits } from '@/lib/project-submission';
+import LocaleText from '@/components/store/locale-text';
 
 export default async function ProjectPage({ params }: { params: { slug: string } }) {
   if (!projectPageSlugs.includes(params.slug as (typeof projectPageSlugs)[number])) notFound();
@@ -16,29 +17,29 @@ export default async function ProjectPage({ params }: { params: { slug: string }
       <header className="project-page-heading">
         <h1 className="project-page-request-heading">
           {page.requestHeading.split('\n').map((line, index) => (
-            <span className={index === page.requestHeadingGoldLine ? 'is-gold' : undefined} key={index}>{line}</span>
+            <span className={index === page.requestHeadingGoldLine ? 'is-gold' : undefined} key={index}><LocaleText>{line}</LocaleText></span>
           ))}
         </h1>
       </header>
-      <div className="project-page-content">{page.intro}</div>
+      <div className="project-page-content"><LocaleText>{page.intro}</LocaleText></div>
       <div className="project-page-images">
         {page.images.map((image, index) => (
           <figure className="project-page-image" key={index}>
             {image.url
               ? <Image src={image.url} alt={`${page.title} - ${index + 1}`} fill unoptimized sizes="(max-width: 760px) 100vw, 50vw" />
-              : <figcaption className="project-page-image-placeholder">Görsel {index + 1} henüz eklenmedi</figcaption>}
+              : <figcaption className="project-page-image-placeholder"><LocaleText>Görsel henüz eklenmedi</LocaleText> {index + 1}</figcaption>}
           </figure>
         ))}
       </div>
       <section className="project-page-section">
-        <h2>{page.drawingHeading}</h2>
-        <div className="project-page-content">{page.drawingContent}</div>
+        <h2><LocaleText>{page.drawingHeading}</LocaleText></h2>
+        <div className="project-page-content"><LocaleText>{page.drawingContent}</LocaleText></div>
       </section>
-      <div className="project-page-content project-page-additional">{page.additionalContent1}</div>
-      <div className="project-page-content project-page-additional">{page.additionalContent2}</div>
+      <div className="project-page-content project-page-additional"><LocaleText>{page.additionalContent1}</LocaleText></div>
+      <div className="project-page-content project-page-additional"><LocaleText>{page.additionalContent2}</LocaleText></div>
       <ProjectReviews categorySlug={page.slug} />
       <section className="project-inquiry-section">
-        <h2>İletişime Geçin</h2>
+        <h2><LocaleText>İletişime Geçin</LocaleText></h2>
         <ProjectInquiryForm categorySlug={page.slug} limits={uploadLimits} />
       </section>
     </article>

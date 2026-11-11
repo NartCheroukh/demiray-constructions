@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { buildCategoryTree, findCategoryPathById, getCategoryAndDescendantIds, getCategoryHref, type CategoryNode } from '@/lib/categories';
+import LocaleText from '@/components/store/locale-text';
 
 export type CatalogSearchParams = {
   q?: string;
@@ -35,17 +36,17 @@ function CatalogFilters({
     <div className="filter-form">
       <h2><SlidersHorizontal size={13} /> Kategoriler</h2>
       <nav className="sidebar-categories" aria-label="Kategoriler">
-        <Link className={!selectedCategory ? 'is-current' : ''} href="/urunler">Tüm Ürünler</Link>
+        <Link className={!selectedCategory ? 'is-current' : ''} href="/urunler"><LocaleText>Tüm Ürünler</LocaleText></Link>
       {categories.map((category) => {
         const isActiveRoot = category.id === activeRoot?.id;
         return (
           <div className="sidebar-category-group" key={category.id}>
-            <Link className={isActiveRoot ? 'is-current' : ''} href={getCategoryHref([category])}>{category.name}</Link>
+            <Link className={isActiveRoot ? 'is-current' : ''} href={getCategoryHref([category])}><LocaleText>{category.name}</LocaleText></Link>
             {isActiveRoot && category.children.length > 0 && (
               <ul className="sidebar-subcategories">
                 {category.children.map((child) => (
                   <li key={child.id}>
-                    <Link className={selectedCategory?.id === child.id ? 'is-current' : ''} href={getCategoryHref([category, child])}>{child.name}</Link>
+                    <Link className={selectedCategory?.id === child.id ? 'is-current' : ''} href={getCategoryHref([category, child])}><LocaleText>{child.name}</LocaleText></Link>
                   </li>
                 ))}
               </ul>
@@ -62,7 +63,7 @@ function CatalogFilters({
           <summary>Marka</summary>
           <select name="marka" defaultValue={selectedBrand} aria-label="Marka">
             <option value="">Tüm Markalar</option>
-            {brands.map((brand) => <option value={brand.slug} key={brand.id}>{brand.name}</option>)}
+            {brands.map((brand) => <option value={brand.slug} key={brand.id} data-no-translate>{brand.name}</option>)}
           </select>
         </details>
         <details className="catalog-filter-section">
@@ -154,14 +155,14 @@ export default async function CatalogPage({
       <section className="catalog-intro">
         <div className="container-shell">
           <div className="breadcrumbs">
-            <Link href="/">Anasayfa</Link><span>/</span><Link href="/urunler">Ürünler</Link>
+            <Link href="/"><LocaleText>Anasayfa</LocaleText></Link><span>/</span><Link href="/urunler"><LocaleText>Ürünler</LocaleText></Link>
             {selectedCategoryPath?.map((category, index) => (
-              <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(selectedCategoryPath.slice(0, index + 1))}>{category.name}</Link></span>
+              <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(selectedCategoryPath.slice(0, index + 1))}><LocaleText>{category.name}</LocaleText></Link></span>
             ))}
-            {!selectedCategory && <><span>/</span><strong>{title}</strong></>}
+            {!selectedCategory && <><span>/</span><strong><LocaleText>{title}</LocaleText></strong></>}
           </div>
-          <h1>{title}</h1>
-          <p>{resultCount} ürün listeleniyor</p>
+          <h1><LocaleText>{title}</LocaleText></h1>
+          <p>{resultCount} <LocaleText>ürün listeleniyor</LocaleText></p>
         </div>
       </section>
 
@@ -169,20 +170,20 @@ export default async function CatalogPage({
         <section className="catalog-results" aria-label="Ürün sonuçları">
           <div className="catalog-toolbar">
             <div>
-              <p className="eyebrow"><span />İçerik Menüsü</p>
-              <Link className="catalog-all-products" href="/urunler">Tüm Ürünler</Link>
+              <p className="eyebrow"><span /><LocaleText>İçerik Menüsü</LocaleText></p>
+              <Link className="catalog-all-products" href="/urunler"><LocaleText>Tüm Ürünler</LocaleText></Link>
             </div>
             <form action="/urunler" className="catalog-search">
               {selectedCategory && <input type="hidden" name="kategori" value={selectedCategory.slug} />}
               <input name="q" type="search" defaultValue={query} placeholder="Ürün ara..." aria-label="Ürün ara" />
               <button type="submit" aria-label="Ürün ara"><Search size={14} /></button>
             </form>
-            <div className="results-count">{resultCount} ürün</div>
+            <div className="results-count">{resultCount} <LocaleText>ürün</LocaleText></div>
           </div>
 
           <div className="product-grid catalog-product-grid">
             {products.map((product) => <ProductCard key={product.id} product={product} />)}
-            {products.length === 0 && <p className="empty-state">Filtrelerinize uygun ürün bulunamadı.</p>}
+            {products.length === 0 && <p className="empty-state"><LocaleText>Filtrelerinize uygun ürün bulunamadı.</LocaleText></p>}
           </div>
         </section>
 
@@ -190,7 +191,7 @@ export default async function CatalogPage({
           <CatalogFilters {...filterProps} />
         </aside>
         <details className="mobile-catalog-drawer">
-          <summary><SlidersHorizontal size={14} /> Filtreler & Kategoriler</summary>
+          <summary><SlidersHorizontal size={14} /> <LocaleText>Filtreler &amp; Kategoriler</LocaleText></summary>
           <CatalogFilters {...filterProps} />
         </details>
       </div>

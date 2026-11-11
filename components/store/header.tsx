@@ -4,6 +4,7 @@ import HeaderNavigation from '@/components/store/header-navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getSiteContactSettings } from '@/lib/site-settings';
+import LocaleText from '@/components/store/locale-text';
 
 export default async function Header() {
   const [categories, session, settings] = await Promise.all([
@@ -63,7 +64,7 @@ export default async function Header() {
   return (
     <>
       <div className="top-strip">
-        <div className="header-shell top-strip-content flex h-full items-center">{settings.headerAnnouncement}</div>
+        <div className="header-shell top-strip-content flex h-full items-center"><LocaleText>{settings.headerAnnouncement}</LocaleText></div>
       </div>
       <HeaderNavigation
         categories={categoryTree}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import { setCustomerFavorite } from '@/app/hesabim/actions';
+import { useSiteLocale } from '@/components/store/site-locale-provider';
 
 const storageKey = 'demiray-guest-favorites-v1';
 
@@ -16,6 +17,7 @@ function readGuestFavorites() {
 }
 
 export default function ProductFavoriteButton({ productId, isCustomer, initialFavorite }: { productId: string; isCustomer: boolean; initialFavorite: boolean }) {
+  const { translate } = useSiteLocale();
   const [isFavorite, setIsFavorite] = useState(initialFavorite);
   const [mounted, setMounted] = useState(false);
   const [pending, setPending] = useState(false);
@@ -47,6 +49,6 @@ export default function ProductFavoriteButton({ productId, isCustomer, initialFa
 
   return <button className="button-outline product-favorite-button" type="button" aria-pressed={isFavorite} disabled={!mounted || pending} onClick={() => void toggleFavorite()}>
     <Star size={14} fill={isFavorite ? 'currentColor' : 'none'} />
-    {isFavorite ? 'Favorilerimden Kaldır' : 'Favorilerime Ekle'}
+    {translate(isFavorite ? 'Favorilerimden Kaldır' : 'Favorilerime Ekle')}
   </button>;
 }

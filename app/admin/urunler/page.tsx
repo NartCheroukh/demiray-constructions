@@ -1,4 +1,3 @@
-﻿import Image from 'next/image';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { buildCategoryTree } from '@/lib/categories';
@@ -7,6 +6,7 @@ import { prisma } from '@/lib/prisma';
 import { formatPrice } from '@/lib/utils';
 import ProductForm from '@/components/admin/product-form';
 import { toggleProductActive } from './actions';
+import ResilientImage from '@/components/store/resilient-image';
 
 export default async function AdminProductsPage({ searchParams }: { searchParams: { q?: string; silindi?: string } }) {
   await requireAdmin();
@@ -57,7 +57,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
           <article className="admin-product-record" key={product.id}>
             <div className="admin-product-row">
               <div className="admin-product-identity">
-                {product.images[0] ? <Image src={product.images[0].url} alt="" width={46} height={46} /> : <span className="admin-product-image-empty" />}
+                {product.images[0] ? <ResilientImage src={product.images[0].url} alt="" width={46} height={46} /> : <span className="admin-product-image-empty" />}
                 <span><strong>{product.name}</strong><small>{product.sku}</small></span>
               </div>
               <div className="admin-product-taxonomy"><span>{product.category?.parent?.name ?? product.category?.name ?? 'Kategorisiz'}</span><small>{product.category?.parent ? `${product.category.name} · ` : ''}{product.brand?.name ?? (product.sku.startsWith('DEV-') ? 'Geliştirme örneği' : 'Markasız')}</small></div>

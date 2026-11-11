@@ -1,6 +1,4 @@
-'use client';
-
-import { useEffect, useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 
 // Layout: factories (-80-27) -> product display (x 31-199) -> truck stop (rear x=200) -> warehouse (x 480+).
 // Truck art is drawn in local units (ground y=0, rear x=0) inside a 0.85 scale wrapper on the road line y=214.
@@ -27,21 +25,11 @@ function CargoAircraft() {
 }
 
 export default function DeliveryLoadingScene() {
-  const [isCompact, setIsCompact] = useState(false);
-
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 760px)');
-    const updateViewport = () => setIsCompact(media.matches);
-    updateViewport();
-    media.addEventListener('change', updateViewport);
-    return () => media.removeEventListener('change', updateViewport);
-  }, []);
-
   return (
     <svg
       className="delivery-scene"
-      viewBox={isCompact ? '-80 60 900 180' : '0 60 1000 180'}
-      preserveAspectRatio={isCompact ? 'none' : 'xMidYMax meet'}
+      viewBox="-90 48 1100 180"
+      preserveAspectRatio="none"
       role="img"
       aria-labelledby="delivery-title delivery-description"
     >

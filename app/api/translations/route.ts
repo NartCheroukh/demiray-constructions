@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isLocale } from '@/lib/i18n';
 import { prisma } from '@/lib/prisma';
+import { getStoredTranslations } from '@/lib/site-translations';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,11 +11,15 @@ export async function GET(request: Request) {
   if (locale === 'tr') return NextResponse.json({});
 
   try {
-    const entries = await prisma.siteTranslation.findMany({
-      where: { locale },
-      select: { source: true, value: true },
+    const localeSetting = await prisma.siteLocale.findUnique({
+      where: { code: locale },
+      select: { isActive: true },
     });
-    return NextResponse.json(Object.fromEntries(entries.map(({ source, value }) => [source, value])), {
+    if (!localeSetting?.isActive) {
+      return NextResponse.json({ error: 'Bu dil şu anda etkin değil.' }, { status: 404 });
+    }
+    const translations = await getStoredTranslations(locale);
+    return NextResponse.json(translations, {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {

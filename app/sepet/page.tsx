@@ -1,9 +1,10 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { getCartForCurrentVisitor } from '@/lib/cart';
 import { formatPrice, type CurrencyCode } from '@/lib/utils';
 import { removeCartItem, updateCartQuantity } from './actions';
+import LocaleText from '@/components/store/locale-text';
+import ResilientImage from '@/components/store/resilient-image';
 
 export default async function CartPage() {
   const { cart, isCustomer } = await getCartForCurrentVisitor();
@@ -14,5 +15,74 @@ export default async function CartPage() {
     totals.set(currency, (totals.get(currency) ?? 0) + total);
     return totals;
   }, new Map<CurrencyCode, number>());
-  return <main className="customer-cart-page"><header className="customer-account-heading"><p className="eyebrow"><span />DEMİRAY ALIŞVERİŞ</p><h1>Alışveriş Sepeti</h1><p>{items.length} ürün satırı</p></header>{items.length ? <div className="customer-cart-layout"><section className="customer-cart-items" aria-label="Sepet ürünleri">{items.map((item) => { const unitPrice = item.variant?.salePrice ?? item.variant?.price ?? item.product.salePrice ?? item.product.regularPrice; const stock = item.variant?.stock ?? item.product.stockQuantity; const image = item.product.images.find((entry) => entry.isPrimary) ?? item.product.images[0]; const itemSku = item.variant?.sku ?? item.product.sku; return <article className="customer-cart-item" key={item.id}><Link className="customer-cart-image" href={`/urun/${item.product.slug}`}>{image && <Image src={image.url} alt={image.altText ?? item.product.name} fill sizes="96px" />}</Link><div className="customer-cart-product"><Link href={`/urun/${item.product.slug}`}><strong>{item.product.name}</strong></Link><small>{item.variant ? `${item.product.variantType ? `${item.product.variantType}: ` : ''}${item.variant.name} · ` : ''}SKU: <span data-no-translate>{itemSku}</span> · {formatPrice(unitPrice, item.product.currencyCode)} / {item.product.unit}</small>{!item.product.isActive || item.quantity > stock ? <span className="cart-stock-warning">Stok miktarı güncellenmeli · mevcut {stock}</span> : null}</div><form action={updateCartQuantity} className="cart-quantity-form"><input type="hidden" name="id" value={item.id} /><label>Adet<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label><button className="admin-status-button" type="submit">Güncelle</button></form><strong className="customer-cart-line-total">{formatPrice(unitPrice * item.quantity, item.product.currencyCode)}</strong><form action={removeCartItem}><input type="hidden" name="id" value={item.id} /><button className="customer-cart-remove" type="submit" aria-label={`${item.product.name} ürününü sepetten kaldır`}><Trash2 size={15} /></button></form></article>; })}</section><aside className="customer-cart-summary"><p className="eyebrow"><span />SİPARİŞ ÖZETİ</p>{Array.from(totalsByCurrency).map(([currency, total]) => <div key={currency}><span>Ara Toplam · {currency}</span><strong>{formatPrice(total, currency)}</strong></div>)}<p>Kargo ve varsa vergiler sonraki adımda hesaplanır.</p>{isCustomer ? <Link href="/hesabim/adresler" className="button-gold">Teslimat Adresleri <ArrowRight size={14} /></Link> : <Link href="/giris?callbackUrl=%2Fsepet" className="button-gold">Giriş Yap <ArrowRight size={14} /></Link>}<Link className="cart-continue-link" href="/urunler">Alışverişe Devam Et</Link></aside></div> : <section className="customer-cart-empty"><p>Sepetiniz şu anda boş.</p><Link href="/urunler" className="button-gold">Ürünleri İncele <ArrowRight size={14} /></Link></section>}</main>;
+
+  return (
+    <main className="customer-cart-page">
+      <header className="customer-account-heading">
+        <p className="eyebrow"><span />DEMİRAY ALIŞVERİŞ</p>
+        <h1><LocaleText>Alışveriş Sepeti</LocaleText></h1>
+        <p><span data-no-translate>{items.length}</span> <LocaleText>ürün satırı</LocaleText></p>
+      </header>
+      {items.length ? (
+        <div className="customer-cart-layout">
+          <section className="customer-cart-items" aria-label="Sepet ürünleri">
+            {items.map((item) => {
+              const unitPrice = item.variant?.salePrice ?? item.variant?.price ?? item.product.salePrice ?? item.product.regularPrice;
+              const stock = item.variant?.stock ?? item.product.stockQuantity;
+              const image = item.product.images.find((entry) => entry.isPrimary) ?? item.product.images[0];
+              const itemSku = item.variant?.sku ?? item.product.sku;
+
+              return (
+                <article className="customer-cart-item" key={item.id}>
+                  <Link className="customer-cart-image" href={`/urun/${item.product.slug}`}>
+                    <ResilientImage src={image?.url ?? '/product-image-placeholder.svg'} alt={image?.altText ?? item.product.name} fill sizes="96px" />
+                  </Link>
+                  <div className="customer-cart-product">
+                    <Link href={`/urun/${item.product.slug}`}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
+                    <small>
+                      {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
+                      SKU: <span data-no-translate>{itemSku}</span> · {formatPrice(unitPrice, item.product.currencyCode)} / <span data-no-translate>{item.product.unit}</span>
+                    </small>
+                    {!item.product.isActive || item.quantity > stock ? (
+                      <span className="cart-stock-warning">
+                        <LocaleText>Stok miktarı güncellenmeli</LocaleText> · <LocaleText>mevcut</LocaleText> <span data-no-translate>{stock}</span>
+                      </span>
+                    ) : null}
+                  </div>
+                  <form action={updateCartQuantity} className="cart-quantity-form">
+                    <input type="hidden" name="id" value={item.id} />
+                    <label><LocaleText>Adet</LocaleText><input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
+                    <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
+                  </form>
+                  <strong className="customer-cart-line-total">{formatPrice(unitPrice * item.quantity, item.product.currencyCode)}</strong>
+                  <form action={removeCartItem}>
+                    <input type="hidden" name="id" value={item.id} />
+                    <button className="customer-cart-remove" type="submit" aria-label="Sepetten kaldır"><Trash2 size={15} /></button>
+                  </form>
+                </article>
+              );
+            })}
+          </section>
+          <aside className="customer-cart-summary">
+            <p className="eyebrow"><span /><LocaleText>SİPARİŞ ÖZETİ</LocaleText></p>
+            {Array.from(totalsByCurrency).map(([currency, total]) => (
+              <div key={currency}><span><LocaleText>Ara Toplam</LocaleText> · {currency}</span><strong>{formatPrice(total, currency)}</strong></div>
+            ))}
+            <p><LocaleText>Kargo ve varsa vergiler sonraki adımda hesaplanır.</LocaleText></p>
+            {isCustomer ? (
+              <Link href="/hesabim/adresler" className="button-gold"><LocaleText>Teslimat Adresleri</LocaleText> <ArrowRight size={14} /></Link>
+            ) : (
+              <Link href="/giris?callbackUrl=%2Fsepet" className="button-gold"><LocaleText>Giriş Yap</LocaleText> <ArrowRight size={14} /></Link>
+            )}
+            <Link className="cart-continue-link" href="/urunler"><LocaleText>Alışverişe Devam Et</LocaleText></Link>
+          </aside>
+        </div>
+      ) : (
+        <section className="customer-cart-empty">
+          <p><LocaleText>Sepetiniz şu anda boş.</LocaleText></p>
+          <Link href="/urunler" className="button-gold"><LocaleText>Ürünleri İncele</LocaleText> <ArrowRight size={14} /></Link>
+        </section>
+      )}
+    </main>
+  );
 }

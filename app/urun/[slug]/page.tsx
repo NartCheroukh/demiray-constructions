@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { getServerSession } from 'next-auth';
@@ -11,6 +10,9 @@ import QuoteRequestForm from '@/components/store/quote-request-form';
 import { buildCategoryTree, findCategoryPathById, getCategoryHref } from '@/lib/categories';
 import { authOptions } from '@/lib/auth';
 import ProjectReviews from '@/components/store/project-reviews';
+import LocaleText from '@/components/store/locale-text';
+import ResilientImage from '@/components/store/resilient-image';
+import ProductTranslationLoader from '@/components/store/product-translation-loader';
 
 export default async function ProductPage({ params }: { params: { slug: string } }) {
   const product = await prisma.product.findUnique({
@@ -47,20 +49,21 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
   return (
     <div className="container-shell product-page">
+      <ProductTranslationLoader slug={product.slug} />
       <div className="breadcrumbs product-breadcrumbs">
-        <Link href="/">Anasayfa</Link><span>/</span><Link href="/urunler">Ürünler</Link><span>/</span>
+        <Link href="/"><LocaleText>Anasayfa</LocaleText></Link><span>/</span><Link href="/urunler"><LocaleText>Ürünler</LocaleText></Link><span>/</span>
         {categoryPath?.map((category, index) => (
-          <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(categoryPath.slice(0, index + 1))}>{category.name}</Link></span>
+          <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(categoryPath.slice(0, index + 1))}><LocaleText>{category.name}</LocaleText></Link></span>
         ))}
-        <strong>{product.name}</strong>
+        <strong><LocaleText>{product.name}</LocaleText></strong>
       </div>
 
       <div className="product-detail-grid">
         <section className="product-gallery" aria-label="Ürün görselleri">
           <div className="product-gallery-main">
             <span className="product-card-label" data-no-translate>{product.sku}</span>
-            <Image
-              src={mainImage?.url ?? 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=1200&q=80'}
+            <ResilientImage
+              src={mainImage?.url ?? '/product-image-placeholder.svg'}
               alt={mainImage?.altText ?? product.name}
               fill
               priority
@@ -72,7 +75,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
             <div className="product-thumbnails">
               {product.images.map((image) => (
                 <div className="product-thumbnail" key={image.id}>
-                  <Image src={image.url} alt={image.altText ?? product.name} fill sizes="100px" />
+                  <ResilientImage src={image.url} alt={image.altText ?? product.name} fill sizes="100px" />
                 </div>
               ))}
             </div>
@@ -80,9 +83,9 @@ export default async function ProductPage({ params }: { params: { slug: string }
         </section>
 
         <section className="product-information">
-          <p className="detail-category">{product.category?.name ?? 'İnşaat Malzemeleri'}</p>
-          <h1>{product.name}</h1>
-          <p className="detail-brand">Marka: <strong>{isDevelopmentSample ? 'Bilgi bekleniyor' : product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</strong><span>SKU: <span data-no-translate>{product.sku}</span></span></p>
+          <p className="detail-category"><LocaleText>{product.category?.name ?? 'İnşaat Malzemeleri'}</LocaleText></p>
+          <h1><LocaleText>{product.name}</LocaleText></h1>
+          <p className="detail-brand"><LocaleText>Marka:</LocaleText> <strong>{isDevelopmentSample ? <LocaleText>Bilgi bekleniyor</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</strong><span><LocaleText>SKU:</LocaleText> <span data-no-translate>{product.sku}</span></span></p>
           <div className="detail-divider" />
           {product.pricingMode === 'QUOTE_ONLY' ? (
             <>
@@ -109,26 +112,26 @@ export default async function ProductPage({ params }: { params: { slug: string }
               }))}
             />
           )}
-          {product.customsShippingNote && <p className="customs-shipping-note">{product.customsShippingNote}</p>}
+          {product.customsShippingNote && <p className="customs-shipping-note"><LocaleText>{product.customsShippingNote}</LocaleText></p>}
           <ProductFavoriteButton productId={product.id} isCustomer={Boolean(customerId)} initialFavorite={Boolean(favorite)} />
 
           <div className="product-description">
-            <p className="detail-section-label">Açıklama</p>
-            <p className="detail-description-copy">{product.description ?? product.shortDescription ?? 'Ürün açıklaması yakında eklenecektir.'}</p>
+            <p className="detail-section-label"><LocaleText>Açıklama</LocaleText></p>
+            <p className="detail-description-copy"><LocaleText>{product.description ?? product.shortDescription ?? 'Ürün açıklaması yakında eklenecektir.'}</LocaleText></p>
           </div>
           {product.attributes.length > 0 && (
             <div className="product-specifications">
-              <h2>{product.name} Özellikleri</h2>
+              <h2><LocaleText>{product.name}</LocaleText> <LocaleText>Özellikleri</LocaleText></h2>
               <table>
                 <tbody>
                   {product.attributes.map((attribute) => (
-                    <tr key={attribute.id}><th>{attribute.key}</th><td>{attribute.value}</td></tr>
+                    <tr key={attribute.id}><th><LocaleText>{attribute.key}</LocaleText></th><td data-no-translate>{attribute.value}</td></tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-          <Link href="https://wa.me/905555555555" className="product-contact-link">Ürün hakkında bilgi alın <ArrowRight size={12} /></Link>
+          <Link href="https://wa.me/905555555555" className="product-contact-link"><LocaleText>Ürün hakkında bilgi alın</LocaleText> <ArrowRight size={12} /></Link>
         </section>
       </div>
 
@@ -137,8 +140,8 @@ export default async function ProductPage({ params }: { params: { slug: string }
       {relatedProducts.length > 0 && (
         <section className="related-products">
           <div className="section-heading">
-            <div><p className="eyebrow"><span />Aynı Kategoriden</p><h2>Benzer Ürünler</h2></div>
-            <Link href="/urunler" className="section-link">Tümünü Gör <ArrowRight size={13} /></Link>
+            <div><p className="eyebrow"><span /><LocaleText>Aynı Kategoriden</LocaleText></p><h2><LocaleText>Benzer Ürünler</LocaleText></h2></div>
+            <Link href="/urunler" className="section-link"><LocaleText>Tümünü Gör</LocaleText> <ArrowRight size={13} /></Link>
           </div>
           <div className="product-grid">
             {relatedProducts.map((item) => <ProductCard key={item.id} product={item} />)}

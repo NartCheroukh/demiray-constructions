@@ -1,4 +1,5 @@
 import { OrderStatus } from '@prisma/client';
+import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin-access';
 import { prisma } from '@/lib/prisma';
 import { formatPrice } from '@/lib/utils';
@@ -18,7 +19,7 @@ const statusLabels: Record<OrderStatus, string> = {
 export default async function AdminOrdersPage() {
   await requireAdmin();
   const [orders, orderCount] = await Promise.all([
-    prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { user: { select: { name: true, email: true } }, items: { select: { name: true, sku: true, quantity: true } } } }),
+    prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 100, include: { user: { select: { name: true, email: true } }, items: { select: { name: true, sku: true, quantity: true } }, proforma: { select: { id: true } } } }),
     prisma.order.count(),
   ]);
 
@@ -43,6 +44,9 @@ export default async function AdminOrdersPage() {
                 {Object.values(OrderStatus).map((status) => <option key={status} value={status}>{statusLabels[status]}</option>)}
               </select>
               <button type="submit">Kaydet</button>
+              {order.proforma
+                ? <Link className="admin-action-button" href={`/admin/proforma/${order.proforma.id}`}>Proforma</Link>
+                : <Link className="admin-action-button" href="/admin/proforma">Proforma oluştur</Link>}
             </form>
           </article>
         ))}

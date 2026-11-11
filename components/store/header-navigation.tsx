@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
@@ -22,6 +23,8 @@ function CategoryBranch({
   setActivePath: (update: (current: string[]) => string[]) => void;
   onNavigate: () => void;
 }) {
+  const { translate } = useSiteLocale();
+
   return (
     <div className={path.length === 1 ? 'mega-menu-sections' : 'mega-submenu'}>
       {categories.filter((category) => category.showInNavigation).map((category) => {
@@ -37,11 +40,11 @@ function CategoryBranch({
                 aria-expanded={expanded}
                 onClick={() => setActivePath((current) => expanded ? current.slice(0, path.length - 1) : [...path.slice(1).map((item) => item.id), category.id])}
               >
-                <span>{category.name}</span>
+                <span>{translate(category.name)}</span>
                 <ChevronRight size={11} />
               </button>
             ) : (
-              <Link className="mega-category-link" href={getCategoryHref(nextPath)} onClick={onNavigate}>{category.name}</Link>
+              <Link className="mega-category-link" href={getCategoryHref(nextPath)} onClick={onNavigate}>{translate(category.name)}</Link>
             )}
             {expanded && category.children.length > 0 && (
               <CategoryBranch
@@ -90,7 +93,76 @@ export default function HeaderNavigation({
   const [accountOpen, setAccountOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [languageError, setLanguageError] = useState<string | null>(null);
-  const { locale, changeLocale, error: localeError } = useSiteLocale();
+  const attemptedCategories = useRef(new Set<string>());
+  const { locale, activeLocales, loadingTranslations, changeLocale, mergeTranslations, translate, error: localeError } = useSiteLocale();
+  const attemptedLocale = useRef(locale);
+  const languages = supportedLocales.filter((language) => activeLocales.includes(language.code));
+
+  useEffect(() => {
+    if (attemptedLocale.current !== locale) {
+      attemptedCategories.current.clear();
+      attemptedLocale.current = locale;
+    }
+    if (locale === 'tr' || loadingTranslations) return;
+
+    const missingSlugs: string[] = [];
+    const collectMissingCategories = (items: CategoryNode[]) => {
+      for (const category of items) {
+        if (!category.showInNavigation) continue;
+        const key = JSON.stringify([locale, category.slug, category.name]);
+        if (translate(category.name) === category.name && !attemptedCategories.current.has(key)) {
+          missingSlugs.push(category.slug);
+        }
+        collectMissingCategories(category.children);
+      }
+    };
+    collectMissingCategories(categories);
+    missingSlugs.splice(100);
+    if (!missingSlugs.length) return;
+
+    const controller = new AbortController();
+    async function loadCategoryTranslations() {
+      try {
+        const response = await fetch('/api/translations/categories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slugs: missingSlugs, locale }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Category translations unavailable (${response.status}).`);
+        const result: { translations: Record<string, string>; incomplete: boolean; missingSlugs?: string[] } = await response.json();
+        if (
+          !result.translations ||
+          typeof result.translations !== 'object' ||
+          Array.isArray(result.translations) ||
+          Object.entries(result.translations).some(([source, translated]) => !source || typeof translated !== 'string')
+        ) {
+          throw new Error('Category translation response is invalid.');
+        }
+        if (result.incomplete) {
+          console.warn('Some navigation categories remain untranslated:', result.missingSlugs ?? []);
+        }
+        if (!controller.signal.aborted) {
+          const markAttempted = (items: CategoryNode[]) => {
+            for (const category of items) {
+              if (!category.showInNavigation) continue;
+              if (missingSlugs.includes(category.slug)) {
+                attemptedCategories.current.add(JSON.stringify([locale, category.slug, category.name]));
+              }
+              markAttempted(category.children);
+            }
+          };
+          markAttempted(categories);
+          mergeTranslations(locale, result.translations);
+        }
+      } catch (cause) {
+        if (!controller.signal.aborted) console.error('Navigation category translations could not be loaded:', cause);
+      }
+    }
+
+    void loadCategoryTranslations();
+    return () => controller.abort();
+  }, [categories, locale, loadingTranslations, mergeTranslations, translate]);
 
   function closeMenus() {
     setActiveMenu(null);
@@ -143,19 +215,7 @@ export default function HeaderNavigation({
         <div className="site-header-row">
           <Link href="/" className="brand-lockup" aria-label="Demiraytedarik.com ana sayfa" onClick={closeMenus}>
             <span className="brand-mark brand-mark-header" aria-hidden="true">
-              <svg viewBox="0 0 36 36" role="img" focusable="false">
-                <defs>
-                  <linearGradient id="header-mark-gold" x1="5" y1="5" x2="31" y2="31" gradientUnits="userSpaceOnUse">
-                    <stop stopColor="#f3d98a" />
-                    <stop offset=".52" stopColor="#d4b05a" />
-                    <stop offset="1" stopColor="#9b7835" />
-                  </linearGradient>
-                </defs>
-                <circle cx="18" cy="18" r="15.25" fill="#080807" stroke="url(#header-mark-gold)" strokeWidth=".8" />
-                <path d="m8.3 25.7 8.15-14.2 8.6 14.2" fill="none" stroke="url(#header-mark-gold)" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="m15.1 25.7 5.2-9.25 6.05 9.25m-3.15-4.8 2.85-4.1 3.1 8.9" fill="none" stroke="url(#header-mark-gold)" strokeWidth=".9" strokeLinecap="round" strokeLinejoin="round" />
-                <path d="m14.7 17.8 2.2 1.15 2.4-1.35m3.05 2.7 1.75 1.05" fill="none" stroke="#f4dc9b" strokeOpacity=".78" strokeWidth=".55" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <Image src="/demiray-logo.svg" width={36} height={36} alt="" aria-hidden="true" />
             </span>
             <span>
               <span className="brand-name block">{brandName}</span>
@@ -163,7 +223,7 @@ export default function HeaderNavigation({
             </span>
           </Link>
 
-          <nav className="desktop-categories" aria-label="Ürün kategorileri">
+          <nav className="desktop-categories" aria-label={translate('Ürün kategorileri')}>
             {visibleCategories.map((category) => {
               const isOpen = activeMenu === category.id;
               const categoryHref = getCategoryHref([category]);
@@ -176,12 +236,12 @@ export default function HeaderNavigation({
                     aria-controls={`menu-${category.id}`}
                     onClick={() => toggleMenu(category.id)}
                   >
-                    {category.name}<ChevronDown size={10} aria-hidden="true" />
+                    {translate(category.name)}<ChevronDown size={10} aria-hidden="true" />
                   </button>
                   <div className={isOpen ? 'mega-menu is-open' : 'mega-menu'} id={`menu-${category.id}`} aria-hidden={!isOpen}>
                     <div className="mega-menu-title">
-                      <Link href={categoryHref} onClick={closeMenus}>{category.name}</Link>
-                      <Link href="/urunler" onClick={closeMenus}>Tümünü gör</Link>
+                      <Link href={categoryHref} onClick={closeMenus}>{translate(category.name)}</Link>
+                      <Link href="/urunler" onClick={closeMenus}>{translate('Tümünü gör')}</Link>
                     </div>
                     <CategoryBranch
                       categories={category.children}
@@ -191,7 +251,7 @@ export default function HeaderNavigation({
                       onNavigate={closeMenus}
                     />
                     <Link className="mega-menu-footer" href={categoryHref} onClick={closeMenus}>
-                      Tüm {category.name} kataloğu <ArrowRight size={11} />
+                      {translate('Tüm')} {translate(category.name)} {translate('kataloğu')} <ArrowRight size={11} />
                     </Link>
                   </div>
                 </div>
@@ -218,7 +278,7 @@ export default function HeaderNavigation({
               </button>
               {languageOpen && (
                 <div className="language-switcher-menu" role="menu" aria-label="Dil seçimi">
-                  {supportedLocales.map((language) => (
+                  {languages.map((language) => (
                     <button
                       className="language-switcher-option"
                       type="button"
@@ -258,18 +318,18 @@ export default function HeaderNavigation({
           </button>
         </div>
         {mobileOpen && (
-          <nav className="mobile-categories" aria-label="Mobil ürün kategorileri">
+          <nav className="mobile-categories" aria-label={translate('Mobil ürün kategorileri')}>
             {visibleCategories.map((category) => {
               const isOpen = activeMenu === category.id;
               return (
                 <div className="mobile-category" key={category.id}>
                   <button className="mobile-category-trigger" type="button" aria-expanded={isOpen} onClick={() => toggleMenu(category.id)}>
-                    {category.name}<ChevronDown size={13} />
+                    {translate(category.name)}<ChevronDown size={13} />
                   </button>
                   {isOpen && (
                     <div className="mobile-category-content">
                       <CategoryBranch categories={category.children} path={[category]} activePath={activePath} setActivePath={setActivePath} onNavigate={closeMenus} />
-                      <Link className="mega-menu-footer" href={getCategoryHref([category])} onClick={closeMenus}>Tüm kategoriyi gör <ArrowRight size={11} /></Link>
+                      <Link className="mega-menu-footer" href={getCategoryHref([category])} onClick={closeMenus}>{translate('Tüm kategoriyi gör')} <ArrowRight size={11} /></Link>
                     </div>
                   )}
                 </div>

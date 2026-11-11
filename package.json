@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:proforma": "tsx --test lib/proforma.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:studio": "prisma studio",
@@ -25,6 +26,7 @@
     "lucide-react": "^0.469.0",
     "next": "14.2.15",
     "next-auth": "^4.24.11",
+    "pdfmake": "^0.2.20",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-hook-form": "^7.15.0",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@types/bcryptjs": "^2.4.1",
     "@types/node": "^22.15.30",
+    "@types/pdfmake": "^0.2.11",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",

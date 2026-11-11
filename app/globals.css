@@ -126,7 +126,8 @@ img {
   filter: drop-shadow(0 0 2px rgba(212, 176, 90, .28));
 }
 
-.brand-mark-header svg {
+.brand-mark-header svg,
+.brand-mark-header img {
   display: block;
   width: 100%;
   height: 100%;
@@ -516,7 +517,7 @@ body { overflow-x: hidden; }
 .selected-variant-sku strong { color: var(--primary-strong); font-weight: 700; }
 .customs-shipping-note { margin: 12px 0; color: var(--primary-strong); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
 .detail-stock { display: flex; align-items: center; gap: 6px; margin: 11px 0 18px; color: #20a276; font-size: 9px; }
-.detail-stock > span { width: 5px; height: 5px; background: currentColor; }
+.detail-stock > .detail-stock-indicator { width: 5px; height: 5px; flex: 0 0 auto; background: currentColor; }
 .detail-stock.is-empty { color: #a05b4b; }
 .variant-selector { display: grid; gap: 5px; margin: 16px 0 18px; padding: 0; border: 0; }
 .variant-selector legend { margin-bottom: 8px; color: var(--primary); font-size: 7px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
@@ -2461,4 +2462,254 @@ body { overflow-x: hidden; }
   .hero-stat small { font-size: 8px; }
   .hero-stat strong { font-size: 24px; }
   .delivery-scene { height: 118px; }
+}
+
+.proforma-heading-actions,
+.proforma-section-heading,
+.proforma-email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+}
+.proforma-section-heading { justify-content: space-between; }
+.proforma-section-heading h2 { margin: 0; }
+.proforma-form { display: grid; gap: 16px; }
+.proforma-form-panel { padding: clamp(16px, 3vw, 24px); }
+.proforma-form-panel > h2,
+.proforma-settings-form h2 { margin: 0 0 8px; color: #ece9df; font-size: 14px; }
+.proforma-helper,
+.proforma-settings-form > p { margin: 6px 0 14px; color: #88867f; font-size: 10px; line-height: 1.65; }
+.proforma-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.proforma-field-grid > label,
+.proforma-item-editor > label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: #b7b4aa;
+  font-size: 9px;
+  font-weight: 700;
+}
+.proforma-field-grid > label.proforma-checkbox-field {
+  display: flex;
+  grid-auto-flow: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+}
+.proforma-checkbox-field input[type="checkbox"] {
+  width: 14px;
+  min-width: 14px;
+  height: 14px;
+  accent-color: var(--gold);
+}
+.proforma-field-grid textarea:disabled { opacity: 0.65; }
+.proforma-field-grid input,
+.proforma-field-grid textarea,
+.proforma-field-grid select,
+.proforma-item-editor input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 0;
+  outline: 0;
+  background: #0c0c0b;
+  color: #eeeae0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+}
+.proforma-field-grid textarea { resize: vertical; line-height: 1.55; }
+.proforma-field-grid input:focus,
+.proforma-field-grid textarea:focus,
+.proforma-field-grid select:focus,
+.proforma-item-editor input:focus { border-color: var(--gold); }
+.proforma-field-grid small { color: #77746c; font-size: 8px; font-weight: 400; line-height: 1.5; }
+.proforma-address-grid { margin-top: 16px; }
+.proforma-address-field { grid-column: 1 / -1; }
+.proforma-item-list { display: grid; gap: 10px; margin-top: 16px; }
+.proforma-item-editor {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid rgba(213, 174, 67, .18);
+}
+.proforma-item-editor legend { padding: 0 5px; color: var(--primary-strong); font-size: 9px; font-weight: 700; }
+.proforma-remove-item {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(214, 51, 51, .28);
+  background: transparent;
+  color: #d78a7c;
+  cursor: pointer;
+}
+.proforma-remove-item:disabled { cursor: not-allowed; opacity: .4; }
+.proforma-total-fields { max-width: 620px; }
+.proforma-live-totals { width: min(100%, 380px); margin: 18px 0 0 auto; }
+.proforma-live-totals > div,
+.proforma-email-fields > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+.proforma-live-totals dt,
+.proforma-email-fields dt { color: #99968d; font-size: 10px; }
+.proforma-live-totals dd,
+.proforma-email-fields dd { margin: 0; color: #ddd8cb; font-size: 10px; text-align: right; overflow-wrap: anywhere; }
+.proforma-live-totals > div:last-child { background: #171611; }
+.proforma-live-totals > div:last-child dt,
+.proforma-live-totals > div:last-child dd { color: #f0cd68; font-size: 12px; font-weight: 800; }
+.proforma-primary-action { border-color: rgba(213, 174, 67, .55) !important; color: #f0cd68 !important; }
+.proforma-primary-action:hover { background: rgba(213, 174, 67, .1) !important; }
+.proforma-form-panel > .proforma-primary-action { display: block; margin: 18px 0 0 auto; }
+.proforma-table-wrap { overflow-x: auto; }
+.proforma-table { width: 100%; border-collapse: collapse; font-size: 10px; }
+.proforma-table th { padding: 11px 9px; background: #171611; color: #b99041; font-size: 8px; text-align: left; text-transform: uppercase; }
+.proforma-table td { padding: 11px 9px; border-bottom: 1px solid rgba(255, 255, 255, .06); color: #c5c2b9; }
+.proforma-table td:first-child strong { color: #eeeae0; }
+.proforma-row-actions { white-space: nowrap; }
+.proforma-row-actions a { margin-right: 10px; color: var(--primary-strong); }
+.proforma-kind { color: #c5c2b9; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
+.proforma-kind.is-demo { color: #f0cd68; }
+.proforma-order-list,
+.proforma-log-list { display: grid; }
+.proforma-order-list > article,
+.proforma-log-list > article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+.proforma-order-list > article > div:first-child { display: grid; gap: 4px; }
+.proforma-order-list > article > div:first-child strong,
+.proforma-log-list strong { color: #ece9df; font-size: 10px; }
+.proforma-order-list > article > div:first-child span,
+.proforma-log-list span,
+.proforma-log-list time { color: #89867e; font-size: 9px; }
+.proforma-preview-panel,
+.proforma-email-panel { padding: clamp(14px, 2.5vw, 22px); }
+.proforma-pdf-frame { display: block; width: 100%; height: min(78vh, 960px); min-height: 520px; border: 1px solid rgba(213, 174, 67, .18); background: #1b1b1b; }
+.proforma-email-fields { max-width: 760px; margin: 0 0 12px; }
+.proforma-email-fields > div { justify-content: flex-start; }
+.proforma-email-fields dt { width: 72px; flex: 0 0 72px; }
+.proforma-email-fields dd { text-align: left; }
+.proforma-email-fields a,
+.proforma-email-panel a { color: var(--primary-strong); }
+.proforma-email-body {
+  max-width: 760px;
+  overflow: auto;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: #0b0b0a;
+  color: #c9c5ba;
+  font: 11px/1.7 "Inter", "Segoe UI", sans-serif;
+  white-space: pre-wrap;
+}
+.proforma-email-actions { align-items: flex-start; margin-top: 14px; }
+.proforma-email-actions form { margin: 0; }
+.proforma-email-actions .proforma-helper { max-width: 440px; margin: 3px 0; }
+.proforma-log-list { margin-top: 8px; }
+.proforma-notice { padding: 12px 14px; border: 1px solid rgba(213, 174, 67, .3); background: rgba(213, 174, 67, .06); color: #d8c99e; font-size: 10px; line-height: 1.6; }
+.proforma-notice.is-success { border-color: rgba(21, 150, 106, .38); color: #98d8bc; }
+.proforma-settings-form { padding: clamp(16px, 3vw, 24px); }
+.proforma-settings-form .proforma-primary-action { margin-top: 20px; }
+.proforma-offline-shell {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: clamp(28px, 5vw, 64px) 0;
+}
+.proforma-offline-heading { margin-bottom: 22px; }
+.proforma-offline-heading h1 { margin: 8px 0; color: #f0cd68; font-size: clamp(24px, 4vw, 38px); }
+
+html[dir="rtl"] .header-search,
+html[dir="rtl"] .catalog-search { direction: rtl; }
+html[dir="rtl"] .header-search input,
+html[dir="rtl"] .catalog-search input,
+html[dir="rtl"] .filter-form-fields input:not([type="checkbox"]),
+html[dir="rtl"] .cart-quantity-form input:not([type="number"]),
+html[dir="rtl"] .customer-account-form input:not([type="email"]):not([type="tel"]):not([type="number"]):not([type="password"]),
+html[dir="rtl"] .project-inquiry-form input:not([type="email"]):not([type="tel"]) { text-align: right; }
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] input[type="url"],
+html[dir="rtl"] input[type="number"],
+html[dir="rtl"] input[type="password"] { direction: ltr; text-align: left; }
+html[dir="rtl"] textarea,
+html[dir="rtl"] select { direction: rtl; text-align: right; }
+html[dir="rtl"] .language-switcher-menu { right: auto; left: 0; }
+html[dir="rtl"] .mega-menu,
+html[dir="rtl"] .nav-menu:last-child .mega-menu { right: auto; left: 0; }
+html[dir="rtl"] .mega-menu-section h3,
+html[dir="rtl"] .mega-category-trigger,
+html[dir="rtl"] .mega-category-link,
+html[dir="rtl"] .mobile-category-trigger,
+html[dir="rtl"] .variant-option,
+html[dir="rtl"] .product-specifications th,
+html[dir="rtl"] .product-specifications td { text-align: right; }
+html[dir="rtl"] .mega-category-trigger::before { margin-right: 0; margin-left: 1px; }
+html[dir="rtl"] .mega-submenu { margin-right: 7px; margin-left: 0; padding-right: 5px; padding-left: 0; border-right: 1px solid rgba(213, 174, 67, 0.2); border-left: 0; }
+html[dir="rtl"] .mega-submenu .mega-category-link,
+html[dir="rtl"] .mega-submenu .mega-category-trigger { padding-right: 7px; padding-left: 0; }
+html[dir="rtl"] .detail-brand span { margin-right: auto; margin-left: 0; }
+html[dir="rtl"] .variant-price { align-items: flex-start; text-align: right; }
+html[dir="rtl"] .product-specifications th { border-right: 0; border-left: 1px solid rgba(255, 255, 255, 0.05); }
+html[dir="rtl"] .quantity-control span { border-right: 0; border-left: 0; }
+html[dir="rtl"] .category-rail-end { margin-right: auto; margin-left: 0; }
+html[dir="rtl"] .project-inquiry-upload small,
+html[dir="rtl"] .project-inquiry-fields label,
+html[dir="rtl"] .customer-account-form label { text-align: right; }
+html[dir="rtl"] .lucide-arrow-right,
+html[dir="rtl"] .lucide-chevron-right { transform: scaleX(-1); }
+.proforma-offline-heading > p:last-child { max-width: 760px; color: #aaa69b; font-size: 12px; line-height: 1.7; }
+.proforma-offline-content { display: grid; gap: 16px; }
+.proforma-offline-notice,
+.proforma-offline-email-result {
+  padding: 14px 16px;
+  border: 1px solid rgba(213, 174, 67, .3);
+  background: rgba(213, 174, 67, .06);
+  color: #d8c99e;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.proforma-offline-result iframe {
+  display: block;
+  width: 100%;
+  height: min(78vh, 960px);
+  min-height: 520px;
+  margin-top: 16px;
+  border: 1px solid rgba(213, 174, 67, .18);
+  background: #1b1b1b;
+}
+.proforma-offline-email { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+.proforma-offline-email > span { color: #aaa69b; font-size: 10px; }
+.proforma-offline-email-result { margin-top: 16px; }
+.proforma-offline-email-result strong { color: #98d8bc; }
+.proforma-offline-email-result .proforma-email-fields { margin-top: 10px; }
+.proforma-offline-email-result pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.proforma-offline-error { color: #f0a08d; font-size: 11px; }
+.proforma-offline-content button:disabled { cursor: not-allowed; opacity: .55; }
+
+@media (max-width: 760px) {
+  .proforma-heading-actions { align-items: flex-start; }
+  .proforma-field-grid { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .proforma-address-field { grid-column: auto; }
+  .proforma-item-editor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 11px; }
+  .proforma-item-editor > label:first-child { grid-column: 1 / -1; }
+  .proforma-order-list > article { align-items: flex-start; }
+  .proforma-pdf-frame { min-height: 440px; }
+  .proforma-offline-shell { width: min(100% - 20px, 1120px); }
+  .proforma-offline-result iframe { min-height: 420px; }
 }

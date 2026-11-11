@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { HardHat, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getSiteContactSettings } from '@/lib/site-settings';
+import LocaleText from '@/components/store/locale-text';
 
 export default async function Footer() {
   const [categories, settings] = await Promise.all([
@@ -18,33 +19,33 @@ export default async function Footer() {
               <span className="brand-mark"><HardHat size={18} strokeWidth={1.5} /></span>
               <span><span className="brand-name block">{settings.brandName}</span><span className="brand-subtitle block">{settings.brandSubtitle}</span></span>
             </Link>
-            <p>İnşaat malzemeleri, hırdavat ve çelik profiller için premium tedarik noktanız.</p>
+            <p><LocaleText>İnşaat malzemeleri, hırdavat ve çelik profiller için premium tedarik noktanız.</LocaleText></p>
           </div>
 
           <div className="footer-column">
-            <h2>Kategoriler</h2>
-            <ul>{categories.map((category) => <li key={category.id}><Link href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}>{category.name}</Link></li>)}</ul>
+            <h2><LocaleText>Kategoriler</LocaleText></h2>
+            <ul>{categories.map((category) => <li key={category.id}><Link href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}><LocaleText>{category.name}</LocaleText></Link></li>)}</ul>
           </div>
 
           <div className="footer-column">
-            <h2>Hesabım</h2>
+            <h2><LocaleText>Hesabım</LocaleText></h2>
             <ul>
-              <li><Link href="/giris">Giriş Yap</Link></li>
-              <li><Link href="/kayit">Kayıt Ol</Link></li>
-              <li><Link href="/hesabim/siparisler">Siparişlerim</Link></li>
-              <li><Link href="/sepet">Alışveriş Sepeti</Link></li>
+              <li><Link href="/giris"><LocaleText>Giriş Yap</LocaleText></Link></li>
+              <li><Link href="/kayit"><LocaleText>Kayıt Ol</LocaleText></Link></li>
+              <li><Link href="/hesabim/siparisler"><LocaleText>Siparişlerim</LocaleText></Link></li>
+              <li><Link href="/sepet"><LocaleText>Alışveriş Sepeti</LocaleText></Link></li>
             </ul>
           </div>
 
           <div className="footer-column footer-contact">
-            <h2>İletişim</h2>
+            <h2><LocaleText>İletişim</LocaleText></h2>
             <ul>
-              {settings.offices.map((office, index) => <li key={`office-${index}`}><MapPin size={13} /><span>{office.name}: {office.address}</span></li>)}
+              {settings.offices.map((office, index) => <li key={`office-${index}`}><MapPin size={13} /><span><LocaleText>{office.name}</LocaleText>: {office.address}</span></li>)}
               {settings.phoneContacts.map((contact, index) => contact.phone && (
                 <li key={`phone-${index}`}>
                   <Phone size={13} />
                   <span>
-                    {contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`)}:{' '}
+                    <LocaleText>{contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`)}</LocaleText>:{' '}
                     <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`}>{contact.phone}</a>
                     {contact.whatsappEnabled && <>
                       {' · '}
@@ -53,14 +54,14 @@ export default async function Footer() {
                   </span>
                 </li>
               ))}
-              {settings.emails.map((email, index) => email && <li key={`email-${index}`}><Mail size={13} /><a href={`mailto:${email}`}>{settings.emailLabels[index]?.trim() || (index === 0 ? 'E-posta' : `E-posta ${index + 1}`)}: {email}</a></li>)}
+              {settings.emails.map((email, index) => email && <li key={`email-${index}`}><Mail size={13} /><a href={`mailto:${email}`}><LocaleText>{settings.emailLabels[index]?.trim() || (index === 0 ? 'E-posta' : `E-posta ${index + 1}`)}</LocaleText>: {email}</a></li>)}
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 {settings.companyName} — Tüm hakları saklıdır.</span>
-          <span className="footer-keywords">İnşaat · Çelik · Hırdavat · Dekorasyon</span>
+          <span>© 2026 {settings.companyName} — <LocaleText>Tüm hakları saklıdır.</LocaleText></span>
+          <span className="footer-keywords"><LocaleText>İnşaat · Çelik · Hırdavat · Dekorasyon</LocaleText></span>
         </div>
       </div>
     </footer>
