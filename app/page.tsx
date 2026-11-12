@@ -206,12 +206,6 @@ export default async function HomePage() {
         <a className="home-waves-next" href="#vitrin-urunleri"><ChevronsDown size={20} aria-hidden="true" /><span className="visually-hidden"><LocaleText>Vitrin Ürünleri</LocaleText></span></a>
       </div>
 
-      <div className="delivery-animation">
-        <div className="delivery-animation-shell">
-          <DeliveryLoadingScene />
-        </div>
-      </div>
-
       <section className="section-space featured-section" id="vitrin-urunleri">
         <div className="container-shell">
           <div className="section-heading">
@@ -227,6 +221,12 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <div className="delivery-animation">
+        <div className="delivery-animation-shell">
+          <DeliveryLoadingScene />
+        </div>
+      </div>
 
       <section className="home-categories">
         <div className="container-shell category-rail">

@@ -98,7 +98,7 @@ export function ProductGallery({
   useEffect(() => setActiveImageUrl(''), [selectedVariant?.id]);
 
   const activeImage = variantImages.find((image) => image.url === activeImageUrl) ?? variantImages[0];
-  const imageUrl = activeImage?.url ?? '/product-image-placeholder.svg';
+  const imageUrl = activeImage?.url ?? '/product-image-placeholder-dark.svg';
   const initialImageUrl = useRef(imageUrl).current;
 
   return (
@@ -108,6 +108,8 @@ export function ProductGallery({
         <ResilientImage
           key={imageUrl}
           src={imageUrl}
+          fallbackSrc="/product-image-placeholder-dark.svg"
+          showFailure
           alt={activeImage?.altText ?? productName}
           fill
           priority={imageUrl === initialImageUrl}
@@ -126,7 +128,7 @@ export function ProductGallery({
               aria-pressed={image.url === imageUrl}
               onClick={() => setActiveImageUrl(image.url)}
             >
-              <ResilientImage src={image.url} alt={image.altText ?? productName} fill sizes="100px" />
+              <ResilientImage src={image.url} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={image.altText ?? productName} fill sizes="100px" />
             </button>
           ))}
         </div>

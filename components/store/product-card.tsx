@@ -19,7 +19,9 @@ export default function ProductCard({ product, priority = false }: { product: Pr
       <Link className="product-card-media" href={`/urun/${product.slug}`}>
         <span className="product-card-label" data-no-translate>{product.sku}</span>
         <ResilientImage
-          src={image?.url ?? '/product-image-placeholder.svg'}
+          src={image?.url ?? '/product-image-placeholder-dark.svg'}
+          fallbackSrc="/product-image-placeholder-dark.svg"
+          showFailure
           alt={image?.altText ?? product.name}
           fill
           priority={priority}

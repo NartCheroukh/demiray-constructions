@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { HardHat, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import Image from 'next/image';
+import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import LocaleText from '@/components/store/locale-text';
@@ -16,7 +17,7 @@ export default async function Footer() {
         <div className="footer-columns">
           <div className="footer-brand-column">
             <Link href="/" className="brand-lockup footer-brand">
-              <span className="brand-mark"><HardHat size={18} strokeWidth={1.5} /></span>
+              <span className="brand-mark brand-mark-header" aria-hidden="true"><Image src="/demiray-logo.svg" width={36} height={36} alt="" /></span>
               <span><span className="brand-name block">{settings.brandName}</span><span className="brand-subtitle block">{settings.brandSubtitle}</span></span>
             </Link>
             <p><LocaleText>İnşaat malzemeleri, hırdavat ve çelik profiller için premium tedarik noktanız.</LocaleText></p>
