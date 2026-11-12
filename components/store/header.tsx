@@ -5,6 +5,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import LocaleText from '@/components/store/locale-text';
+import { Headset, Mail, MapPin } from 'lucide-react';
 
 export default async function Header() {
   const [categories, session, settings] = await Promise.all([
@@ -14,7 +15,7 @@ export default async function Header() {
       select: { id: true, name: true, slug: true, parentId: true, sortOrder: true, showInNavigation: true },
     }),
     getServerSession(authOptions),
-    getSiteContactSettings(),
+    getSiteContactSettings({ useDefaultAddress: false }),
   ]);
   const categoryTree = buildCategoryTree(categories);
 
@@ -61,10 +62,22 @@ export default async function Header() {
   categoryTree.unshift(projectCategory);
   if (safetyCategory) categoryTree.splice(1, 0, safetyCategory);
 
+  const phone = settings.phoneContacts.find((contact) => contact.countryCode === 'TR' && contact.phone.trim())?.phone
+    ?? settings.phoneContacts.find((contact) => contact.phone.trim())?.phone;
+  const email = settings.emails.find((value) => value.trim());
+  const office = settings.offices.find((value) => value.address.trim());
+
   return (
     <>
       <div className="top-strip">
-        <div className="header-shell top-strip-content flex h-full items-center"><LocaleText>{settings.headerAnnouncement}</LocaleText></div>
+        <div className="header-shell top-strip-content">
+          <span className="top-strip-message"><LocaleText>{settings.headerAnnouncement}</LocaleText></span>
+          <div className="top-strip-contacts">
+            {phone && <a href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Headset size={13} aria-hidden="true" /><bdi>{phone}</bdi></a>}
+            {email && <a className="top-strip-email" href={`mailto:${email}`}><Mail size={13} aria-hidden="true" /><bdi>{email}</bdi></a>}
+            {office && <span className="top-strip-office" title={office.address}><MapPin size={13} aria-hidden="true" /><span>{office.address}</span></span>}
+          </div>
+        </div>
       </div>
       <HeaderNavigation
         categories={categoryTree}

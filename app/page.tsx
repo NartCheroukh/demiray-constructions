@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ArrowRight, Award, Clock3, Layers3, Mail, MapPin, MessageCircle, PackageCheck, Phone, ShieldCheck, Truck } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowRight, BrickWall, Building2, ChevronsDown, ClipboardList, Clock3, DraftingCompass, FileText, HandCoins, HardHat, Headset, House, Layers3, Mail, MapPin, MessageCircle, PackageCheck, Phone, ShieldCheck, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
@@ -7,6 +8,28 @@ import CountryOutline from '@/components/store/country-outline';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import LocaleText from '@/components/store/locale-text';
+import CategoryCardLight from '@/components/store/category-card-light';
+import heroScene from '@/public/images/home/hero-reference-scene.webp';
+
+const categoryIcons: Record<string, LucideIcon> = {
+  'proje-yonetimi': DraftingCompass,
+  'is-guvenligi-ekipmanlari': HardHat,
+  'kaba-insaat-malzemesi': BrickWall,
+  'ince-iscilik-malzemesi': Layers3,
+  dekorasyon: House,
+  hirdavat: Wrench,
+  'celik-ve-urunleri': Building2,
+};
+
+const categoryOrder = [
+  'proje-yonetimi',
+  'is-guvenligi-ekipmanlari',
+  'kaba-insaat-malzemesi',
+  'ince-iscilik-malzemesi',
+  'dekorasyon',
+  'hirdavat',
+  'celik-ve-urunleri',
+];
 
 const countryDisplayNames = [
   new Intl.DisplayNames(['tr'], { type: 'region' }),
@@ -37,33 +60,39 @@ function ContactCardLabel({ label, countryCode }: { label: string; countryCode: 
 }
 
 export default async function HomePage() {
-  const [categories, rankedProducts, productCount, settings, contactSettings] = await Promise.all([
+  const [categories, rankedProducts, productCount, categoryCount, contactSettings] = await Promise.all([
     prisma.category.findMany({
       where: { isActive: true, parentId: null, showInNavigation: true },
-      take: 6,
-      orderBy: { sortOrder: 'asc' },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     }),
     prisma.product.findMany({
       where: { isActive: true, isFeatured: true },
       include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } },
     }),
     prisma.product.count({ where: { isActive: true } }),
-    prisma.siteSetting.findMany({
-      where: { key: { in: ['stat_products', 'stat_categories'] } },
-    }),
+    prisma.category.count({ where: { isActive: true, parentId: null, showInNavigation: true } }),
     getSiteContactSettings(),
   ]);
   const products = orderUnorderedLast(rankedProducts);
-  const settingValues = new Map(settings.map((setting) => [setting.key, setting.value]));
+  const categoryPositions = new Map(categoryOrder.map((slug, index) => [slug, index]));
+  const cardCategories = [...categories].sort((a, b) =>
+    (categoryPositions.get(a.slug) ?? categoryOrder.length) - (categoryPositions.get(b.slug) ?? categoryOrder.length),
+  );
   const stats = [
-    { label: 'Ürün Çeşidi', caption: 'Aktif ürün kataloğu', value: settingValues.get('stat_products') ?? String(productCount) },
-    { label: 'Kategori', caption: 'Ürün grubu', value: settingValues.get('stat_categories') ?? String(categories.length) },
+    { label: 'Ürün Çeşidi', caption: 'Aktif ürün kataloğu', value: productCount, icon: PackageCheck },
+    { label: 'Kategori', caption: 'Ürün grubu', value: categoryCount, icon: Layers3 },
   ];
   const services = [
-    { icon: Truck, title: 'Hızlı Teslimat', detail: 'Türkiye geneline sevkiyat' },
-    { icon: ShieldCheck, title: 'Kalite Güvencesi', detail: 'Güvenilir tedarik' },
-    { icon: Clock3, title: '7/24 Destek', detail: 'Uzman ekibimiz yanınızda' },
-    { icon: Award, title: 'En İyi Fiyat', detail: 'Toptan ve perakende' },
+    { icon: Truck, title: 'Hızlı Teslimat', detail: 'Türkiye genelinde güvenilir teslimat.' },
+    { icon: ShieldCheck, title: 'Güvenilir Tedarik', detail: 'Kaliteli ve güvenilir inşaat malzemeleri.' },
+    { icon: HandCoins, title: 'Uygun Fiyat', detail: 'Şeffaf ve rekabetçi fiyatlandırma.' },
+    { icon: Headset, title: 'Uzman Destek', detail: 'Projelerinizde ihtiyaç duyduğunuz desteğe ulaşın.' },
+  ];
+  const steps = [
+    { icon: ClipboardList, title: 'İhtiyacınızı Belirtin', detail: 'İhtiyaçlarınızı ve projenizin detaylarını bizimle paylaşın.' },
+    { icon: FileText, title: 'Teklifimizi Alın', detail: 'Ekibimiz ihtiyaçlarınıza uygun teklif için sizinle iletişime geçsin.' },
+    { icon: PackageCheck, title: 'Tedarik Edelim', detail: 'Üzerinde anlaşılan malzemelerin tedarikini planlayalım.' },
+    { icon: Truck, title: 'Kapınıza Ulaştıralım', detail: 'Teslimat ayrıntılarını sizinle birlikte belirleyelim.' },
   ];
   const contactCards = [
     ...[...contactSettings.phoneContacts]
@@ -98,9 +127,7 @@ export default async function HomePage() {
             <p className="eyebrow hero-label"><span />demiraytedarik.com</p>
             <h1><span><LocaleText>İnşaata mı başlıyorsunuz?</LocaleText></span><strong><LocaleText>Tadilat mı yapacaksınız?</LocaleText></strong></h1>
             <div className="hero-description">
-              <p><LocaleText>Gelin... İnşaat sürecini baştan sona beraber yürütelim.</LocaleText></p>
-              <p><LocaleText>Gelin... İhtiyacınız olan tüm malzemeleri uygun fiyata, şeffaf, hızlı ve güven içerisinde birlikte tedarik edelim ve yerine ulaştıralım.</LocaleText></p>
-              <p><LocaleText>Gelin... İhtiyacınız olan imalat ustalarını sizin adınıza organize edip sizlere ulaştıralım.</LocaleText></p>
+              <p><LocaleText>İhtiyacınız olan tüm inşaat malzemelerini uygun fiyat, şeffaf, hızlı ve güven içerisinde birlikte tedarik edelim. Projenizi başından sonuna birlikte yürütelim.</LocaleText></p>
             </div>
             <div className="hero-actions">
               <Link className="button-gold" href="/urunler"><LocaleText>Kataloğu Keşfet</LocaleText> <ArrowRight size={14} /></Link>
@@ -108,35 +135,84 @@ export default async function HomePage() {
             </div>
           </div>
           <div className="hero-visual">
+            <div className="hero-scene" role="img" aria-label="Mimari inşaat sahnesi">
+              <Image
+                className="hero-scene-image"
+                src={heroScene}
+                alt=""
+                fill
+                priority
+                sizes="(max-width: 760px) 100vw, 63vw"
+              />
+              <svg className="hero-blueprint" viewBox="0 0 640 400" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M330 292V110L456 62L616 98V292M330 110L485 145L616 98M456 62V245M485 145V316M330 168L485 201L616 155M330 225L485 257L616 213M370 96V301M410 80V310M530 128V307M575 111V297" />
+                <path d="M312 307L489 337L630 304M315 92L455 39L628 80M308 104V325M629 82V321M445 31V52M449 337V352M315 325L450 352L630 321" />
+                <path d="M342 310h18M400 320h18M530 322h18M590 309h18M302 165h16M622 155h16M302 225h16M622 213h16" />
+              </svg>
+            </div>
             <div className="hero-stats" aria-label="Güncel katalog bilgileri">
-              {stats.map((stat) => (
-                <div className="hero-stat" key={stat.label}>
-                  <div><span><LocaleText>{stat.label}</LocaleText></span><small><LocaleText>{stat.caption}</LocaleText></small></div>
-                  <strong>{stat.value}</strong>
+              {stats.map(({ label, caption, value, icon: Icon }) => (
+                <div className="hero-stat" key={label}>
+                  <span className="hero-stat-icon" aria-hidden="true"><Icon size={21} strokeWidth={1.4} /></span>
+                  <div><span><LocaleText>{label}</LocaleText></span><small><LocaleText>{caption}</LocaleText></small></div>
+                  <strong>{value.toLocaleString('tr-TR')}</strong>
                 </div>
               ))}
             </div>
           </div>
         </div>
-        <div className="delivery-animation">
-          <div className="delivery-animation-shell">
-            <DeliveryLoadingScene />
-          </div>
-        </div>
+      </section>
+
+      <section className="home-category-cards" aria-label="Ürün kategorileri">
+        <CategoryCardLight>
+          {cardCategories.map((category) => {
+            const Icon = categoryIcons[category.slug] ?? Layers3;
+            return (
+              <Link className="home-category-card" key={category.id} href={`/kategori/${encodeURIComponent(category.slug)}`} prefetch={false}>
+                <span className="home-category-card-frame">
+                  <span className="home-category-card-content">
+                    <Icon className="home-category-card-icon" size={36} strokeWidth={1.35} aria-hidden="true" />
+                    <span className="home-category-card-name"><LocaleText>{category.name}</LocaleText></span>
+                    <ArrowRight className="home-category-card-arrow" size={15} strokeWidth={1.5} aria-hidden="true" />
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+          {cardCategories.length === 0 && <span className="muted-copy"><LocaleText>Kategoriler yakında eklenecek.</LocaleText></span>}
+        </CategoryCardLight>
       </section>
 
       <section className="service-strip" aria-label="Hizmet avantajları">
         <div className="container-shell service-grid">
           {services.map(({ icon: Icon, title, detail }) => (
             <div className="service-item" key={title}>
-              <span className="service-icon"><Icon size={16} strokeWidth={1.5} /></span>
+              <span className="service-icon" aria-hidden="true"><Icon size={22} strokeWidth={1.4} /></span>
               <span><strong><LocaleText>{title}</LocaleText></strong><small><LocaleText>{detail}</LocaleText></small></span>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="section-space featured-section">
+      <div className="home-gold-waves">
+        <svg viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M-40 14 C180 78 260 170 520 112 S900 52 1080 91 S1300 111 1480 15" />
+          <path d="M-40 20 C180 86 260 165 520 117 S900 61 1080 96 S1300 113 1480 24" />
+          <path d="M-40 27 C180 92 275 166 530 120 S900 69 1080 101 S1300 118 1480 32" />
+          <path d="M-40 2 C160 56 270 157 505 104 S900 42 1080 84 S1300 100 1480 3" />
+          <path d="M-40 35 C190 100 285 171 540 125 S900 77 1080 106 S1300 121 1480 42" />
+          <path d="M-40 42 C190 107 285 174 540 130 S900 85 1080 111 S1300 128 1480 50" />
+        </svg>
+        <a className="home-waves-next" href="#vitrin-urunleri"><ChevronsDown size={20} aria-hidden="true" /><span className="visually-hidden"><LocaleText>Vitrin Ürünleri</LocaleText></span></a>
+      </div>
+
+      <div className="delivery-animation">
+        <div className="delivery-animation-shell">
+          <DeliveryLoadingScene />
+        </div>
+      </div>
+
+      <section className="section-space featured-section" id="vitrin-urunleri">
         <div className="container-shell">
           <div className="section-heading">
             <div>
@@ -155,11 +231,32 @@ export default async function HomePage() {
       <section className="home-categories">
         <div className="container-shell category-rail">
           <span className="category-rail-label"><Layers3 size={13} /> <LocaleText>Malzeme grupları</LocaleText></span>
-          {categories.map((category) => (
+          {categories.slice(0, 6).map((category) => (
             <Link key={category.id} href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}><LocaleText>{category.name}</LocaleText><ArrowRight size={11} /></Link>
           ))}
           {categories.length === 0 && <span className="muted-copy"><LocaleText>Kategoriler yakında eklenecek.</LocaleText></span>}
           <span className="category-rail-end"><PackageCheck size={13} /></span>
+        </div>
+      </section>
+
+      <section className="home-process" aria-labelledby="home-process-heading">
+        <div className="container-shell">
+          <div className="home-process-heading">
+            <p className="eyebrow"><span /><LocaleText>Birlikte Çalışalım</LocaleText></p>
+            <h2 id="home-process-heading"><LocaleText>Nasıl Çalışıyoruz</LocaleText></h2>
+          </div>
+          <ol className="home-process-grid">
+            {steps.map(({ icon: Icon, title, detail }, index) => (
+              <li className="home-process-step" key={title}>
+                <span className="home-process-icon" aria-hidden="true"><Icon size={25} strokeWidth={1.35} /></span>
+                <div>
+                  <h3><LocaleText>{title}</LocaleText></h3>
+                  <p><LocaleText>{detail}</LocaleText></p>
+                </div>
+                {index < steps.length - 1 && <ArrowRight className="home-process-arrow" size={19} strokeWidth={1.3} aria-hidden="true" />}
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
 

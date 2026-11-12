@@ -94,7 +94,7 @@ function readJsonSetting<T>(value: string, schema: z.ZodType<T>, key: string): T
   return result.data;
 }
 
-export async function getSiteContactSettings(): Promise<SiteContactSettings> {
+export async function getSiteContactSettings(options?: { useDefaultAddress?: boolean }): Promise<SiteContactSettings> {
   const settings = await prisma.siteSetting.findMany({
     where: {
       key: {
@@ -117,10 +117,17 @@ export async function getSiteContactSettings(): Promise<SiteContactSettings> {
       },
     },
   });
+  return resolveSiteContactSettings(settings, options);
+}
+
+export function resolveSiteContactSettings(
+  settings: Array<{ key: string; value: string }>,
+  options?: { useDefaultAddress?: boolean },
+): SiteContactSettings {
   const values = new Map(settings.map(({ key, value }) => [key, value]));
   const legacyPhone = values.get('phone') ?? '';
   const legacyEmail = values.get('email') ?? '';
-  const legacyAddress = values.get('address') ?? 'Düzce, Türkiye';
+  const legacyAddress = values.get('address') ?? (options?.useDefaultAddress === false ? '' : 'Düzce, Türkiye');
   const phones = values.has('contact_phones')
     ? readJsonSetting(values.get('contact_phones')!, z.array(z.string()).max(10), 'contact_phones')
     : [legacyPhone, '', ''];
