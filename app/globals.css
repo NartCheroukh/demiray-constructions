@@ -2838,7 +2838,7 @@ html[dir="rtl"] .hero-visual::before { right: 0; left: auto; transform: skewX(10
   content: "";
   pointer-events: none;
 }
-.hero-scene-image { z-index: 0; object-fit: cover; object-position: center bottom; filter: brightness(1.05) contrast(1.035); }
+.hero-scene-image { z-index: 0; object-fit: cover; object-position: center bottom; }
 
 .hero-stats {
   position: absolute;
@@ -2901,7 +2901,7 @@ html[dir="rtl"] .hero-visual::before { right: 0; left: auto; transform: skewX(10
   .hero-description { font-size: 13px; }
   .hero-visual { margin: 0; }
   .hero-visual::before { display: none; }
-  .hero-scene { aspect-ratio: 1672 / 941; }
+  .hero-scene { aspect-ratio: 1365 / 768; }
   .hero-scene::before { background: linear-gradient(90deg, rgba(5, 5, 5, .38), rgba(5, 5, 5, .15) 35%, transparent 75%); }
   .hero-stats {
     position: relative;

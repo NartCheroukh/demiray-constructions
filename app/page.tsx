@@ -9,7 +9,7 @@ import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import LocaleText from '@/components/store/locale-text';
 import CategoryCardLight from '@/components/store/category-card-light';
-import heroScene from '@/public/images/home/hero-reference-scene.webp';
+import heroScene from '@/public/images/home/hero-demiray-hq.png';
 
 const categoryIcons: Record<string, LucideIcon> = {
   'proje-yonetimi': DraftingCompass,
@@ -142,7 +142,9 @@ export default async function HomePage() {
                 alt=""
                 fill
                 priority
+                quality={100}
                 sizes="(max-width: 760px) 100vw, 63vw"
+                unoptimized
               />
               <svg className="hero-blueprint" viewBox="0 0 640 400" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M330 292V110L456 62L616 98V292M330 110L485 145L616 98M456 62V245M485 145V316M330 168L485 201L616 155M330 225L485 257L616 213M370 96V301M410 80V310M530 128V307M575 111V297" />
