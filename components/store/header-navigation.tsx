@@ -120,7 +120,22 @@ export default function HeaderNavigation({
     missingSlugs.splice(100);
     if (!missingSlugs.length) return;
 
+    const attempted = attemptedCategories.current;
+    const attemptedKeys: string[] = [];
+    const markAttempted = (items: CategoryNode[]) => {
+      for (const category of items) {
+        if (!category.showInNavigation) continue;
+        if (missingSlugs.includes(category.slug)) {
+          const key = JSON.stringify([locale, category.slug, category.name]);
+          attemptedKeys.push(key);
+          attempted.add(key);
+        }
+        markAttempted(category.children);
+      }
+    };
+    markAttempted(categories);
     const controller = new AbortController();
+    let settled = false;
     async function loadCategoryTranslations() {
       try {
         const response = await fetch('/api/translations/categories', {
@@ -143,25 +158,24 @@ export default function HeaderNavigation({
           console.warn('Some navigation categories remain untranslated:', result.missingSlugs ?? []);
         }
         if (!controller.signal.aborted) {
-          const markAttempted = (items: CategoryNode[]) => {
-            for (const category of items) {
-              if (!category.showInNavigation) continue;
-              if (missingSlugs.includes(category.slug)) {
-                attemptedCategories.current.add(JSON.stringify([locale, category.slug, category.name]));
-              }
-              markAttempted(category.children);
-            }
-          };
-          markAttempted(categories);
+          settled = true;
           mergeTranslations(locale, result.translations);
         }
       } catch (cause) {
-        if (!controller.signal.aborted) console.error('Navigation category translations could not be loaded:', cause);
+        if (!controller.signal.aborted) {
+          settled = true;
+          console.error('Navigation category translations could not be loaded:', cause);
+        }
       }
     }
 
     void loadCategoryTranslations();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (!settled) {
+        attemptedKeys.forEach((key) => attempted.delete(key));
+      }
+    };
   }, [categories, locale, loadingTranslations, mergeTranslations, translate]);
 
   function closeMenus() {

@@ -3,6 +3,7 @@ import './globals.css';
 import Header from '@/components/store/header';
 import Footer from '@/components/store/footer';
 import PublicGoldDust from '@/components/store/public-gold-dust';
+import GoldHover from '@/components/store/gold-hover';
 import SiteLocaleProvider from '@/components/store/site-locale-provider';
 import { getLocaleDirection, isLocale } from '@/lib/i18n';
 import { cookies, headers } from 'next/headers';
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SiteLocaleProvider initialLocale={locale} initialTranslations={initialTranslations} activeLocales={activeLocales}>
           <div className="min-h-screen text-[var(--foreground)]">
             <PublicGoldDust />
+            <GoldHover />
             {!isOfflineProformaDemo && <Header />}
             <main>{children}</main>
             {!isOfflineProformaDemo && <Footer />}

@@ -7,6 +7,7 @@ import { isLocale } from '@/lib/i18n';
 import { getDeepLUsage, hashTranslationSource } from '@/lib/deepl';
 import { errorMetadata, recordTranslationError, translateTextWithDeepLService } from '@/lib/translation-service';
 import { prisma } from '@/lib/prisma';
+import { projectPageSettingKey, projectPageSlugs, type ProjectPageField } from '@/lib/project-pages';
 import { invalidateStoredTranslations } from '@/lib/site-translations';
 
 const translationSchema = z.object({
@@ -116,7 +117,15 @@ export async function searchTranslatableContent(input: unknown) {
   const result = z.string().trim().min(2).max(100).safeParse(input);
   if (!result.success) return { items: [], error: 'Aramak için en az iki karakter girin.' };
   const query = result.data;
-  const [products, categories] = await Promise.all([
+  const projectFields: Array<[ProjectPageField, string]> = [
+    ['title', 'Başlık'], ['intro', 'Giriş'], ['requestHeading', 'Talep başlığı'],
+    ['drawingHeading', 'Bölüm başlığı'], ['drawingContent', 'Bölüm içeriği'],
+    ['content', 'İçerik'], ['additionalContent1', 'Ek içerik 1'], ['additionalContent2', 'Ek içerik 2'],
+  ];
+  const projectKeys = projectPageSlugs.flatMap((slug) => projectFields.map(([field, label]) => ({
+    key: projectPageSettingKey(slug, field), label: `Proje · ${slug} · ${label}`, field,
+  })));
+  const [products, categories, projectSettings] = await Promise.all([
     prisma.product.findMany({
       where: {
         isActive: true,
@@ -126,6 +135,7 @@ export async function searchTranslatableContent(input: unknown) {
           { description: { contains: query, mode: 'insensitive' } },
           { customsShippingNote: { contains: query, mode: 'insensitive' } },
           { variantType: { contains: query, mode: 'insensitive' } },
+          { variants: { some: { isActive: true, name: { contains: query, mode: 'insensitive' } } } },
           { attributes: { some: { OR: [
             { key: { contains: query, mode: 'insensitive' } },
           ] } } },
@@ -142,6 +152,7 @@ export async function searchTranslatableContent(input: unknown) {
         sku: true,
         brand: { select: { name: true } },
         attributes: { select: { key: true } },
+        variants: { where: { isActive: true }, select: { name: true, sku: true } },
       },
       take: 20,
       orderBy: { name: 'asc' },
@@ -160,6 +171,10 @@ export async function searchTranslatableContent(input: unknown) {
       take: 20,
       orderBy: { name: 'asc' },
     }),
+    prisma.siteSetting.findMany({
+      where: { key: { in: projectKeys.map(({ key }) => key) } },
+      select: { key: true, value: true },
+    }),
   ]);
   const fieldOptions = (label: string, values: Array<[string, string | null]>, preserve: string[] = []) =>
     values.filter(([, value]) => Boolean(value?.trim()) && value!.length <= 4000)
@@ -177,12 +192,24 @@ export async function searchTranslatableContent(input: unknown) {
     ...products.flatMap((product) => product.attributes.flatMap((attribute) => fieldOptions(`Ürün · ${product.name}`, [
       ['Teknik özellik adı', attribute.key],
     ], [product.sku, product.brand?.name ?? '']))),
+    ...products.flatMap((product) => product.variants.flatMap((variant) => fieldOptions(`Ürün · ${product.name}`, [
+      ['Varyant adı', variant.name],
+    ], [product.sku, variant.sku ?? '', product.brand?.name ?? '']))),
     ...categories.flatMap((category) => fieldOptions(`Kategori · ${category.name}`, [
       ['Kategori adı', category.name],
       ['Açıklama', category.description],
       ['SEO başlığı', category.seoTitle],
       ['SEO açıklaması', category.seoDescription],
     ])),
+    ...projectSettings.flatMap((setting) => {
+      const definition = projectKeys.find(({ key }) => key === setting.key);
+      if (!definition) return [];
+      const values = definition.field === 'requestHeading' ? setting.value.split('\n') : [setting.value];
+      return values
+        .map((value) => value.trim())
+        .filter((value) => value.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')))
+        .flatMap((value) => fieldOptions(definition.label, [['Metin', value]]));
+    }),
   ];
   return { items, error: null };
 }

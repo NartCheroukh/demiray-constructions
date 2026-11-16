@@ -1,3 +1,5 @@
+import { getStorefrontMissingTranslations } from './storefront-missing-translations';
+
 export const supportedLocales = [
   { code: 'tr', name: 'Türkçe' },
   { code: 'en', name: 'English' },
@@ -2572,16 +2574,24 @@ export function isLocale(value: string | null | undefined): value is Locale {
 }
 
 export function getBuiltinTranslations(locale: Locale): TranslationMap {
-  return {
+  const translations = {
+    ...getStorefrontMissingTranslations(locale),
     ...commonTranslations[locale],
     ...storefrontTranslations[locale],
     ...storefrontSupplementTranslations[locale],
     ...homeServiceTranslations[locale],
   };
+  for (const source of [
+    'Daire içi isteklerinizi belirtin',
+    'Arsa bilgilerini ve imar durumunu gönderin',
+    'Tüm Projeleri Çizelim',
+  ]) {
+    const upper = source.toLocaleUpperCase('tr');
+    if (translations[source] && !translations[upper]) translations[upper] = translations[source];
+  }
+  return translations;
 }
 
 export const builtinTranslationSources = Array.from(
-  new Set([commonTranslations, homeServiceTranslations].flatMap((group) =>
-    Object.values(group).flatMap((translations) => Object.keys(translations ?? {})),
-  )),
+  new Set(supportedLocales.flatMap(({ code }) => Object.keys(getBuiltinTranslations(code)))),
 ).sort((left, right) => left.localeCompare(right, 'tr'));

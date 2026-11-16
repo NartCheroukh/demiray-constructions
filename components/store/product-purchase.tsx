@@ -36,6 +36,9 @@ export default function ProductPurchase({
   const [pending, startTransition] = useTransition();
   const displayedPrice = selectedVariant?.price ?? price;
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
+  const variantName = (variant: ProductVariantOption) => (
+    variant.name === variant.sku || variant.name === sku ? variant.name : translate(variant.name)
+  );
 
   useEffect(() => setQuantity(1), [selectedVariant?.id]);
 
@@ -47,11 +50,11 @@ export default function ProductPurchase({
     <>
       <div className="purchase-price">
         <span>{translate('Fiyat')}</span>
-        <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong>        <small data-no-translate>/ {unit}</small></div>
+        <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong>        <small>/ {translate(unit)}</small></div>
       </div>
       {hasVariants && (
         <p className="selected-variant-sku">
-          Seçili varyant: <strong data-no-translate>{selectedVariant?.name ?? '—'}</strong>
+          {translate('Seçili varyant:')} <strong data-no-translate>{selectedVariant ? variantName(selectedVariant) : '—'}</strong>
           {' · '}SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong>
         </p>
       )}
@@ -72,7 +75,7 @@ export default function ProductPurchase({
             >
               <span className="variant-radio" />
               <span className="variant-thumbnail" aria-hidden="true" style={{ backgroundImage: variant.imageUrl ? `url(${JSON.stringify(variant.imageUrl)})` : undefined }} />
-              <span className="variant-name"><span data-no-translate>{variant.name}</span>{variant.stock < 1 ? ` ${translate('(Stokta yok)')}` : ''}</span>
+              <span className="variant-name"><span data-no-translate>{variantName(variant)}</span>{variant.stock < 1 ? ` ${translate('(Stokta yok)')}` : ''}</span>
               <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{formatPrice(variant.price ?? price, currencyCode)}</strong></span>
             </button>
           ))}

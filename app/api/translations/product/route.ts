@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { isLocale, type TranslationMap } from '@/lib/i18n';
+import { getBuiltinTranslations, isLocale, type TranslationMap } from '@/lib/i18n';
 import { prisma } from '@/lib/prisma';
 import { translateTextWithDeepLService } from '@/lib/translation-service';
 
@@ -31,20 +31,27 @@ export async function POST(request: Request) {
     const product = await prisma.product.findFirst({
       where: { slug, isActive: true },
       select: {
-        name: true, description: true, shortDescription: true, customsShippingNote: true, sku: true,
+        name: true, description: true, shortDescription: true, customsShippingNote: true, sku: true, variantType: true,
         brand: { select: { name: true } },
         category: { select: { name: true } },
         attributes: { select: { key: true } },
+        variants: { where: { isActive: true }, select: { name: true, sku: true } },
       },
     });
     if (!product) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
     const { name: productName, sku } = product;
+    const builtin = getBuiltinTranslations(locale);
+    const variantSources = [product.variantType, ...product.variants
+      .filter((variant) => variant.name !== variant.sku && variant.name !== product.sku && /\p{L}{2}/u.test(variant.name) && !/\d/u.test(variant.name))
+      .map((variant) => variant.name)]
+      .filter((source): source is string => typeof source === 'string' && Boolean(source.trim()) && !builtin[source]);
     const sources = Array.from(new Set([
       product.name,
       product.description ?? product.shortDescription,
       product.category?.name,
       product.customsShippingNote,
       ...product.attributes.map((attribute) => attribute.key),
+      ...variantSources,
     ].filter((source): source is string => Boolean(source?.trim()))));
     const preserve = [product.sku, product.brand?.name].filter((value): value is string => Boolean(value && value.length <= 200));
     const translations: TranslationMap = {};

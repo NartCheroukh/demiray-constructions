@@ -40,3 +40,22 @@ test('translation cache coalesces reads, validates hashes and invalidates after 
     mock.restoreAll();
   }
 });
+
+test('a failed translation-cache read is not cached or left in flight', async () => {
+  let calls = 0;
+  const original = prisma.siteTranslation.findMany;
+  prisma.siteTranslation.findMany = (async () => {
+    calls += 1;
+    if (calls === 1) throw new Error('database unavailable');
+    return [{ source: 'source', value: 'translated', sourceHash: hashTranslationSource('source') }];
+  }) as typeof prisma.siteTranslation.findMany;
+  try {
+    invalidateStoredTranslations('fr');
+    await assert.rejects(getStoredTranslations('fr'), /database unavailable/);
+    assert.deepEqual(await getStoredTranslations('fr'), { source: 'translated' });
+    assert.equal(calls, 2);
+  } finally {
+    prisma.siteTranslation.findMany = original;
+    invalidateStoredTranslations('fr');
+  }
+});

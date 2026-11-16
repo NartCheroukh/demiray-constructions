@@ -126,8 +126,10 @@ export default async function HomePage() {
           <div className="hero-copy">
             <p className="eyebrow hero-label"><span />demiraytedarik.com</p>
             <h1><span><LocaleText>İnşaata mı başlıyorsunuz?</LocaleText></span><strong><LocaleText>Tadilat mı yapacaksınız?</LocaleText></strong></h1>
-            <div className="hero-description">
-              <p><LocaleText>İhtiyacınız olan tüm inşaat malzemelerini uygun fiyat, şeffaf, hızlı ve güven içerisinde birlikte tedarik edelim. Projenizi başından sonuna birlikte yürütelim.</LocaleText></p>
+            <div className="hero-description space-y-2">
+              <p><strong><LocaleText>Gelin...</LocaleText></strong>{' '}<LocaleText>İnşaat sürecini baştan sona birlikte yürütelim.</LocaleText></p>
+              <p><strong><LocaleText>Gelin...</LocaleText></strong>{' '}<LocaleText>İhtiyacınız olan tüm malzemeleri uygun fiyatlarla, şeffaf, hızlı ve güvenilir bir şekilde birlikte tedarik edelim ve istediğiniz yere ulaştıralım.</LocaleText></p>
+              <p><strong><LocaleText>Gelin...</LocaleText></strong>{' '}<LocaleText>İhtiyacınız olan tüm imalat ustalarını sizin adınıza organize edelim ve sizlerle buluşturalım.</LocaleText></p>
             </div>
             <div className="hero-actions">
               <Link className="button-gold" href="/urunler"><LocaleText>Kataloğu Keşfet</LocaleText> <ArrowRight size={14} /></Link>

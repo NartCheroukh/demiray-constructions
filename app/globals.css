@@ -3462,3 +3462,37 @@ html[dir="rtl"] .product-specifications td { text-align: right; }
   .contact-card:hover { transform: none; }
   .product-card:hover .product-card-image { transform: none; }
 }
+
+/* Magnetic gold hover glow (customer storefront only; see components/store/gold-hover.tsx) */
+.gold-hover-glow {
+  --gx: 50%;
+  --gy: 50%;
+  --gr: 150px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  contain: layout paint style;
+  background: radial-gradient(circle var(--gr) at var(--gx) var(--gy), rgba(246, 200, 95, .12), rgba(212, 175, 55, .055) 48%, transparent 100%);
+  mix-blend-mode: screen;
+  transition: opacity 280ms ease;
+  will-change: transform, opacity;
+}
+.gold-hover-glow::before {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(circle calc(var(--gr) * 1.1) at var(--gx) var(--gy), rgba(246, 200, 95, .5), rgba(212, 175, 55, .16) 52%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  content: "";
+}
+@media (hover: none), (pointer: coarse) { .gold-hover-glow { display: none; } }
+@media (prefers-reduced-motion: reduce) { .gold-hover-glow { transition: none; } }

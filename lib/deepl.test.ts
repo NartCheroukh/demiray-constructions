@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 import {
   countTranslationCharacters,
   getDeepLRequestCharacters,
   hashTranslationSource,
   translateWithDeepL,
 } from './deepl';
-import { getBuiltinTranslations, getLocaleDirection, isLocale, supportedLocales } from './i18n';
+import { builtinTranslationSources, getBuiltinTranslations, getLocaleDirection, isLocale, supportedLocales } from './i18n';
 
 const originalFetch = globalThis.fetch;
 const originalApiKey = process.env.DEEPL_API_KEY;
@@ -27,6 +29,41 @@ test('storefront locale configuration preserves its active language scope and RT
   assert.equal(getLocaleDirection('tr'), 'ltr');
 });
 
+test('all supported dictionaries cover every builtin source and retain placeholders', () => {
+  for (const { code } of supportedLocales.filter(({ code }) => code !== 'tr')) {
+    const translations = getBuiltinTranslations(code);
+    for (const source of builtinTranslationSources) {
+      assert.ok(translations[source]?.trim(), `${code} is missing: ${source}`);
+      const placeholders = (value: string) => [...value.matchAll(/\{\w+\}/g)].map(([token]) => token).sort();
+      assert.deepEqual(placeholders(translations[source]), placeholders(source), `${code}: ${source}`);
+    }
+  }
+});
+
+test('authentication page JSX text has translations in every storefront language', () => {
+  const files = [
+    'app/kayit/page.tsx',
+    'components/store/customer-registration-form.tsx',
+    'app/sifremi-unuttum/page.tsx',
+    'components/store/password-reset-request-form.tsx',
+  ];
+  for (const file of files) {
+    const root = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxText(node)) {
+        const source = node.text.trim().replace(/\s+/g, ' ');
+        if (/\p{L}/u.test(source)) {
+          for (const { code } of supportedLocales.filter(({ code }) => code !== 'tr')) {
+            assert.ok(getBuiltinTranslations(code)[source]?.trim(), `${file}: ${code} is missing ${source}`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(root);
+  }
+});
+
 test('storefront translations cover product, favorites, cart, and project UI', () => {
   const arabic = getBuiltinTranslations('ar');
   assert.equal(arabic['Favorilerime Ekle'], 'أضف إلى المفضلة');
@@ -43,6 +80,10 @@ test('homepage copy is translated in every supported non-Turkish locale', () => 
     'Uzman ekibimiz yanınızda',
     'Güncel katalog bilgileri',
     'Hizmet avantajları',
+    'Gelin...',
+    'İnşaat sürecini baştan sona birlikte yürütelim.',
+    'İhtiyacınız olan tüm malzemeleri uygun fiyatlarla, şeffaf, hızlı ve güvenilir bir şekilde birlikte tedarik edelim ve istediğiniz yere ulaştıralım.',
+    'İhtiyacınız olan tüm imalat ustalarını sizin adınıza organize edelim ve sizlerle buluşturalım.',
     'Gelin... İnşaat sürecini baştan sona beraber yürütelim.',
     'Gelin... İhtiyacınız olan tüm malzemeleri uygun fiyata, şeffaf, hızlı ve güven içerisinde birlikte tedarik edelim ve yerine ulaştıralım.',
     'Gelin... İhtiyacınız olan imalat ustalarını sizin adınıza organize edip sizlere ulaştıralım.',
@@ -65,6 +106,15 @@ test('project navigation categories are translated in all supported non-Turkish 
     const translations = getBuiltinTranslations(code);
     for (const source of sources) {
       assert.ok(translations[source] && translations[source] !== source, `${code} is missing: ${source}`);
+    }
+  }
+});
+
+test('project-page default headings also translate when stored in uppercase', () => {
+  for (const { code } of supportedLocales.filter(({ code }) => code !== 'tr')) {
+    const translations = getBuiltinTranslations(code);
+    for (const source of ['Daire içi isteklerinizi belirtin', 'Arsa bilgilerini ve imar durumunu gönderin', 'Tüm Projeleri Çizelim']) {
+      assert.equal(translations[source.toLocaleUpperCase('tr')], translations[source]);
     }
   }
 });
