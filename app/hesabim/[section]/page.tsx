@@ -4,8 +4,8 @@ import ProductCard from '@/components/store/product-card';
 import { updateCustomerProfile, saveCustomerAddress, deleteCustomerAddress, removeFavorite, changeCustomerPassword } from '@/app/hesabim/actions';
 import { requireCustomer } from '@/lib/customer-access';
 import { prisma } from '@/lib/prisma';
-import { formatPrice } from '@/lib/utils';
 import LocaleText from '@/components/store/locale-text';
+import LocalizedPrice from '@/components/store/localized-price';
 
 const sections: Record<string, string> = { profil: 'Profilim', siparisler: 'Siparişlerim', adresler: 'Adreslerim', favoriler: 'Favorilerim', teklifler: 'Teklif Taleplerim', ayarlar: 'Hesap Ayarları' };
 
@@ -30,10 +30,25 @@ export default async function CustomerAccountSection({ params }: { params: { sec
   }
   if (params.section === 'siparisler') {
     const orders = await prisma.order.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, include: { payment: true } });
-    return <main className={base}><AccountHeading title={title} /><div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · <LocaleText>{order.status}</LocaleText> · <LocaleText>Ödeme:</LocaleText> <LocaleText>{order.payment?.status ?? 'Bekleniyor'}</LocaleText></small></span><strong>{formatPrice(order.total, order.currencyCode)}</strong></Link>)}{!orders.length && <p className="customer-empty-state"><LocaleText>Siparişiniz bulunmuyor.</LocaleText></p>}</div></main>;
+    return <main className={base}><AccountHeading title={title} /><div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · <LocaleText>{order.status}</LocaleText> · <LocaleText>Ödeme:</LocaleText> <LocaleText>{order.payment?.status ?? 'Bekleniyor'}</LocaleText></small></span><strong><LocalizedPrice value={order.total} currency={order.currencyCode} /></strong></Link>)}{!orders.length && <p className="customer-empty-state"><LocaleText>Siparişiniz bulunmuyor.</LocaleText></p>}</div></main>;
   }
   if (params.section === 'favoriler') {
-    const wishlist = await prisma.wishlist.findUnique({ where: { userId: user.id }, include: { items: { include: { product: { include: { brand: true, images: true } } } } } });
+    const wishlist = await prisma.wishlist.findUnique({
+      where: { userId: user.id },
+      include: {
+        items: {
+          include: {
+            product: {
+              include: {
+                brand: true,
+                images: true,
+                variants: { where: { isActive: true }, select: { id: true } },
+              },
+            },
+          },
+        },
+      },
+    });
     return <main className={base}><AccountHeading title={title} /><div className="product-grid">{wishlist?.items.filter((item) => item.product.isActive).map(({ product }) => <div key={product.id}><ProductCard product={product} /><form action={removeFavorite} className="favorite-remove"><input type="hidden" name="productId" value={product.id} /><button className="text-action" type="submit"><LocaleText>Favorilerden Kaldır</LocaleText></button></form></div>)}</div>{!wishlist?.items.length && <p className="customer-empty-state"><LocaleText>Henüz favori ürün eklemediniz.</LocaleText></p>}</main>;
   }
   const quotes = await prisma.quoteRequest.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } });

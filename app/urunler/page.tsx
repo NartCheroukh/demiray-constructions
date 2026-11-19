@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import ProductCard from '@/components/store/product-card';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { buildCategoryTree, findCategoryPathById, getCategoryAndDescendantIds, getCategoryHref, type CategoryNode } from '@/lib/categories';
 import LocaleText from '@/components/store/locale-text';
+import CatalogArchitecturalBackground from '@/components/store/catalog-architectural-background';
 
 export type CatalogSearchParams = {
   q?: string;
@@ -13,6 +14,7 @@ export type CatalogSearchParams = {
   min?: string;
   max?: string;
   stok?: string;
+  siralama?: string;
 };
 
 function CatalogFilters({
@@ -32,52 +34,64 @@ function CatalogFilters({
   searchParams: CatalogSearchParams;
   query: string;
 }) {
+  const resetParams = new URLSearchParams();
+  if (query) resetParams.set('q', query);
+  if (selectedCategory) resetParams.set('kategori', selectedCategory.slug);
+  const resetHref = resetParams.size ? `/urunler?${resetParams.toString()}` : '/urunler';
+
   return (
     <div className="filter-form">
-      <h2><SlidersHorizontal size={13} /> Kategoriler</h2>
+      <h2><SlidersHorizontal size={15} /><LocaleText>Filtreler</LocaleText></h2>
       <nav className="sidebar-categories" aria-label="Kategoriler">
         <Link className={!selectedCategory ? 'is-current' : ''} href="/urunler"><LocaleText>Tüm Ürünler</LocaleText></Link>
-      {categories.map((category) => {
-        const isActiveRoot = category.id === activeRoot?.id;
-        return (
-          <div className="sidebar-category-group" key={category.id}>
-            <Link className={isActiveRoot ? 'is-current' : ''} href={getCategoryHref([category])}><LocaleText>{category.name}</LocaleText></Link>
-            {isActiveRoot && category.children.length > 0 && (
-              <ul className="sidebar-subcategories">
-                {category.children.map((child) => (
-                  <li key={child.id}>
-                    <Link className={selectedCategory?.id === child.id ? 'is-current' : ''} href={getCategoryHref([category, child])}><LocaleText>{child.name}</LocaleText></Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      })}
+        {categories.map((category) => {
+          const isActiveRoot = category.id === activeRoot?.id;
+          return (
+            <div className="sidebar-category-group" key={category.id}>
+              <Link className={isActiveRoot ? 'is-current' : ''} href={getCategoryHref([category])}><LocaleText>{category.name}</LocaleText></Link>
+              {category.children.length > 0 && (
+                <details className="sidebar-category-accordion" open={isActiveRoot}>
+                  <summary aria-label="Alt kategorileri aç veya kapat"><ChevronDown size={14} /></summary>
+                  <ul className="sidebar-subcategories">
+                    {category.children.map((child) => (
+                      <li key={child.id}>
+                        <Link className={selectedCategory?.id === child.id ? 'is-current' : ''} href={getCategoryHref([category, child])}><LocaleText>{child.name}</LocaleText></Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       <form action="/urunler" className="filter-form-fields">
         <input type="hidden" name="q" value={query} />
         <input type="hidden" name="kategori" value={selectedCategory?.slug ?? ''} />
-        <details className="catalog-filter-section">
-          <summary>Marka</summary>
+        <input type="hidden" name="siralama" value={searchParams.siralama ?? 'onerilen'} />
+        <details className="catalog-filter-section" open={Boolean(selectedBrand)}>
+          <summary><LocaleText>Marka</LocaleText></summary>
           <select name="marka" defaultValue={selectedBrand} aria-label="Marka">
-            <option value="">Tüm Markalar</option>
+            <option value=""><LocaleText>Tüm Markalar</LocaleText></option>
             {brands.map((brand) => <option value={brand.slug} key={brand.id} data-no-translate>{brand.name}</option>)}
           </select>
         </details>
-        <details className="catalog-filter-section">
-          <summary>Fiyat Aralığı (₺)</summary>
+        <details className="catalog-filter-section" open={Boolean(searchParams.min || searchParams.max)}>
+          <summary><LocaleText>Fiyat Aralığı (₺)</LocaleText></summary>
           <div className="price-inputs">
-            <input name="min" type="number" min="0" placeholder="Min" defaultValue={searchParams.min} aria-label="Minimum fiyat" />
-            <input name="max" type="number" min="0" placeholder="Maks" defaultValue={searchParams.max} aria-label="Maksimum fiyat" />
+            <label><span><LocaleText>Min</LocaleText></span><input name="min" type="number" min="0" step="0.01" placeholder="0" defaultValue={searchParams.min} aria-label="Minimum fiyat" /></label>
+            <label><span><LocaleText>Maks</LocaleText></span><input name="max" type="number" min="0" step="0.01" placeholder="—" defaultValue={searchParams.max} aria-label="Maksimum fiyat" /></label>
           </div>
         </details>
-        <details className="catalog-filter-section">
-          <summary>Stok durumu</summary>
-          <label className="stock-filter"><input name="stok" type="checkbox" value="1" defaultChecked={searchParams.stok === '1'} /> Stokta olanlar</label>
+        <details className="catalog-filter-section" open={searchParams.stok === '1'}>
+          <summary><LocaleText>Stok durumu</LocaleText></summary>
+          <label className="stock-filter"><input name="stok" type="checkbox" value="1" defaultChecked={searchParams.stok === '1'} /> <LocaleText>Stokta olanlar</LocaleText></label>
         </details>
-        <button className="filter-submit" type="submit">Filtrele</button>
+        <div className="filter-actions">
+          <button className="filter-submit" type="submit"><LocaleText>Filtreleri Uygula</LocaleText></button>
+          <Link className="filter-reset" href={resetHref}><LocaleText>Sıfırla</LocaleText></Link>
+        </div>
       </form>
     </div>
   );
@@ -87,6 +101,9 @@ export default async function CatalogPage({
   searchParams,
 }: { searchParams: CatalogSearchParams }) {
   const query = searchParams.q?.trim() ?? '';
+  const sortMode = searchParams.siralama === 'yeni' || searchParams.siralama === 'isim'
+    ? searchParams.siralama
+    : 'onerilen';
   const [categoryRecords, selectedBrand, brands] = await Promise.all([
     prisma.category.findMany({ where: { isActive: true, showInNavigation: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
     searchParams.marka ? prisma.brand.findUnique({ where: { slug: searchParams.marka } }) : Promise.resolve(null),
@@ -137,8 +154,17 @@ export default async function CatalogPage({
     prisma.product.count({ where }),
   ]);
   const orderedIds = orderUnorderedLast(ranked).map((item) => item.id);
-  const loaded = await prisma.product.findMany({ where: { id: { in: orderedIds } }, include: { brand: true, images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] } } });
+  const loaded = await prisma.product.findMany({
+    where: { id: { in: orderedIds } },
+    include: {
+      brand: true,
+      images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
+      variants: { where: { isActive: true }, select: { id: true } },
+    },
+  });
   const products = orderedIds.flatMap((id) => loaded.filter((product) => product.id === id));
+  if (sortMode === 'yeni') products.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+  if (sortMode === 'isim') products.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
   const title = selectedCategory?.name ?? (query ? 'Arama Sonuçları' : 'Ürünler');
   const filterProps = {
     categories: categoryTree,
@@ -151,7 +177,8 @@ export default async function CatalogPage({
   };
 
   return (
-    <div>
+    <div className="catalog-page">
+      <CatalogArchitecturalBackground />
       <section className="catalog-intro">
         <div className="container-shell">
           <div className="breadcrumbs">
@@ -162,23 +189,36 @@ export default async function CatalogPage({
             {!selectedCategory && <><span>/</span><strong><LocaleText>{title}</LocaleText></strong></>}
           </div>
           <h1><LocaleText>{title}</LocaleText></h1>
-          <p>{resultCount} <LocaleText>ürün listeleniyor</LocaleText></p>
         </div>
       </section>
 
       <div className="container-shell catalog-layout">
         <section className="catalog-results" aria-label="Ürün sonuçları">
           <div className="catalog-toolbar">
-            <div>
-              <p className="eyebrow"><span /><LocaleText>İçerik Menüsü</LocaleText></p>
-              <Link className="catalog-all-products" href="/urunler"><LocaleText>Tüm Ürünler</LocaleText></Link>
-            </div>
-            <form action="/urunler" className="catalog-search">
+            <div className="catalog-toolbar-count"><strong>{resultCount}</strong><span><LocaleText>ürün listeleniyor</LocaleText></span></div>
+            <div className="catalog-toolbar-actions">
+              <form action="/urunler" className="catalog-search">
               {selectedCategory && <input type="hidden" name="kategori" value={selectedCategory.slug} />}
+              {selectedBrand && <input type="hidden" name="marka" value={selectedBrand.slug} />}
+              {searchParams.min && <input type="hidden" name="min" value={searchParams.min} />}
+              {searchParams.max && <input type="hidden" name="max" value={searchParams.max} />}
+              {searchParams.stok === '1' && <input type="hidden" name="stok" value="1" />}
               <input name="q" type="search" defaultValue={query} placeholder="Ürün ara..." aria-label="Ürün ara" />
-              <button type="submit" aria-label="Ürün ara"><Search size={14} /></button>
-            </form>
-            <div className="results-count">{resultCount} <LocaleText>ürün</LocaleText></div>
+              <label className="catalog-sort">
+                <span><LocaleText>Sırala</LocaleText></span>
+                <select name="siralama" defaultValue={sortMode} aria-label="Sıralama">
+                  <option value="onerilen"><LocaleText>Önerilen</LocaleText></option>
+                  <option value="yeni"><LocaleText>En yeni</LocaleText></option>
+                  <option value="isim"><LocaleText>İsim A–Z</LocaleText></option>
+                </select>
+              </label>
+              <button type="submit" aria-label="Arama ve sıralama uygula"><Search size={16} /><span className="sr-only"><LocaleText>Uygula</LocaleText></span></button>
+              </form>
+              <details className="mobile-catalog-drawer">
+                <summary><SlidersHorizontal size={15} /><LocaleText>Filtreler</LocaleText></summary>
+                <CatalogFilters {...filterProps} />
+              </details>
+            </div>
           </div>
 
           <div className="product-grid catalog-product-grid">
@@ -190,10 +230,6 @@ export default async function CatalogPage({
         <aside className="catalog-sidebar" aria-label="Kategoriler ve filtreler">
           <CatalogFilters {...filterProps} />
         </aside>
-        <details className="mobile-catalog-drawer">
-          <summary><SlidersHorizontal size={14} /> <LocaleText>Filtreler &amp; Kategoriler</LocaleText></summary>
-          <CatalogFilters {...filterProps} />
-        </details>
       </div>
     </div>
   );

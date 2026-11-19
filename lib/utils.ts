@@ -1,7 +1,21 @@
+import type { Locale } from '@/lib/i18n';
+
 export type CurrencyCode = 'TRY' | 'EUR' | 'USD' | 'GBP';
 
-export function formatPrice(value: number, currency: CurrencyCode = 'TRY') {
-  return new Intl.NumberFormat('tr-TR', {
+const numberLocales: Record<Locale, string> = {
+  tr: 'tr-TR',
+  en: 'en-US',
+  ar: 'ar-SA-u-nu-latn',
+  bs: 'bs-BA',
+  hr: 'hr-HR',
+  sr: 'sr-RS',
+  ro: 'ro-RO',
+  de: 'de-DE',
+  fr: 'fr-FR',
+};
+
+export function formatPrice(value: number, currency: CurrencyCode = 'TRY', locale: Locale = 'tr') {
+  return new Intl.NumberFormat(numberLocales[locale], {
     style: 'currency',
     currency,
     minimumFractionDigits: 2,

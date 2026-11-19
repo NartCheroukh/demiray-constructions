@@ -39,7 +39,11 @@ export default async function ProductPage({
   const [relatedProducts, categoryRecords, session] = await Promise.all([
     prisma.product.findMany({
       where: { isActive: true, id: { not: product.id }, categoryId: product.categoryId ?? undefined },
-      include: { images: true, brand: true },
+      include: {
+        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
+        brand: true,
+        variants: { where: { isActive: true }, select: { id: true } },
+      },
       take: 3,
     }),
     prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }),

@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { getCartForCurrentVisitor } from '@/lib/cart';
-import { formatPrice, type CurrencyCode } from '@/lib/utils';
+import type { CurrencyCode } from '@/lib/utils';
 import { removeCartItem, updateCartQuantity } from './actions';
 import LocaleText from '@/components/store/locale-text';
 import ResilientImage from '@/components/store/resilient-image';
+import LocalizedPrice from '@/components/store/localized-price';
 
 export default async function CartPage() {
   const { cart, isCustomer } = await getCartForCurrentVisitor();
@@ -41,7 +42,7 @@ export default async function CartPage() {
                     <Link href={`/urun/${item.product.slug}`}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
                     <small>
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
-                      SKU: <span data-no-translate>{itemSku}</span> · {formatPrice(unitPrice, item.product.currencyCode)} / <span data-no-translate>{item.product.unit}</span>
+                      SKU: <span data-no-translate>{itemSku}</span> · <LocalizedPrice value={unitPrice} currency={item.product.currencyCode} /> / <span data-no-translate>{item.product.unit}</span>
                     </small>
                     {!item.product.isActive || item.quantity > stock ? (
                       <span className="cart-stock-warning">
@@ -54,7 +55,7 @@ export default async function CartPage() {
                     <label><LocaleText>Adet</LocaleText><input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
                     <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
                   </form>
-                  <strong className="customer-cart-line-total">{formatPrice(unitPrice * item.quantity, item.product.currencyCode)}</strong>
+                  <strong className="customer-cart-line-total"><LocalizedPrice value={unitPrice * item.quantity} currency={item.product.currencyCode} /></strong>
                   <form action={removeCartItem}>
                     <input type="hidden" name="id" value={item.id} />
                     <button className="customer-cart-remove" type="submit" aria-label="Sepetten kaldır"><Trash2 size={15} /></button>
@@ -66,7 +67,7 @@ export default async function CartPage() {
           <aside className="customer-cart-summary">
             <p className="eyebrow"><span /><LocaleText>SİPARİŞ ÖZETİ</LocaleText></p>
             {Array.from(totalsByCurrency).map(([currency, total]) => (
-              <div key={currency}><span><LocaleText>Ara Toplam</LocaleText> · {currency}</span><strong>{formatPrice(total, currency)}</strong></div>
+              <div key={currency}><span><LocaleText>Ara Toplam</LocaleText> · {currency}</span><strong><LocalizedPrice value={total} currency={currency} /></strong></div>
             ))}
             <p><LocaleText>Kargo ve varsa vergiler sonraki adımda hesaplanır.</LocaleText></p>
             {isCustomer ? (

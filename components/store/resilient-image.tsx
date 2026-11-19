@@ -1,6 +1,7 @@
 'use client';
 
 import Image, { type ImageProps } from 'next/image';
+import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 import LocaleText from '@/components/store/locale-text';
 
@@ -23,7 +24,10 @@ export default function ResilientImage({ src, alt, unoptimized, fallbackSrc = fa
     <>
       <Image {...props} src={imageSrc} alt={alt} unoptimized={unoptimized ?? useOriginalUrl} onError={() => setFailedSource(src)} />
       {showFailure && failedSource === src && (
-        <span className="image-load-warning" role="status"><LocaleText>Görsel yüklenemedi</LocaleText></span>
+        <span className="image-load-warning" role="status">
+          <ImageOff size={22} strokeWidth={1.5} aria-hidden="true" />
+          <span><LocaleText>Görsel yüklenemedi</LocaleText></span>
+        </span>
       )}
     </>
   );

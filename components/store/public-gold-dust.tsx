@@ -5,6 +5,6 @@ import GoldDust from '@/components/gold-dust';
 
 export default function PublicGoldDust() {
   const pathname = usePathname();
-  if (pathname.startsWith('/admin') || pathname === '/admin-login') return null;
+  if (!pathname.startsWith('/urun/') && !pathname.startsWith('/proje-yonetimi/')) return null;
   return <GoldDust />;
 }

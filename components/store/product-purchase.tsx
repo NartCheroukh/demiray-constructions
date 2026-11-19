@@ -28,7 +28,7 @@ export default function ProductPurchase({
   isDevelopmentSample?: boolean;
   unit?: string;
 }) {
-  const { translate } = useSiteLocale();
+  const { locale, translate } = useSiteLocale();
   const { selectedVariant, selectVariant } = useProductVariant();
   const hasVariants = variants.length > 0;
   const [quantity, setQuantity] = useState(1);
@@ -50,7 +50,7 @@ export default function ProductPurchase({
     <>
       <div className="purchase-price">
         <span>{translate('Fiyat')}</span>
-        <div><strong>{formatPrice(displayedPrice, currencyCode)}</strong>        <small>/ {translate(unit)}</small></div>
+        <div><strong>{formatPrice(displayedPrice, currencyCode, locale)}</strong> <small>/ {translate(unit)}</small></div>
       </div>
       {hasVariants && (
         <p className="selected-variant-sku">
@@ -76,7 +76,7 @@ export default function ProductPurchase({
               <span className="variant-radio" />
               <span className="variant-thumbnail" aria-hidden="true" style={{ backgroundImage: variant.imageUrl ? `url(${JSON.stringify(variant.imageUrl)})` : undefined }} />
               <span className="variant-name"><span data-no-translate>{variantName(variant)}</span>{variant.stock < 1 ? ` ${translate('(Stokta yok)')}` : ''}</span>
-              <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{formatPrice(variant.price ?? price, currencyCode)}</strong></span>
+              <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{formatPrice(variant.price ?? price, currencyCode, locale)}</strong></span>
             </button>
           ))}
         </fieldset>
