@@ -5,19 +5,25 @@ import LocaleText from '@/components/store/locale-text';
 import ResilientImage from '@/components/store/resilient-image';
 import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
+import { getEurSalePrice } from '@/lib/sale-currency';
 
 type ProductCardData = Prisma.ProductGetPayload<{
   include: {
     brand: true;
     images: true;
-    variants: { where: { isActive: true }; select: { id: true } };
+    variants: { where: { isActive: true }; select: { id: true; eurSalePrice: true; price: true; salePrice: true } };
   };
 }>;
 
 export default function ProductCard({ product, priority = false }: { product: ProductCardData; priority?: boolean }) {
   const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
   const isDevelopmentSample = product.sku.startsWith('DEV-');
-  const isQuoteOnly = product.pricingMode === 'QUOTE_ONLY';
+  const variantPrices = product.variants.flatMap((variant) => {
+    const price = getEurSalePrice(product, variant);
+    return price ? [price] : [];
+  });
+  const price = product.variants.length ? variantPrices.reduce<typeof variantPrices[number] | null>((lowest, current) => !lowest || current.lt(lowest) ? current : lowest, null) : getEurSalePrice(product);
+  const isQuoteOnly = !isDevelopmentSample && !price;
 
   return (
     <article className="product-card">
@@ -40,7 +46,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</LocaleText></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : isQuoteOnly ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocalizedPrice value={product.salePrice ?? product.regularPrice} currency={product.currencyCode} />}</div>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : !price ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocalizedPrice value={price.toNumber()} currency="EUR" />}</div>
           </div>
           {!isQuoteOnly && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>

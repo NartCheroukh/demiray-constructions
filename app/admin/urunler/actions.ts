@@ -181,6 +181,9 @@ async function saveProductInternal(formData: FormData) {
 
   const existing = id ? await prisma.product.findUnique({ where: { id }, include: { images: { orderBy: { sortOrder: 'asc' } } } }) : null;
   if (id && !existing) throw new ProductInputError('Ürün bulunamadı.');
+  if (existing && existing.currencyCode !== result.data.currencyCode) {
+    throw new ProductInputError('Mevcut ürünün para birimi bu formdan değiştirilemez. Fiyat ve varyantların doğrulanacağı EUR geçiş ekranı henüz hazır değil.');
+  }
   const requestedSku = result.data.sku ?? existing?.sku;
   if (requestedSku && variantSkus.includes(requestedSku)) throw new ProductInputError('Ürün SKU’su ve varyant SKU’ları birbirinden farklı olmalıdır.');
   if (requestedSku) {

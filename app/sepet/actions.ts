@@ -4,19 +4,21 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getCartScope, getOrCreateCart } from '@/lib/cart';
+import { getEurSalePrice } from '@/lib/sale-currency';
 
 export async function addToCart(productId: string, quantity: number, variantId?: string) {
   const parsed = z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(1000), variantId: z.string().optional() }).safeParse({ productId, quantity, variantId });
   if (!parsed.success) return { error: 'Ürün miktarını kontrol edin.' };
-  const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, stockQuantity: true, _count: { select: { variants: { where: { isActive: true } } } } } });
-  if (!product) return { error: 'Bu ürün şu anda sepete eklenemiyor.' };
+  const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, pricingMode: 'FIXED', sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, stockQuantity: true, currencyCode: true, pricingMode: true, eurSalePrice: true, regularPrice: true, salePrice: true, _count: { select: { variants: { where: { isActive: true } } } } } });
+  if (!product) return { error: 'Bu ürün için doğrulanmış EUR satış fiyatı bulunmuyor veya ürün satışa açık değil.' };
   if (product._count.variants > 0 && !parsed.data.variantId) return { error: 'Lütfen bir seçenek belirleyin.' };
   let variantStock: number | null = null;
   if (parsed.data.variantId) {
-    const variant = await prisma.productVariant.findFirst({ where: { id: parsed.data.variantId, productId, isActive: true }, select: { stock: true } });
+    const variant = await prisma.productVariant.findFirst({ where: { id: parsed.data.variantId, productId, isActive: true }, select: { stock: true, eurSalePrice: true, price: true, salePrice: true } });
     if (!variant) return { error: 'Ürün seçeneği bulunamadı.' };
+    if (!getEurSalePrice(product, variant)) return { error: 'Bu seçenek için doğrulanmış EUR fiyatı bulunmuyor.' };
     variantStock = variant.stock;
-  }
+  } else if (!getEurSalePrice(product)) return { error: 'Bu ürün için doğrulanmış EUR satış fiyatı bulunmuyor.' };
   const availableStock = variantStock ?? product.stockQuantity;
   if (availableStock < parsed.data.quantity) return { error: `Stokta en fazla ${availableStock} adet bulunuyor.` };
   const cart = await getOrCreateCart();

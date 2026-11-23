@@ -13,6 +13,7 @@ import { authOptions } from '@/lib/auth';
 import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
+import { getEurSalePrice } from '@/lib/sale-currency';
 
 export default async function ProductPage({
   params,
@@ -42,7 +43,7 @@ export default async function ProductPage({
       include: {
         images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
         brand: true,
-        variants: { where: { isActive: true }, select: { id: true } },
+        variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
       },
       take: 3,
     }),
@@ -60,7 +61,7 @@ export default async function ProductPage({
     name: variant.name,
     sku: variant.sku,
     imageUrl: variant.imageUrl,
-    price: variant.salePrice ?? variant.price,
+    price: getEurSalePrice(product, variant)?.toNumber() ?? null,
     stock: variant.stock,
   }));
   const requestedVariantId = Array.isArray(searchParams?.variant)
@@ -69,6 +70,8 @@ export default async function ProductPage({
   const initialVariantId = variants.find((variant) => variant.id === requestedVariantId)?.id
     ?? variants[0]?.id
     ?? '';
+  const productPrice = getEurSalePrice(product);
+  const hasAvailablePrice = variants.length ? variants.some((variant) => variant.price !== null) : Boolean(productPrice);
 
   return (
     <div className="container-shell product-page">
@@ -94,7 +97,7 @@ export default async function ProductPage({
           <h1><LocaleText>{product.name}</LocaleText></h1>
           <p className="detail-brand"><LocaleText>Marka:</LocaleText> <strong>{isDevelopmentSample ? <LocaleText>Bilgi bekleniyor</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</strong><span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
-          {product.pricingMode === 'QUOTE_ONLY' ? (
+          {!isDevelopmentSample && !hasAvailablePrice ? (
             <>
               <p className="development-product-notice">Fiyat için bizimle iletişime geçin.</p>
               <QuoteRequestForm productName={product.name} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
@@ -103,8 +106,8 @@ export default async function ProductPage({
             <ProductPurchase
               productId={product.id}
               sku={product.sku}
-              currencyCode={product.currencyCode}
-              price={product.salePrice ?? product.regularPrice}
+              currencyCode="EUR"
+              price={productPrice?.toNumber() ?? null}
               stock={product.stockQuantity}
               unit={product.unit}
               isDevelopmentSample={isDevelopmentSample}

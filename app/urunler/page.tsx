@@ -78,7 +78,7 @@ function CatalogFilters({
           </select>
         </details>
         <details className="catalog-filter-section" open={Boolean(searchParams.min || searchParams.max)}>
-          <summary><LocaleText>Fiyat Aralığı (₺)</LocaleText></summary>
+          <summary><LocaleText>Fiyat Aralığı (€)</LocaleText></summary>
           <div className="price-inputs">
             <label><span><LocaleText>Min</LocaleText></span><input name="min" type="number" min="0" step="0.01" placeholder="0" defaultValue={searchParams.min} aria-label="Minimum fiyat" /></label>
             <label><span><LocaleText>Maks</LocaleText></span><input name="max" type="number" min="0" step="0.01" placeholder="—" defaultValue={searchParams.max} aria-label="Maksimum fiyat" /></label>
@@ -125,6 +125,7 @@ export default async function CatalogPage({
   const minimumPrice = Number(searchParams.min);
   const maximumPrice = Number(searchParams.max);
   const priceFilter = {
+    ...(searchParams.min || searchParams.max ? { gt: 0 } : {}),
     ...(Number.isFinite(minimumPrice) && searchParams.min ? { gte: minimumPrice } : {}),
     ...(Number.isFinite(maximumPrice) && searchParams.max ? { lte: maximumPrice } : {}),
   };
@@ -132,7 +133,20 @@ export default async function CatalogPage({
     isActive: true,
     ...(selectedCategory ? { categoryId: { in: getCategoryAndDescendantIds(selectedCategory) } } : {}),
     ...(selectedBrand ? { brandId: selectedBrand.id } : {}),
-    ...(Object.keys(priceFilter).length ? { regularPrice: priceFilter, NOT: [{ sku: { startsWith: 'DEV-' } }, { pricingMode: 'QUOTE_ONLY' as const }] } : {}),
+    ...(Object.keys(priceFilter).length ? { pricingMode: 'FIXED' as const, NOT: [{ sku: { startsWith: 'DEV-' } }], AND: [{ OR: [
+      { variants: { none: { isActive: true } }, OR: [
+        { eurSalePrice: priceFilter },
+        { eurSalePrice: null, currencyCode: 'EUR' as const, salePrice: priceFilter },
+        { eurSalePrice: null, currencyCode: 'EUR' as const, salePrice: null, regularPrice: priceFilter },
+      ] },
+      { variants: { some: { isActive: true, eurSalePrice: priceFilter } } },
+      { currencyCode: 'EUR' as const, variants: { some: { isActive: true, eurSalePrice: null, salePrice: priceFilter } } },
+      { currencyCode: 'EUR' as const, variants: { some: { isActive: true, eurSalePrice: null, salePrice: null, price: priceFilter } } },
+      { currencyCode: 'EUR' as const, variants: { some: { isActive: true, eurSalePrice: null, salePrice: null, price: null } }, OR: [
+        { eurSalePrice: priceFilter }, { eurSalePrice: null, salePrice: priceFilter },
+        { eurSalePrice: null, salePrice: null, regularPrice: priceFilter },
+      ] },
+    ] }] } : {}),
     ...(searchParams.stok === '1' ? { stockQuantity: { gt: 0 } } : {}),
     ...(query ? {
       OR: [
@@ -159,7 +173,7 @@ export default async function CatalogPage({
     include: {
       brand: true,
       images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
-      variants: { where: { isActive: true }, select: { id: true } },
+      variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
     },
   });
   const products = orderedIds.flatMap((id) => loaded.filter((product) => product.id === id));

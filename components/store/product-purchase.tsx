@@ -18,7 +18,7 @@ export default function ProductPurchase({
   isDevelopmentSample = false,
   unit = 'birim',
 }: {
-  price: number;
+  price: number | null;
   stock: number;
   sku: string;
   currencyCode: CurrencyCode;
@@ -34,7 +34,7 @@ export default function ProductPurchase({
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
   const [pending, startTransition] = useTransition();
-  const displayedPrice = selectedVariant?.price ?? price;
+  const displayedPrice = hasVariants ? selectedVariant?.price ?? null : price;
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
   const variantName = (variant: ProductVariantOption) => (
     variant.name === variant.sku || variant.name === sku ? variant.name : translate(variant.name)
@@ -50,7 +50,7 @@ export default function ProductPurchase({
     <>
       <div className="purchase-price">
         <span>{translate('Fiyat')}</span>
-        <div><strong>{formatPrice(displayedPrice, currencyCode, locale)}</strong> <small>/ {translate(unit)}</small></div>
+        <div><strong>{displayedPrice === null ? translate('Fiyat İçin Teklif Al') : formatPrice(displayedPrice, currencyCode, locale)}</strong> <small>/ {translate(unit)}</small></div>
       </div>
       {hasVariants && (
         <p className="selected-variant-sku">
@@ -76,7 +76,7 @@ export default function ProductPurchase({
               <span className="variant-radio" />
               <span className="variant-thumbnail" aria-hidden="true" style={{ backgroundImage: variant.imageUrl ? `url(${JSON.stringify(variant.imageUrl)})` : undefined }} />
               <span className="variant-name"><span data-no-translate>{variantName(variant)}</span>{variant.stock < 1 ? ` ${translate('(Stokta yok)')}` : ''}</span>
-              <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{formatPrice(variant.price ?? price, currencyCode, locale)}</strong></span>
+              <span className="variant-price"><small data-no-translate>{variant.sku ?? sku}</small><strong>{variant.price === null ? translate('Fiyat İçin Teklif Al') : formatPrice(variant.price, currencyCode, locale)}</strong></span>
             </button>
           ))}
         </fieldset>
@@ -92,7 +92,7 @@ export default function ProductPurchase({
             <Plus size={12} />
           </button>
         </div>
-        <button className="purchase-submit" type="button" disabled={availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
+        <button className="purchase-submit" type="button" disabled={displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
           <ShoppingCart size={14} /> {pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
         </button>
       </div>

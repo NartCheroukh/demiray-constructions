@@ -1,21 +1,22 @@
 import Link from 'next/link';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { getCartForCurrentVisitor } from '@/lib/cart';
-import type { CurrencyCode } from '@/lib/utils';
+import { Prisma } from '@prisma/client';
 import { removeCartItem, updateCartQuantity } from './actions';
 import LocaleText from '@/components/store/locale-text';
 import ResilientImage from '@/components/store/resilient-image';
 import LocalizedPrice from '@/components/store/localized-price';
+import { getEurSalePrice } from '@/lib/sale-currency';
 
 export default async function CartPage() {
   const { cart, isCustomer } = await getCartForCurrentVisitor();
   const items = cart?.items ?? [];
-  const totalsByCurrency = items.reduce((totals, item) => {
-    const total = (item.variant?.salePrice ?? item.variant?.price ?? item.product.salePrice ?? item.product.regularPrice) * item.quantity;
-    const currency = item.product.currencyCode;
-    totals.set(currency, (totals.get(currency) ?? 0) + total);
-    return totals;
-  }, new Map<CurrencyCode, number>());
+  const total = items.reduce((sum, item) => {
+    if (item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
+    const price = getEurSalePrice(item.product, item.variant);
+    return price ? sum.plus(price.mul(item.quantity)) : sum;
+  }, new Prisma.Decimal(0));
+  const hasPricedItems = items.some((item) => item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || item.variant?.isActive) && getEurSalePrice(item.product, item.variant));
 
   return (
     <main className="customer-cart-page">
@@ -28,10 +29,11 @@ export default async function CartPage() {
         <div className="customer-cart-layout">
           <section className="customer-cart-items" aria-label="Sepet ürünleri">
             {items.map((item) => {
-              const unitPrice = item.variant?.salePrice ?? item.variant?.price ?? item.product.salePrice ?? item.product.regularPrice;
+              const unitPrice = getEurSalePrice(item.product, item.variant);
               const stock = item.variant?.stock ?? item.product.stockQuantity;
               const image = item.product.images.find((entry) => entry.isPrimary) ?? item.product.images[0];
               const itemSku = item.variant?.sku ?? item.product.sku;
+              const availableForSale = Boolean(unitPrice) && item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || Boolean(item.variant?.isActive));
 
               return (
                 <article className="customer-cart-item" key={item.id}>
@@ -42,7 +44,7 @@ export default async function CartPage() {
                     <Link href={`/urun/${item.product.slug}`}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
                     <small>
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
-                      SKU: <span data-no-translate>{itemSku}</span> · <LocalizedPrice value={unitPrice} currency={item.product.currencyCode} /> / <span data-no-translate>{item.product.unit}</span>
+                      SKU: <span data-no-translate>{itemSku}</span> · {availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
                     </small>
                     {!item.product.isActive || item.quantity > stock ? (
                       <span className="cart-stock-warning">
@@ -55,7 +57,7 @@ export default async function CartPage() {
                     <label><LocaleText>Adet</LocaleText><input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
                     <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
                   </form>
-                  <strong className="customer-cart-line-total"><LocalizedPrice value={unitPrice * item.quantity} currency={item.product.currencyCode} /></strong>
+                  <strong className="customer-cart-line-total">{availableForSale && unitPrice ? <LocalizedPrice value={unitPrice.mul(item.quantity).toNumber()} currency="EUR" /> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</strong>
                   <form action={removeCartItem}>
                     <input type="hidden" name="id" value={item.id} />
                     <button className="customer-cart-remove" type="submit" aria-label="Sepetten kaldır"><Trash2 size={15} /></button>
@@ -66,9 +68,7 @@ export default async function CartPage() {
           </section>
           <aside className="customer-cart-summary">
             <p className="eyebrow"><span /><LocaleText>SİPARİŞ ÖZETİ</LocaleText></p>
-            {Array.from(totalsByCurrency).map(([currency, total]) => (
-              <div key={currency}><span><LocaleText>Ara Toplam</LocaleText> · {currency}</span><strong><LocalizedPrice value={total} currency={currency} /></strong></div>
-            ))}
+            {hasPricedItems && <div><span><LocaleText>Ara Toplam</LocaleText> · EUR</span><strong><LocalizedPrice value={total.toNumber()} currency="EUR" /></strong></div>}
             <p><LocaleText>Kargo ve varsa vergiler sonraki adımda hesaplanır.</LocaleText></p>
             {isCustomer ? (
               <Link href="/hesabim/adresler" className="button-gold"><LocaleText>Teslimat Adresleri</LocaleText> <ArrowRight size={14} /></Link>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Globe2, Search, ShoppingCart, UserRound } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n';
@@ -95,7 +95,6 @@ export default function HeaderNavigation({
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [activePath, setActivePath] = useState<string[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [languageError, setLanguageError] = useState<string | null>(null);
@@ -194,7 +193,6 @@ export default function HeaderNavigation({
   function closeMenus() {
     setActiveMenu(null);
     setActivePath([]);
-    setMobileOpen(false);
     setAccountOpen(false);
     setLanguageOpen(false);
   }
@@ -202,7 +200,6 @@ export default function HeaderNavigation({
   useEffect(() => {
     setActiveMenu(null);
     setActivePath([]);
-    setMobileOpen(false);
     setAccountOpen(false);
     setLanguageOpen(false);
   }, [pathname]);
@@ -217,7 +214,6 @@ export default function HeaderNavigation({
     const close = () => {
       setActiveMenu(null);
       setActivePath([]);
-      setMobileOpen(false);
       setAccountOpen(false);
       setLanguageOpen(false);
     };
@@ -235,7 +231,6 @@ export default function HeaderNavigation({
       if (languageRef.current?.contains(document.activeElement)) languageTriggerRef.current?.focus();
       else if (accountRef.current?.contains(document.activeElement)) accountTriggerRef.current?.focus();
       else if (document.activeElement?.closest('.mega-menu')) headerRef.current?.querySelector<HTMLButtonElement>('.nav-trigger[aria-expanded="true"]')?.focus();
-      else if (document.activeElement?.closest('.mobile-categories')) headerRef.current?.querySelector<HTMLButtonElement>('.mobile-menu-toggle')?.focus();
       close();
     };
     document.addEventListener('pointerdown', handlePointerDown);
@@ -321,7 +316,7 @@ export default function HeaderNavigation({
                 aria-haspopup="menu"
                 aria-controls="language-switcher-menu"
                 aria-expanded={languageOpen}
-                onClick={() => { setLanguageError(null); setAccountOpen(false); setActiveMenu(null); setMobileOpen(false); setLanguageOpen((open) => !open); }}
+                onClick={() => { setLanguageError(null); setAccountOpen(false); setActiveMenu(null); setLanguageOpen((open) => !open); }}
               >
                 <Globe2 size={15} strokeWidth={1.5} />
                 <span>{locale.toUpperCase()}</span>
@@ -371,7 +366,7 @@ export default function HeaderNavigation({
               )}
             </div>
             <div className="account-menu-wrap" ref={accountRef}>
-              <button ref={accountTriggerRef} className="header-icon" type="button" aria-label={translate('Hesap menüsü')} aria-expanded={accountOpen} onClick={() => { setLanguageOpen(false); setActiveMenu(null); setMobileOpen(false); setAccountOpen((open) => !open); }}><UserRound size={15} strokeWidth={1.5} /></button>
+              <button ref={accountTriggerRef} className="header-icon" type="button" aria-label={translate('Hesap menüsü')} aria-expanded={accountOpen} onClick={() => { setLanguageOpen(false); setActiveMenu(null); setAccountOpen((open) => !open); }}><UserRound size={15} strokeWidth={1.5} /></button>
               {accountOpen && <LiquidGlass className="account-menu">
                 {accountUser ? <>
                   <span className="account-menu-name">{accountUser.name ?? 'Hesabım'}</span>
@@ -383,36 +378,12 @@ export default function HeaderNavigation({
             </div>
           </div>
 
-          <button className="mobile-menu-toggle" type="button" aria-label={mobileOpen ? 'Menüyü kapat' : 'Menüyü aç'} aria-expanded={mobileOpen} onClick={() => { setMobileOpen((open) => !open); setLanguageOpen(false); setAccountOpen(false); setActiveMenu(null); setActivePath([]); }}>
-            {mobileOpen ? <X size={19} /> : <Menu size={19} />}
-            <span className="mobile-menu-label">{translate('Kategoriler')}</span>
-          </button>
+          <form action="/urunler" className="mobile-header-search">
+            <Search size={15} aria-hidden="true" />
+            <input name="q" placeholder="Ürün ara..." aria-label="Ürün ara" />
+            <button type="submit">{translate('Ara')}</button>
+          </form>
           </div>
-          {mobileOpen && (
-            <LiquidGlass as="nav" className="mobile-categories" aria-label={translate('Mobil ürün kategorileri')}>
-            <form action="/urunler" className="mobile-header-search">
-              <Search size={15} aria-hidden="true" />
-              <input name="q" placeholder="Ürün ara..." aria-label="Ürün ara" />
-              <button type="submit">{translate('Ara')}</button>
-            </form>
-            {visibleCategories.map((category) => {
-              const isOpen = activeMenu === category.id;
-              return (
-                <div className="mobile-category" key={category.id}>
-                  <button className="mobile-category-trigger" type="button" aria-expanded={isOpen} onClick={() => toggleMenu(category.id)}>
-                    {translate(category.name)}<ChevronDown size={13} />
-                  </button>
-                  {isOpen && (
-                    <LiquidGlass className="mobile-category-content">
-                      <CategoryBranch categories={category.children} path={[category]} activePath={activePath} setActivePath={setActivePath} onNavigate={closeMenus} />
-                      <Link className="mega-menu-footer" href={getCategoryHref([category])} onClick={closeMenus}>{translate('Tüm kategoriyi gör')} <ArrowRight size={11} /></Link>
-                    </LiquidGlass>
-                  )}
-                </div>
-              );
-            })}
-            </LiquidGlass>
-          )}
         </div>
       </LiquidGlass>
     </header>

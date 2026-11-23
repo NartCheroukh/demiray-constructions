@@ -82,7 +82,7 @@ export default async function HomePage() {
       include: {
         brand: true,
         images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
-        variants: { where: { isActive: true }, select: { id: true } },
+        variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
       },
     }),
     prisma.product.count({ where: { isActive: true } }),

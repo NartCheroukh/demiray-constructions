@@ -42,7 +42,7 @@ export default async function CustomerAccountSection({ params }: { params: { sec
               include: {
                 brand: true,
                 images: true,
-                variants: { where: { isActive: true }, select: { id: true } },
+                variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
               },
             },
           },

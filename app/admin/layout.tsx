@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Boxes, FileText, Image, LayoutDashboard, Package, ShoppingBag, Users, Tags, ScrollText, ListOrdered, PanelsTopLeft, MessageSquare, Star, Settings, Languages, ReceiptText } from 'lucide-react';
+import { Boxes, FileText, FileSpreadsheet, Image, LayoutDashboard, Package, ShoppingBag, Users, Tags, ScrollText, ListOrdered, PanelsTopLeft, MessageSquare, Star, Settings, Languages, ReceiptText } from 'lucide-react';
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
@@ -8,8 +8,8 @@ import SignOutButton from '@/components/admin/sign-out-button';
 const navItems = [
   { label: 'Dashboard', href: '/admin', icon: LayoutDashboard },
   { label: 'Ürünler', href: '/admin/urunler', icon: Package },
-  { label: 'Toplu Fiyat Güncelle', href: '/admin/fiyatlar', icon: Tags },
-  { label: 'Fiyat Geçmişi', href: '/admin/fiyatlar/gecmis', icon: FileText },
+  { label: 'Ürün ve Fiyat Yönetimi', href: '/admin/urun-fiyat-yonetimi', icon: Tags },
+  { label: 'Excel Yönetim Sayfası', href: '/admin/excel-yonetimi', icon: FileSpreadsheet },
   { label: 'Medya', href: '/admin/medya', icon: Image },
   { label: 'Site Ayarları', href: '/admin/ayarlar', icon: Settings },
   { label: 'Site Çevirileri', href: '/admin/ceviriler', icon: Languages },

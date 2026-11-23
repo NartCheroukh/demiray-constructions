@@ -53,7 +53,10 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
 
       <section className="admin-panel admin-product-list" aria-label="Ürün kayıtları">
         <div className="admin-product-table-head"><span>ÜRÜN</span><span>KATEGORİ / MARKA</span><span>FİYAT</span><span>STOK</span><span>DURUM</span><span>İŞLEM</span></div>
-        {products.map((product) => (
+        {products.map((product) => {
+          const { eurSalePrice, ...editable } = product;
+          const editableProduct = { ...editable, variants: product.variants.map(({ id, name, sku, imageUrl, price, salePrice, stock, isActive }) => ({ id, name, sku, imageUrl, price, salePrice, stock, isActive })) };
+          return (
           <article className="admin-product-record" key={product.id}>
             <div className="admin-product-row">
               <div className="admin-product-identity">
@@ -61,7 +64,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                 <span><strong>{product.name}</strong><small>{product.sku}</small></span>
               </div>
               <div className="admin-product-taxonomy"><span>{product.category?.parent?.name ?? product.category?.name ?? 'Kategorisiz'}</span><small>{product.category?.parent ? `${product.category.name} · ` : ''}{product.brand?.name ?? (product.sku.startsWith('DEV-') ? 'Geliştirme örneği' : 'Markasız')}</small></div>
-              <strong className="admin-product-price">{product.sku.startsWith('DEV-') ? 'Örnek kayıt' : product.pricingMode === 'QUOTE_ONLY' ? 'Teklif ile' : formatPrice(product.salePrice ?? product.regularPrice, product.currencyCode)}</strong>
+              <strong className="admin-product-price">{product.sku.startsWith('DEV-') ? 'Örnek kayıt' : product.pricingMode === 'QUOTE_ONLY' ? 'Teklif ile' : eurSalePrice ? formatPrice(eurSalePrice.toNumber(), 'EUR') : formatPrice(product.salePrice ?? product.regularPrice, product.currencyCode)}</strong>
               <span className={product.sku.startsWith('DEV-') ? 'admin-product-stock' : product.pricingMode === 'QUOTE_ONLY' ? 'admin-product-stock' : product.stockQuantity <= product.lowStockThreshold ? 'admin-product-stock is-low' : 'admin-product-stock'}>{product.sku.startsWith('DEV-') ? 'Örnek' : product.pricingMode === 'QUOTE_ONLY' ? 'Teklifte belirlenir' : product.stockQuantity}</span>
               <span className={product.isActive ? 'admin-product-status is-active' : 'admin-product-status'}>{product.isActive ? 'Aktif' : 'Pasif'}</span>
               <div className="admin-product-actions">
@@ -69,8 +72,9 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                   <summary>Düzenle</summary>
                   <div className="admin-product-edit-panel">
                     <header className="admin-panel-heading"><div><h2>{product.name}</h2><p>Ürün bilgileri, fiyat, stok ve yayın durumu</p></div></header>
+                    <p>Bu formdaki fiyatlar eski para birimindedir. Doğrulanmış EUR satış fiyatlarını Ürün ve Fiyat Yönetimi bölümünden düzenleyin.</p>
                     <ProductForm
-                      product={product}
+                      product={editableProduct}
                       brands={brands}
                       categories={categoryTree}
                       submitLabel="Değişiklikleri Kaydet"
@@ -85,7 +89,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
               </div>
             </div>
           </article>
-        ))}
+        ); })}
         {products.length === 0 && <p className="admin-empty-state">Aramayla eşleşen ürün bulunamadı.</p>}
       </section>
     </div>
