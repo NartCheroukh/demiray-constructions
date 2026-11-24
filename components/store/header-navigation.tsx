@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, Globe2, Search, ShoppingCart, UserRound } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n';
@@ -92,8 +92,12 @@ export default function HeaderNavigation({
   const languageTriggerRef = useRef<HTMLButtonElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [activePath, setActivePath] = useState<string[]>([]);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileActiveCategory, setMobileActiveCategory] = useState<string | null>(null);
+  const [mobileActivePath, setMobileActivePath] = useState<string[]>([]);
   const [isScrolled, setIsScrolled] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
@@ -193,6 +197,9 @@ export default function HeaderNavigation({
   function closeMenus() {
     setActiveMenu(null);
     setActivePath([]);
+    setMobileMenuOpen(false);
+    setMobileActiveCategory(null);
+    setMobileActivePath([]);
     setAccountOpen(false);
     setLanguageOpen(false);
   }
@@ -200,6 +207,9 @@ export default function HeaderNavigation({
   useEffect(() => {
     setActiveMenu(null);
     setActivePath([]);
+    setMobileMenuOpen(false);
+    setMobileActiveCategory(null);
+    setMobileActivePath([]);
     setAccountOpen(false);
     setLanguageOpen(false);
   }, [pathname]);
@@ -214,6 +224,9 @@ export default function HeaderNavigation({
     const close = () => {
       setActiveMenu(null);
       setActivePath([]);
+      setMobileMenuOpen(false);
+      setMobileActiveCategory(null);
+      setMobileActivePath([]);
       setAccountOpen(false);
       setLanguageOpen(false);
     };
@@ -230,6 +243,7 @@ export default function HeaderNavigation({
       if (event.key !== 'Escape') return;
       if (languageRef.current?.contains(document.activeElement)) languageTriggerRef.current?.focus();
       else if (accountRef.current?.contains(document.activeElement)) accountTriggerRef.current?.focus();
+      else if (mobileMenuOpen) mobileMenuTriggerRef.current?.focus();
       else if (document.activeElement?.closest('.mega-menu')) headerRef.current?.querySelector<HTMLButtonElement>('.nav-trigger[aria-expanded="true"]')?.focus();
       close();
     };
@@ -239,12 +253,13 @@ export default function HeaderNavigation({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, []);
+  }, [mobileMenuOpen]);
 
   function toggleMenu(categoryId: string) {
     setLanguageOpen(false);
     setAccountOpen(false);
     setActivePath([]);
+    setMobileMenuOpen(false);
     setActiveMenu((current) => current === categoryId ? null : categoryId);
   }
 
@@ -302,6 +317,23 @@ export default function HeaderNavigation({
           </nav>
 
           <div className="header-actions">
+            <button
+              ref={mobileMenuTriggerRef}
+              className="mobile-menu-toggle"
+              type="button"
+              aria-label={translate('Kategoriler')}
+              aria-controls="mobile-categories"
+              aria-expanded={mobileMenuOpen}
+              onClick={() => {
+                setActiveMenu(null);
+                setActivePath([]);
+                setAccountOpen(false);
+                setLanguageOpen(false);
+                setMobileMenuOpen((open) => !open);
+              }}
+            >
+              {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+            </button>
             <form action="/urunler" className="header-search">
               <input name="q" placeholder="Ürün ara..." aria-label="Ürün ara" />
               <button type="submit" aria-label="Ara"><Search size={13} /></button>
@@ -316,7 +348,7 @@ export default function HeaderNavigation({
                 aria-haspopup="menu"
                 aria-controls="language-switcher-menu"
                 aria-expanded={languageOpen}
-                onClick={() => { setLanguageError(null); setAccountOpen(false); setActiveMenu(null); setLanguageOpen((open) => !open); }}
+                onClick={() => { setLanguageError(null); setAccountOpen(false); setActiveMenu(null); setMobileMenuOpen(false); setLanguageOpen((open) => !open); }}
               >
                 <Globe2 size={15} strokeWidth={1.5} />
                 <span>{locale.toUpperCase()}</span>
@@ -366,7 +398,7 @@ export default function HeaderNavigation({
               )}
             </div>
             <div className="account-menu-wrap" ref={accountRef}>
-              <button ref={accountTriggerRef} className="header-icon" type="button" aria-label={translate('Hesap menüsü')} aria-expanded={accountOpen} onClick={() => { setLanguageOpen(false); setActiveMenu(null); setAccountOpen((open) => !open); }}><UserRound size={15} strokeWidth={1.5} /></button>
+              <button ref={accountTriggerRef} className="header-icon" type="button" aria-label={translate('Hesap menüsü')} aria-expanded={accountOpen} onClick={() => { setLanguageOpen(false); setActiveMenu(null); setMobileMenuOpen(false); setAccountOpen((open) => !open); }}><UserRound size={15} strokeWidth={1.5} /></button>
               {accountOpen && <LiquidGlass className="account-menu">
                 {accountUser ? <>
                   <span className="account-menu-name">{accountUser.name ?? 'Hesabım'}</span>
@@ -384,6 +416,56 @@ export default function HeaderNavigation({
             <button type="submit">{translate('Ara')}</button>
           </form>
           </div>
+          {mobileMenuOpen && (
+            <nav id="mobile-categories" className="mobile-categories" aria-label={translate('Ürün kategorileri')}>
+              {visibleCategories.map((category) => {
+                const hasChildren = category.children.some((child) => child.showInNavigation);
+                const expanded = mobileActiveCategory === category.id;
+                const categoryHref = getCategoryHref([category]);
+
+                return (
+                  <section className="mobile-category" key={category.id}>
+                    {hasChildren ? (
+                      <>
+                        <button
+                          className="mobile-category-trigger"
+                          type="button"
+                          aria-expanded={expanded}
+                          aria-controls={`mobile-category-${category.id}`}
+                          onClick={() => {
+                            setMobileActiveCategory((current) => current === category.id ? null : category.id);
+                            setMobileActivePath([]);
+                          }}
+                        >
+                          <span>{translate(category.name)}</span>
+                          {expanded ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                        </button>
+                        {expanded && (
+                          <div className="mobile-category-content" id={`mobile-category-${category.id}`}>
+                            <Link className="mega-menu-title" href={categoryHref} onClick={closeMenus}>
+                              {translate(category.name)} {translate('kataloğu')}
+                            </Link>
+                            <CategoryBranch
+                              categories={category.children}
+                              path={[category]}
+                              activePath={mobileActivePath}
+                              setActivePath={setMobileActivePath}
+                              onNavigate={closeMenus}
+                            />
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <Link className="mobile-category-trigger" href={categoryHref} onClick={closeMenus}>
+                        <span>{translate(category.name)}</span>
+                        <ChevronRight size={16} aria-hidden="true" />
+                      </Link>
+                    )}
+                  </section>
+                );
+              })}
+            </nav>
+          )}
         </div>
       </LiquidGlass>
     </header>
