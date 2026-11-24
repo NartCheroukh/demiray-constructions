@@ -161,9 +161,8 @@ export default async function HomePage() {
                 alt=""
                 fill
                 priority
-                quality={100}
+                quality={90}
                 sizes="(max-width: 760px) 100vw, 63vw"
-                unoptimized
               />
             </div>
           </div>
