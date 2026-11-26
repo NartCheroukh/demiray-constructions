@@ -6,6 +6,8 @@ import { formatPrice, type CurrencyCode } from '@/lib/utils';
 import { addToCart } from '@/app/sepet/actions';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import { useProductVariant, type ProductVariantOption } from '@/components/store/product-variant-experience';
+import QuoteRequestForm from '@/components/store/quote-request-form';
+import { isCartUnitSupported } from '@/lib/sale-unit';
 
 export default function ProductPurchase({
   price,
@@ -17,6 +19,9 @@ export default function ProductPurchase({
   productId,
   isDevelopmentSample = false,
   unit = 'birim',
+  productName,
+  initialName,
+  initialEmail,
 }: {
   price: number | null;
   stock: number;
@@ -27,6 +32,9 @@ export default function ProductPurchase({
   variantType?: string;
   isDevelopmentSample?: boolean;
   unit?: string;
+  productName: string;
+  initialName?: string;
+  initialEmail?: string;
 }) {
   const { locale, translate } = useSiteLocale();
   const { selectedVariant, selectVariant } = useProductVariant();
@@ -36,6 +44,7 @@ export default function ProductPurchase({
   const [pending, startTransition] = useTransition();
   const displayedPrice = hasVariants ? selectedVariant?.price ?? null : price;
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
+  const canOrderUnit = isCartUnitSupported(unit);
   const variantName = (variant: ProductVariantOption) => (
     variant.name === variant.sku || variant.name === sku ? variant.name : translate(variant.name)
   );
@@ -59,7 +68,7 @@ export default function ProductPurchase({
         </p>
       )}
       <p className={availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
-        <span className="detail-stock-indicator" aria-hidden="true" /> {hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate('adet')}</> : translate('Stokta Yok')}
+        <span className="detail-stock-indicator" aria-hidden="true" /> {hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate(unit)}</> : translate('Stokta Yok')}
       </p>
 
       {hasVariants && (
@@ -92,11 +101,15 @@ export default function ProductPurchase({
             <Plus size={12} />
           </button>
         </div>
-        <button className="purchase-submit" type="button" disabled={displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
+        <button className="purchase-submit" type="button" disabled={!canOrderUnit || displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
           <ShoppingCart size={14} /> {pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
         </button>
       </div>
+      {!canOrderUnit && <p role="status">{translate('Bu satış birimiyle sipariş desteği henüz hazır değil.')}</p>}
       {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
+      {hasVariants && selectedVariant && displayedPrice === null && (
+        <QuoteRequestForm productName={`${productName} - ${selectedVariant.name}`} initialName={initialName} initialEmail={initialEmail} />
+      )}
     </>
   );
 }

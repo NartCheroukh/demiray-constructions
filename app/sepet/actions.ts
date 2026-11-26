@@ -5,16 +5,18 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getCartScope, getOrCreateCart } from '@/lib/cart';
 import { getEurSalePrice } from '@/lib/sale-currency';
+import { isCartUnitSupported } from '@/lib/sale-unit';
 
 export async function addToCart(productId: string, quantity: number, variantId?: string) {
   const parsed = z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(1000), variantId: z.string().optional() }).safeParse({ productId, quantity, variantId });
   if (!parsed.success) return { error: 'Ürün miktarını kontrol edin.' };
-  const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, pricingMode: 'FIXED', sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, stockQuantity: true, currencyCode: true, pricingMode: true, eurSalePrice: true, regularPrice: true, salePrice: true, _count: { select: { variants: { where: { isActive: true } } } } } });
+  const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, pricingMode: 'FIXED', sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, unit: true, stockQuantity: true, currencyCode: true, pricingMode: true, eurSalePrice: true, regularPrice: true, salePrice: true, _count: { select: { variants: { where: { isActive: true } } } } } });
   if (!product) return { error: 'Bu ürün için doğrulanmış EUR satış fiyatı bulunmuyor veya ürün satışa açık değil.' };
+  if (!isCartUnitSupported(product.unit)) return { error: 'Bu satış birimiyle sipariş desteği henüz hazır değil.' };
   if (product._count.variants > 0 && !parsed.data.variantId) return { error: 'Lütfen bir seçenek belirleyin.' };
   let variantStock: number | null = null;
   if (parsed.data.variantId) {
-    const variant = await prisma.productVariant.findFirst({ where: { id: parsed.data.variantId, productId, isActive: true }, select: { stock: true, eurSalePrice: true, price: true, salePrice: true } });
+    const variant = await prisma.productVariant.findFirst({ where: { id: parsed.data.variantId, productId, isActive: true }, select: { id: true, stock: true, eurSalePrice: true, price: true, salePrice: true } });
     if (!variant) return { error: 'Ürün seçeneği bulunamadı.' };
     if (!getEurSalePrice(product, variant)) return { error: 'Bu seçenek için doğrulanmış EUR fiyatı bulunmuyor.' };
     variantStock = variant.stock;

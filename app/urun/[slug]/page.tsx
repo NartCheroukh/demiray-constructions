@@ -105,6 +105,9 @@ export default async function ProductPage({
           ) : (
             <ProductPurchase
               productId={product.id}
+              productName={product.name}
+              initialName={session?.user?.name ?? undefined}
+              initialEmail={session?.user?.email ?? undefined}
               sku={product.sku}
               currencyCode="EUR"
               price={productPrice?.toNumber() ?? null}

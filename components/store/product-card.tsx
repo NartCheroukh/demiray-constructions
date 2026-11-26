@@ -46,7 +46,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</LocaleText></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : !price ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocalizedPrice value={price.toNumber()} currency="EUR" />}</div>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : !price ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <><LocalizedPrice value={price.toNumber()} currency="EUR" />{product.unit !== 'adet' && <> / <span data-no-translate>{product.unit}</span></>}</>}</div>
           </div>
           {!isQuoteOnly && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>

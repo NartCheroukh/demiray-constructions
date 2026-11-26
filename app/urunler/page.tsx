@@ -6,6 +6,7 @@ import { orderUnorderedLast } from '@/lib/product-order';
 import { buildCategoryTree, findCategoryPathById, getCategoryAndDescendantIds, getCategoryHref, type CategoryNode } from '@/lib/categories';
 import LocaleText from '@/components/store/locale-text';
 import CatalogArchitecturalBackground from '@/components/store/catalog-architectural-background';
+import { confirmedRebarPrice } from '@/lib/sale-currency';
 
 export type CatalogSearchParams = {
   q?: string;
@@ -124,6 +125,9 @@ export default async function CatalogPage({
   const activeRoot = selectedCategoryPath?.[0] ?? null;
   const minimumPrice = Number(searchParams.min);
   const maximumPrice = Number(searchParams.max);
+  const confirmedPrice = Number(confirmedRebarPrice.eur);
+  const includesConfirmedPrice = (!searchParams.min || !Number.isFinite(minimumPrice) || minimumPrice <= confirmedPrice) &&
+    (!searchParams.max || !Number.isFinite(maximumPrice) || maximumPrice >= confirmedPrice);
   const priceFilter = {
     ...(searchParams.min || searchParams.max ? { gt: 0 } : {}),
     ...(Number.isFinite(minimumPrice) && searchParams.min ? { gte: minimumPrice } : {}),
@@ -146,6 +150,16 @@ export default async function CatalogPage({
         { eurSalePrice: priceFilter }, { eurSalePrice: null, salePrice: priceFilter },
         { eurSalePrice: null, salePrice: null, regularPrice: priceFilter },
       ] },
+      ...(includesConfirmedPrice ? [{
+        id: confirmedRebarPrice.productId,
+        unit: confirmedRebarPrice.unit,
+        eurSalePrice: confirmedRebarPrice.eur,
+        variants: { some: { id: confirmedRebarPrice.variantId, isActive: true, eurSalePrice: null } },
+        OR: [
+          { currencyCode: { not: 'EUR' as const } },
+          { variants: { some: { id: confirmedRebarPrice.variantId, isActive: true, eurSalePrice: null, salePrice: null, price: null } } },
+        ],
+      }] : []),
     ] }] } : {}),
     ...(searchParams.stok === '1' ? { stockQuantity: { gt: 0 } } : {}),
     ...(query ? {
