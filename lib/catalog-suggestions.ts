@@ -1,4 +1,4 @@
-import { categoriesCompatible, ISSUE, normalizeName, normalizeSku } from './catalog-workbook';
+import { categoriesCompatible, importSku, ISSUE, normalizeName, normalizeSku } from './catalog-workbook';
 
 export type SuggestionRow = {
   id: string;
@@ -74,7 +74,7 @@ export function suggestSkuAssignments(rows: SuggestionRow[], products: Suggestio
     if (row.status !== 'PENDING') { hold('not_pending'); continue; }
     if (row.matchProductId || row.matchVariantId) { hold('already_matched'); continue; }
     if (!row.name.trim()) { hold('name_missing'); continue; }
-    const key = normalizeSku(row.sku);
+    const key = normalizeSku(importSku(row.sku));
     if (!key || key.length > 80 || row.normalizedSku !== key || (Array.isArray(row.issues) && row.issues.includes(ISSUE.invalidSku))) { hold('invalid_sku'); continue; }
     if ((fileCounts.get(`${row.importId}|${row.normalizedSku}`) ?? 0) > 1 ||
       (Array.isArray(row.issues) && row.issues.includes(ISSUE.duplicateInFile))) { hold('duplicate_in_file'); continue; }
@@ -91,8 +91,8 @@ export function suggestSkuAssignments(rows: SuggestionRow[], products: Suggestio
   const safe: SkuSuggestion[] = [];
   for (const { row, product } of candidates) {
     if ((perProduct.get(product.id) ?? 0) > 1) { held.push({ rowId: row.id, reason: 'shared_target' }); continue; }
-    if (normalizeSku(product.sku) === normalizeSku(row.sku)) { held.push({ rowId: row.id, reason: 'already_matched' }); continue; }
-    safe.push({ rowId: row.id, productId: product.id, productName: product.name, oldSku: product.sku, newSku: row.sku });
+    if (normalizeSku(product.sku) === normalizeSku(importSku(row.sku))) { held.push({ rowId: row.id, reason: 'already_matched' }); continue; }
+    safe.push({ rowId: row.id, productId: product.id, productName: product.name, oldSku: product.sku, newSku: importSku(row.sku) });
   }
   return { safe, held };
 }

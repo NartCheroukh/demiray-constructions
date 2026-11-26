@@ -9,10 +9,11 @@ type PreviewRow = WorkbookRow & {
   match: { productId: string; productName: string; variantName: string | null; currentPrice: number | null; currency: CurrencyCode } | null;
   skuConflict: { productName: string; variantName: string | null } | null;
   nameCandidateCount: number;
-  nameCandidates: Array<{ productId: string; productName: string; category: string | null; categoryMatches: boolean }>;
+  nameCandidates: Array<{ productId: string; variantId: string | null; productName: string; variantName: string | null; category: string | null; categoryMatches: boolean; score: number; reason: string }>;
 };
 
-const headings = ['Kategori', 'Genel adı', 'Ürün kodu', 'Ürün adı', 'TL fiyat', '€ kur', 'Kâr marjı', 'Gümrük 1', 'Nakliye', 'Gümrük 2', 'Nakliye 2', 'Kâr marjı 2', 'Yardımcı', 'Toplam'];
+const legacyHeadings = ['Kategori', 'Genel adı', 'Ürün kodu', 'Ürün adı', 'TL fiyat', '€ kur', 'Kâr marjı', 'Gümrük 1', 'Nakliye', 'Gümrük 2', 'Nakliye 2', 'Kâr marjı 2', 'Yardımcı', 'Toplam'];
+const headings = ['Kategori', 'Genel adı', 'Ürün kodu', 'Ürün adı', 'Marka', 'TL fiyat', '€ kur', 'Kâr marjı', 'Gümrük 1', 'Nakliye', 'Gümrük 2', 'Nakliye 2', 'Kâr marjı 2', 'Boş', 'Toplam'];
 
 export default function CatalogWorkbookPreview({ managementPath = '/admin/urun-fiyat-yonetimi?sekme=eslestirme' }: { managementPath?: string }) {
   const [rows, setRows] = useState<PreviewRow[]>([]);
@@ -42,6 +43,7 @@ export default function CatalogWorkbookPreview({ managementPath = '/admin/urun-f
 
   return (
     <div className="catalog-preview">
+      <p>Eski Excel taslaklarında güncel doğrulama ve eşleştirmeyi kullanmak için orijinal dosyayı yeniden yükleyin. Eski taslaktaki elle yapılan değişiklikler yeni taslağa taşınmaz; yeni önizlemeyi tekrar inceleyin.</p>
       <form className="admin-product-form" onSubmit={submit}>
         <label>Excel dosyası (.xlsx, en fazla 5 MB)<input name="file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required /></label>
         <button className="admin-action-button" disabled={pending}>{pending ? 'Analiz ediliyor…' : 'Güvenli önizleme oluştur'}</button>
@@ -67,9 +69,9 @@ export default function CatalogWorkbookPreview({ managementPath = '/admin/urun-f
         <div className="catalog-preview-table-wrap"><table className="catalog-preview-table"><thead><tr><th>Satır / SKU</th><th>Excel ürünü</th><th>Katalog eşleşmesi</th><th>Mevcut fiyat</th><th>Excel fiyatı</th><th>Durum / kaynak</th></tr></thead><tbody>
           {filtered.slice(page * pageSize, (page + 1) * pageSize).map((row) => <tr key={row.row}>
             <td>{row.row} · {row.sku}</td><td>{row.name || 'Ad eksik'}<br /><small>{row.category} · {row.generalName}</small></td>
-            <td>{row.match ? <>{row.match.productName}{row.match.variantName ? ` · ${row.match.variantName}` : ''}</> : <>SKU eşleşmesi yok{row.nameCandidateCount > 0 && <details><summary>{row.nameCandidateCount} isim önerisi</summary><ul>{row.nameCandidates.map((candidate) => <li key={candidate.productId}>{candidate.productName} · {candidate.category ?? 'Kategorisiz'}{candidate.categoryMatches ? ' · kategori eşleşiyor' : ''}</li>)}</ul>{row.nameCandidateCount > 5 && <small>İlk 5 öneri gösteriliyor.</small>}</details>}</>}</td>
+            <td>{row.match ? <>{row.match.productName}{row.match.variantName ? ` · ${row.match.variantName}` : ''}</> : <>SKU eşleşmesi yok{row.nameCandidateCount > 0 && <details><summary>{row.nameCandidateCount} isim önerisi</summary><ul>{row.nameCandidates.map((candidate) => <li key={`${candidate.productId}:${candidate.variantId ?? ''}`}>{candidate.productName}{candidate.variantName ? ` · ${candidate.variantName}` : ''} · {candidate.category ?? 'Kategorisiz'} · %{candidate.score} · {candidate.reason}</li>)}</ul>{row.nameCandidateCount > 5 && <small>İlk 5 öneri gösteriliyor.</small>}</details>}</>}</td>
             <td>{row.match?.currentPrice != null ? formatPrice(row.match.currentPrice, row.match.currency) : '—'}</td><td>{row.price ? formatPrice(Number(row.price), 'EUR') : '—'}</td>
-            <td>{row.issues.length ? row.issues.join('; ') : 'Kontrol edilebilir'}<details><summary>Kaynak sütunlar</summary><dl>{row.source.map((cell, index) => <div key={index}><dt>{headings[index]}</dt><dd>{cell.value === null ? '—' : String(cell.value)}{cell.formula ? ` · =${cell.formula}` : ''}</dd></div>)}</dl></details></td>
+            <td>{row.issues.length ? row.issues.join('; ') : 'Kontrol edilebilir'}<details><summary>Kaynak sütunlar</summary><dl>{row.source.map((cell, index) => <div key={index}><dt>{(row.source.length === 15 ? headings : legacyHeadings)[index]}</dt><dd>{cell.value === null ? '—' : String(cell.value)}{cell.formula ? ` · =${cell.formula}` : ''}</dd></div>)}</dl></details></td>
           </tr>)}
         </tbody></table></div>
         <div className="bulk-price-actions"><button type="button" className="admin-status-button" disabled={page === 0} onClick={() => setPage(page - 1)}>Önceki</button><span>{filtered.length ? page + 1 : 0} / {Math.ceil(filtered.length / pageSize)}</span><button type="button" className="admin-status-button" disabled={(page + 1) * pageSize >= filtered.length} onClick={() => setPage(page + 1)}>Sonraki</button></div>

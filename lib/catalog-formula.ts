@@ -31,14 +31,15 @@ function address(value: string) {
 }
 
 // Evaluate only a small, unambiguous arithmetic subset; unsupported formulas are held for review.
-export function verifyCachedFormula(sheet: ExcelJS.Worksheet, start: ExcelJS.Cell, legacyTryColumn = false): boolean {
+export function verifyCachedFormula(sheet: ExcelJS.Worksheet, start: ExcelJS.Cell, tryColumn = 0): boolean {
   const visiting = new Set<string>();
   const cache = new Map<string, number>();
   let visited = 0;
 
   function cellValue(cell: ExcelJS.Cell, parent?: string): number {
     const key = cell.address;
-    if (legacyTryColumn && cell.fullAddress.col === 5 && cell.fullAddress.row > 2 && parent !== `F${cell.fullAddress.row}`) throw new FormulaValidationError('TL ve EUR bileşenleri karışıyor');
+    if (tryColumn && cell.fullAddress.col === tryColumn && cell.fullAddress.row > 2 &&
+      parent !== `${String.fromCharCode(65 + tryColumn)}${cell.fullAddress.row}`) throw new FormulaValidationError('TL ve EUR bileşenleri karışıyor');
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
     if (visiting.has(key) || ++visited > 1000) throw new FormulaValidationError('Döngü veya hesap sınırı');

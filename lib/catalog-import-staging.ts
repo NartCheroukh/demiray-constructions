@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { normalizeSku, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
+import { importSku, normalizeSku, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
 import { matchCatalogRows } from './catalog-match';
 
 type PreviewRow = ReturnType<typeof matchCatalogRows>[number];
+
+const MATCHING_VERSION = 'catalog-id-matching-v2';
 
 export async function stageCatalogImport(
   client: PrismaClient,
   input: { file: Buffer; fileName: string; actorId: string; rows: PreviewRow[] },
 ) {
-  const fileHash = createHash('sha256').update(WORKBOOK_VALIDATION_VERSION).update(input.file).digest('hex');
+  const fileHash = createHash('sha256').update(WORKBOOK_VALIDATION_VERSION).update(MATCHING_VERSION).update(input.file).digest('hex');
   const previous = await client.catalogImport.findUnique({ where: { fileHash }, select: { id: true } });
   if (previous) return { id: previous.id, reused: true };
   try {
@@ -24,7 +26,7 @@ export async function stageCatalogImport(
             importId: batch.id,
             rowNumber: row.row,
             sku: row.sku,
-            normalizedSku: normalizeSku(row.sku),
+            normalizedSku: normalizeSku(importSku(row.sku)),
             name: row.name,
             categoryLabel: row.category,
             generalName: row.generalName,

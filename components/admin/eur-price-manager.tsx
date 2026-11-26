@@ -54,7 +54,7 @@ export default function EurPriceManager({ rows, source }: { rows: EurPriceRow[];
   }
 
   return <>
-    <p>{source === 'EXCEL' ? 'Yalnızca katalog SKU’su ve Excel N sütunundaki hesaplanmış fiyatla eşleşen satırlar uygulanır. Değiştirilmiş taslak fiyatları manuel ekrandan girin. TRY fiyatları korunur.' : 'Seçilen ürün ve varyantların EUR fiyatlarını girip onaylayın. TRY fiyatları korunur; teklif modundaki ürünler satışa açılmaz.'}</p>
+    <p>{source === 'EXCEL' ? 'Yalnızca ürün veya varyant kimliği ve Excel toplam sütunundaki fiyatı doğrulanan satırlar uygulanır. Değiştirilmiş taslak fiyatları manuel ekrandan girin. TRY fiyatları korunur.' : 'Seçilen ürün ve varyantların EUR fiyatlarını girip onaylayın. TRY fiyatları korunur; teklif modundaki ürünler satışa açılmaz.'}</p>
     <button className="admin-action-button" type="button" disabled={pending || !selected.length} onClick={apply}>Seçili EUR fiyatlarını kaydet</button>
     {result && <p className={result.ok ? 'admin-form-success' : 'admin-form-error'} role={result.ok ? 'status' : 'alert'}>{result.message}</p>}
     <div className="catalog-preview-table-wrap"><table className="catalog-preview-table"><thead><tr><th>Seç</th><th>SKU</th><th>Ürün / varyant</th><th>Eski fiyat</th><th>Yeni EUR fiyatı</th><th>EUR farkı</th></tr></thead><tbody>

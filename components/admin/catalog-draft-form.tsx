@@ -32,9 +32,10 @@ export default function CatalogDraftForm({ initial, products, categories, query 
     setDirty(true);
   }
   function save(status: Draft['status']) {
+    if (status === 'PENDING' && draft.target && !window.confirm('Seçtiğiniz katalog ürününü bu Excel satırı için açıkça onaylıyor musunuz?')) return;
     setFeedback(null);
     startTransition(async () => {
-      const result = await saveCatalogDraft({ ...draft, updatedAt: initial.updatedAt, status });
+      const result = await saveCatalogDraft({ ...draft, updatedAt: initial.updatedAt, status, manualMatchApproved: status === 'PENDING' && Boolean(draft.target) });
       setFeedback(result);
       if (result.ok) {
         setDraft((current) => ({ ...current, status }));
@@ -47,9 +48,9 @@ export default function CatalogDraftForm({ initial, products, categories, query 
     <form className="admin-product-search" method="get" onSubmit={(event) => { if (dirty && !window.confirm('Kaydedilmemiş taslak değişiklikleri kaybolacak. Devam edilsin mi?')) event.preventDefault(); }}>
       <input name="q" defaultValue={query} aria-label="Katalog ürünü ara" placeholder="Eşleşecek ürün veya SKU ara" /><button type="submit">Ara</button>
     </form>
-    <p>En fazla 50 ürün gösterilir. İsim önerileri otomatik onaylanmaz.</p>
+    <p>En fazla 50 ürün gösterilir. Elle seçilen eşleşme kaydedilirken ayrıca onaylanır.</p>
     <form className="admin-product-form" onSubmit={(event) => { event.preventDefault(); save('PENDING'); }}>
-      <label>SKU<input required maxLength={80} value={draft.sku} onChange={(event) => change('sku', event.target.value)} /></label>
+      <label>SKU<input maxLength={80} value={draft.sku} onChange={(event) => change('sku', event.target.value)} /></label>
       <label>Ürün adı<input maxLength={180} value={draft.name} onChange={(event) => change('name', event.target.value)} /></label>
       <label>EUR fiyatı<input inputMode="decimal" placeholder="Boş bırakılabilir" value={draft.price} onChange={(event) => change('price', event.target.value)} /></label>
       <label>Kategori<select value={draft.categoryId} onChange={(event) => change('categoryId', event.target.value)}><option value="">Seçilmedi</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>

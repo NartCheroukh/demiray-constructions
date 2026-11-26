@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
-import { categoriesCompatible, ISSUE, hasBlockingPriceIssue, namesCompatible, readCatalogWorkbook } from './catalog-workbook';
+import { categoriesCompatible, importSku, ISSUE, hasBlockingPriceIssue, namesCompatible, readCatalogWorkbook, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
 import { matchCatalogRows } from './catalog-match';
+import { excelSourceMatchesPrice } from './eur-pricing';
+import { Prisma } from '@prisma/client';
 
 async function workbook(rows: Array<Array<ExcelJS.CellValue>>, withEur = true) {
   const file = new ExcelJS.Workbook();
@@ -113,11 +115,11 @@ test('flags duplicate SKUs, missing names, unreadable formulas and invalid price
   const result = await readCatalogWorkbook(data);
   assert.ok(result[0].issues.includes('Dosyada yinelenen SKU'));
   assert.ok(result[1].issues.includes('Dosyada yinelenen SKU'));
-  assert.ok(result[1].issues.includes('N sütunundaki fiyat geçersiz'));
+  assert.ok(result[1].issues.includes(ISSUE.invalidPrice));
   assert.ok(result[2].issues.includes('Ürün adı eksik'));
   assert.ok(result[2].issues.includes('Formülün hesaplanmış değeri okunamıyor'));
-  assert.ok(result[3].issues.includes('N sütunundaki fiyat geçersiz'));
-  assert.ok(result[4].issues.includes('N sütunundaki fiyat geçersiz'));
+  assert.ok(result[3].issues.includes(ISSUE.invalidPrice));
+  assert.ok(result[4].issues.includes(ISSUE.invalidPrice));
 });
 
 test('marks numeric and formula SKU cells invalid even if their cached values look usable', async () => {
@@ -130,6 +132,19 @@ test('marks numeric and formula SKU cells invalid even if their cached values lo
   assert.ok(result[1].issues.includes(ISSUE.invalidSku));
 });
 
+test('normalizes simple SKU formatting and checks collisions after normalization', async () => {
+  assert.equal(importSku('KM--130'), 'KM-130');
+  assert.equal(importSku('KM400'), 'KM-400');
+  assert.equal(importSku('ZK 180'), 'ZK-180');
+  assert.equal(importSku('ELAL-180,'), 'ELAL-180');
+  assert.equal(importSku('İD-100'), 'İD-100');
+  assert.equal(importSku('MODEL-X-1'), 'MODEL-X-1');
+  const parsed = await readCatalogWorkbook(await workbook([
+    row('KM--130', 'Bir', 10), row('KM-130', 'İki', 12),
+  ]));
+  assert.ok(parsed.every((item) => item.issues.includes(ISSUE.duplicateInFile)));
+});
+
 test('rejects invalid archives, incorrect headers and sheets that do not declare EUR', async () => {
   await assert.rejects(readCatalogWorkbook(Buffer.from('not an xlsx')));
   await assert.rejects(readCatalogWorkbook(await workbook([row('A-1', 'Ürün', 5)], false)), /EUR olarak tanımlı değil/);
@@ -139,10 +154,36 @@ test('rejects invalid archives, incorrect headers and sheets that do not declare
   const extra = new ExcelJS.Workbook();
   const sheet = extra.addWorksheet('Fiyat');
   sheet.addRow(['', '', 'ÜRÜN KODU', 'ÜRÜN ADI', '', '€ KUR', '', '', '', '', '', '', '', 'TOPLAM EUR', 'AÇIKLAMA']);
-  await assert.rejects(readCatalogWorkbook(Buffer.from(await extra.xlsx.writeBuffer())), /sonraki dolu sütunlar/);
+  sheet.addRow(row('A-1', 'Ürün', 5));
+  assert.ok((await readCatalogWorkbook(Buffer.from(await extra.xlsx.writeBuffer())))[0].issues.includes(ISSUE.extraColumns));
 });
 
-test('matches variant SKU without altering product data and never approves name suggestions', async () => {
+test('reads O totals and merged categories without carrying labels beyond the merge', async () => {
+  const file = new ExcelJS.Workbook();
+  const sheet = file.addWorksheet('Fiyat');
+  sheet.addRow(['KATAGORİ', 'GENEL ADI', 'ÜRÜN KODU', 'ÜRÜN ADI', 'MARKA', 'TL FİYAT', '€ KUR', '', '', '', '', '', '', null, 'TOPLAM']);
+  sheet.addRow([null, null, null, null, null, null, 50, 0.2]);
+  sheet.addRow(['Ana', 'Alt', 'A-1', 'Bir', null, 100, { formula: 'F3/G2', result: 2 }, { formula: 'G3*H2', result: 0.4 }, null, null, null, null, null, null, { formula: 'SUM(G3:N3)', result: 2.4 }]);
+  sheet.addRow([null, null, 'A-2', 'İki', null, 100, { formula: 'F4/G2', result: 3 }, { formula: 'G4*H2', result: 0.6 }, null, null, null, null, null, null, { formula: 'SUM(G4:N4)', result: 3.6 }]);
+  sheet.addRow([null, null, 'A-3', 'Üç', null, null, null, null, null, null, null, null, null, null, 7]);
+  sheet.mergeCells('A3:A4');
+  sheet.mergeCells('B3:B4');
+  sheet.getCell('N3').numFmt = '#,##0.0';
+  const parsed = await readCatalogWorkbook(Buffer.from(await file.xlsx.writeBuffer()));
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0].price, '2.40');
+  assert.deepEqual(parsed[0].issues, []);
+  assert.ok(parsed[1].issues.includes(ISSUE.unverifiedFormula));
+  assert.equal(parsed[1].category, 'Ana');
+  assert.equal(parsed[1].generalName, 'Alt');
+  assert.equal(parsed[2].category, '');
+  assert.equal(parsed[2].generalName, '');
+  const source = [...parsed[0].source, { value: WORKBOOK_VALIDATION_VERSION }];
+  assert.ok(excelSourceMatchesPrice({ source, eurPrice: new Prisma.Decimal('2.40') }));
+  assert.ok(!excelSourceMatchesPrice({ source, eurPrice: new Prisma.Decimal('2.41') }));
+});
+
+test('matches unique identities without altering product data and holds conflicting SKU matches', async () => {
   const rows = await readCatalogWorkbook(await workbook([
     row('V-1', 'BARET M', 5), row('NEW-1', 'BARET', 10), row('SAME', 'Bir', null), row('V-1X', 'Tamamen başka', 4),
   ]));
@@ -156,9 +197,8 @@ test('matches variant SKU without altering product data and never approves name 
   assert.equal(result[0].match?.variantName, 'M');
   assert.equal(result[0].match?.currentPrice, null);
   assert.ok(result[0].issues.some((issue) => issue.includes('EUR değil')));
-  assert.equal(result[1].match, null);
-  assert.equal(result[1].nameCandidateCount, 1);
-  assert.ok(result[1].issues.some((issue) => issue.includes('manuel kontrol')));
+  assert.equal(result[1].match?.productId, '1');
+  assert.equal(result[1].identity?.matchType, 'exact');
   assert.equal(result[2].match, null);
   assert.ok(result[2].issues.some((issue) => issue.includes('birden fazla')));
   assert.equal(result[3].match, null);

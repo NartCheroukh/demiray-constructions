@@ -4,7 +4,7 @@ import * as yauzl from 'yauzl';
 import { verifyCachedFormula } from './catalog-formula';
 
 export const MAX_WORKBOOK_BYTES = 5 * 1024 * 1024;
-export const WORKBOOK_VALIDATION_VERSION = 'catalog-eur-validation-v2';
+export const WORKBOOK_VALIDATION_VERSION = 'catalog-eur-validation-v4';
 const MAX_UNCOMPRESSED_BYTES = 40 * 1024 * 1024;
 const MAX_ROWS = 10000;
 
@@ -15,14 +15,15 @@ export const ISSUE = {
   missingSku: 'Ürün kodu eksik',
   invalidSku: 'SKU geçersiz',
   missingName: 'Ürün adı eksik',
-  invalidPrice: 'N sütunundaki fiyat geçersiz',
+  invalidPrice: 'Toplam sütunundaki fiyat geçersiz',
   unreadableFormula: 'Formülün hesaplanmış değeri okunamıyor',
   zeroPrice: 'Fiyat iki ondalık basamakta sıfır oluyor',
-  missingPrice: 'Fiyat eksik (N sütunu boş)',
+  missingPrice: 'Fiyat eksik (toplam sütunu boş)',
   staleTotal: 'N sütunu F–M bileşenleriyle uyuşmuyor; Excel’de yeniden hesaplayıp kaydedin',
   unverifiedFormula: 'Formül veya bağımlılıklarının kayıtlı sonuçları doğrulanamadı',
-  unverifiedCurrency: 'N sütunundaki fiyatın EUR olduğu doğrulanamadı',
+  unverifiedCurrency: 'Toplam sütunundaki fiyatın EUR olduğu doğrulanamadı',
   skuUsedByOther: 'SKU katalogda başka bir ürün veya varyantta kullanılıyor (ad uyuşmuyor)',
+  extraColumns: 'Aktarılmayan ek sütunlarda veri var',
 } as const;
 
 // Issues recorded at upload time that make a row's price unusable until a corrected workbook is uploaded.
@@ -138,6 +139,12 @@ export function normalizeSku(value: string) {
   return value.trim().normalize('NFC').toLocaleUpperCase('tr-TR');
 }
 
+export function importSku(value: string) {
+  const trimmed = value.trim().normalize('NFC');
+  const match = /^([\p{L}]{1,8})[\s-]*(\d+)\s*,?$/u.exec(trimmed);
+  return match ? `${match[1].toLocaleUpperCase('tr-TR')}-${match[2]}` : trimmed;
+}
+
 // Exact, observed spelling corrections only; unrelated or ambiguous categories remain blocked.
 const CATEGORY_SPELLING_ALIASES = new Map([
   ['DEKARASYON', 'DEKORASYON'],
@@ -172,39 +179,40 @@ export async function readCatalogWorkbook(buffer: Buffer): Promise<WorkbookRow[]
   if (workbook.worksheets.length !== 1) throw new CatalogWorkbookError('Dosyada tam olarak bir çalışma sayfası bulunmalıdır.');
   const sheet = workbook.worksheets[0];
   if (sheet.rowCount > MAX_ROWS) throw new CatalogWorkbookError('Dosya 10.000 satır sınırını aşıyor.');
-  let unsupportedColumn = false;
-  sheet.eachRow((row) => row.eachCell((cell, column) => {
-    if (column > 14 && cell.value !== null) unsupportedColumn = true;
-  }));
-  if (unsupportedColumn) throw new CatalogWorkbookError('N sütunundan sonraki dolu sütunlar henüz desteklenmiyor; veri atlanmaması için dosya işlenmedi.');
   const header = (column: number) => String(scalar(sheet.getRow(1).getCell(column).value) ?? '').trim().toLocaleUpperCase('tr-TR');
-  if (header(3) !== 'ÜRÜN KODU' || header(4) !== 'ÜRÜN ADI' || !/^TOPLAM(?:\s*(?:EUR|€|\(EUR\)|\(€\)))?$/.test(header(14))) {
-    throw new CatalogWorkbookError('C, D ve N sütunları ÜRÜN KODU, ÜRÜN ADI ve TOPLAM olmalıdır.');
+  const totalHeader = /^TOPLAM(?:\s*(?:EUR|€|\(EUR\)|\(€\)))?$/;
+  const totalColumn = totalHeader.test(header(15)) ? 15 : totalHeader.test(header(14)) ? 14 : 0;
+  if (header(3) !== 'ÜRÜN KODU' || header(4) !== 'ÜRÜN ADI' || !totalColumn) {
+    throw new CatalogWorkbookError('C ve D sütunları ÜRÜN KODU ve ÜRÜN ADI, N veya O sütunu TOPLAM olmalıdır.');
   }
-  // Prices are only trusted when the sheet itself declares EUR; TRY or unlabeled sheets are rejected, never converted.
-  if (!/€|EUR/.test(`${header(6)} ${header(14)}`)) {
-    throw new CatalogWorkbookError('Fiyat para birimi EUR olarak tanımlı değil: F veya N sütun başlığında € ya da EUR bulunmalıdır.');
+  const conversionColumn = totalColumn === 15 ? 7 : 6;
+  const tryColumn = totalColumn === 15 ? 6 : 5;
+  if (!/€|EUR/.test(`${header(conversionColumn)} ${header(totalColumn)}`)) {
+    throw new CatalogWorkbookError('Fiyat para birimi EUR olarak tanımlı değil: kur veya toplam sütun başlığında € ya da EUR bulunmalıdır.');
   }
+  let extraHeader = false;
+  sheet.getRow(1).eachCell((cell, column) => { if (column > totalColumn && cell.value !== null) extraHeader = true; });
   const rows: WorkbookRow[] = [];
-  let category = '';
-  let generalName = '';
   for (let index = 2; index <= sheet.rowCount; index += 1) {
     const row = sheet.getRow(index);
-    const source = Array.from({ length: 14 }, (_, column) => cellSource(row.getCell(column + 1)));
-    if (typeof source[0].value === 'string' && source[0].value.trim()) category = source[0].value.trim();
-    if (typeof source[1].value === 'string' && source[1].value.trim()) generalName = source[1].value.trim();
+    const source = Array.from({ length: totalColumn }, (_, column) => cellSource(row.getCell(column + 1)));
+    const category = typeof source[0].value === 'string' ? source[0].value.trim() : '';
+    const generalName = typeof source[1].value === 'string' ? source[1].value.trim() : '';
     const skuValue = source[2].value;
     const missingSku = skuValue === null || (typeof skuValue === 'string' && !skuValue.trim());
     // Rows containing only category labels or calculation parameters are not product rows.
-    const hasComponents = source.slice(5, 13).some((cell) => cell.value !== null || cell.formula);
-    if (missingSku && source[3].value === null && source[4].value === null && source[13].value === null && (index === 2 || !hasComponents)) continue;
+    const hasComponents = source.slice(conversionColumn - 1, totalColumn - 1).some((cell) => cell.value !== null || cell.formula);
+    if (missingSku && source[3].value === null && source[4].value === null && source[totalColumn - 1].value === null && (index === 2 || !hasComponents)) continue;
     const sku = missingSku ? '' : String(skuValue).trim();
     const name = typeof source[3].value === 'string' ? source[3].value.trim() : '';
     const issues: string[] = [];
+    let extraData = false;
+    row.eachCell((cell, column) => { if (column > totalColumn && cell.value !== null) extraData = true; });
+    if (extraHeader || extraData) issues.push(ISSUE.extraColumns);
     if (missingSku) issues.push(ISSUE.missingSku);
     else if (typeof skuValue !== 'string' || sku.length > 80 || source[2].formula) issues.push(ISSUE.invalidSku);
     if (!name) issues.push(ISSUE.missingName);
-    const finalCell = source[13];
+    const finalCell = source[totalColumn - 1];
     let price: string | null = null;
     if (finalCell.value === null) {
       issues.push(finalCell.formula ? ISSUE.unreadableFormula : ISSUE.missingPrice);
@@ -217,11 +225,12 @@ export async function readCatalogWorkbook(buffer: Buffer): Promise<WorkbookRow[]
         issues.push(ISSUE.zeroPrice);
       }
     }
-    if (price && finalCell.formula && !verifyCachedFormula(sheet, row.getCell(14), /TL|TRY|₺/.test(header(5)) && /€|EUR/.test(header(6)))) issues.push(ISSUE.unverifiedFormula);
-    if (price && !/€|EUR/i.test(`${header(14)} ${row.getCell(14).numFmt ?? ''}`)) issues.push(ISSUE.unverifiedCurrency);
+    if (price && finalCell.formula && !verifyCachedFormula(sheet, row.getCell(totalColumn), /TL|TRY|₺/.test(header(tryColumn)) && /€|EUR/.test(header(conversionColumn)) ? tryColumn : 0)) issues.push(ISSUE.unverifiedFormula);
+    if (price && !/€|EUR/i.test(`${header(totalColumn)} ${row.getCell(totalColumn).numFmt ?? ''}`) &&
+      !(totalColumn === 15 && /TL|TRY|₺/.test(header(tryColumn)) && /€|EUR/.test(header(conversionColumn)))) issues.push(ISSUE.unverifiedCurrency);
     // Cached formula results can be stale: N must equal the sum of its F–M components when those are filled in.
     const components = source.slice(5, 13).map((cell) => cell.value);
-    if (price && typeof finalCell.value === 'number' && typeof components[0] === 'number' &&
+    if (totalColumn === 14 && price && typeof finalCell.value === 'number' && typeof components[0] === 'number' &&
       components.every((value) => value === null || (typeof value === 'number' && Number.isFinite(value))) &&
       Math.abs(components.reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0) - finalCell.value) > 0.011) {
       issues.push(ISSUE.staleTotal);
@@ -229,8 +238,8 @@ export async function readCatalogWorkbook(buffer: Buffer): Promise<WorkbookRow[]
     rows.push({ row: index, sku, name, category, generalName, price, issues, source });
   }
   const counts = new Map<string, number>();
-  for (const row of rows) if (row.sku) counts.set(normalizeSku(row.sku), (counts.get(normalizeSku(row.sku)) ?? 0) + 1);
-  for (const row of rows) if (row.sku && (counts.get(normalizeSku(row.sku)) ?? 0) > 1) row.issues.push(ISSUE.duplicateInFile);
+  for (const row of rows) if (row.sku) counts.set(normalizeSku(importSku(row.sku)), (counts.get(normalizeSku(importSku(row.sku))) ?? 0) + 1);
+  for (const row of rows) if (row.sku && (counts.get(normalizeSku(importSku(row.sku))) ?? 0) > 1) row.issues.push(ISSUE.duplicateInFile);
   if (!rows.length) throw new CatalogWorkbookError('Dosyada ürün satırı bulunamadı.');
   return rows;
 }

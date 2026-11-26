@@ -75,6 +75,8 @@ test('bulk SKU suggestions and EUR prices change only verified rows and preserve
     assert.ok(matched.find((row) => row.sku === `CF-${sfx}`)!.skuConflict);
     assert.equal(matched.find((row) => row.sku === `VR-${sfx}-1`)!.match?.variantId, variant.id);
     importId = (await stageCatalogImport(client, { file, fileName: `bulk-${sfx}.xlsx`, actorId: userId, rows: matched })).id;
+    // Exercise the legacy suggestion API with unmatched drafts; upload now pre-matches unique identities.
+    await client.catalogImportRow.updateMany({ where: { importId, sku: { in: [`T1-${sfx}`, `T2-${sfx}`, `T3-${sfx}`, `T5-${sfx}`, `T8-${sfx}`] } }, data: { matchProductId: null, matchVariantId: null } });
 
     const snapshot = async () => JSON.stringify((await client.product.findMany({ where: { id: { in: productIds } }, orderBy: { id: 'asc' }, select: { id: true, name: true, regularPrice: true, salePrice: true, currencyCode: true, stockQuantity: true, isActive: true, categoryId: true } })));
     const before = await snapshot();
@@ -116,12 +118,12 @@ test('bulk SKU suggestions and EUR prices change only verified rows and preserve
     // A hand-made wrong match must be rejected by the server even if the SKU strings agree.
     const conflictRow = await client.catalogImportRow.findFirstOrThrow({ where: { importId, sku: `CF-${sfx}` } });
     const tampered = await client.catalogImportRow.update({ where: { id: conflictRow.id }, data: { matchProductId: conflictProduct.id, matchVariantId: conflictVariant.id } });
-    assert.equal((await previewReadyEurPrices(client, importId)).reasons.name_mismatch, 1);
+    assert.equal((await previewReadyEurPrices(client, importId)).reasons.no_match, 2);
     const conflictCurrent = await client.product.findUniqueOrThrow({ where: { id: conflictProduct.id } });
     await assert.rejects(() => applyEurPrices(client, userId, [{
       productId: conflictProduct.id, variantId: conflictVariant.id, sku: conflictVariant.sku!, expectedPrice: null, productUpdatedAt: conflictCurrent.updatedAt.toISOString(),
       variantPrice: null, variantSalePrice: null, price: '3.00', rowId: tampered.id, rowUpdatedAt: tampered.updatedAt.toISOString(),
-    }], 'EXCEL'), /uyuşmuyor/);
+    }], 'EXCEL'), /ürün kimliği artık güvenilir değil/);
     assert.equal((await client.productVariant.findUniqueOrThrow({ where: { id: conflictVariant.id } })).eurSalePrice, null);
   } finally {
     if (importId) await client.catalogImport.deleteMany({ where: { id: importId } });
@@ -145,11 +147,11 @@ test('applies more than 100 ready rows in groups that keep each product with its
     await client.user.create({ data: { id: userId, role: 'ADMIN' } });
     const importRow = await client.catalogImport.create({ data: { fileHash: `hash-${sfx}`, fileName: `chunk-${sfx}.xlsx`, actorId: userId } });
     importId = importRow.id;
-    const sources = (value: number) => [...Array.from({ length: 14 }, (_, index) => (index === 13 ? { value } : { value: null })), { value: WORKBOOK_VALIDATION_VERSION }];
+    const sources = (value: number, sku: string, name: string) => [...Array.from({ length: 14 }, (_, index) => ({ value: index === 13 ? value : index === 2 ? sku : index === 3 ? name : null })), { value: WORKBOOK_VALIDATION_VERSION }];
     const data: Array<Record<string, unknown>> = [];
     let rowNumber = 2;
     const addRow = (sku: string, name: string, price: number, productId: string, variantId: string | null) => {
-      data.push({ importId, rowNumber: rowNumber++, sku, normalizedSku: normalizeSku(sku), name, categoryLabel: '', generalName: '', eurPrice: price.toFixed(2), source: sources(price), issues: [], suggestions: [], matchProductId: productId, matchVariantId: variantId });
+      data.push({ importId, rowNumber: rowNumber++, sku, normalizedSku: normalizeSku(sku), name, categoryLabel: '', generalName: '', eurPrice: price.toFixed(2), source: sources(price, sku, name), issues: [], suggestions: [], matchProductId: productId, matchVariantId: variantId });
     };
     for (let index = 0; index < 98; index += 1) {
       const product = await client.product.create({ data: { name: `Parti ${sfx} ${index}`, slug: `parti-${sfx}-${index}`.toLowerCase(), sku: `CH-${sfx}-${index}`, regularPrice: 5, currencyCode: 'TRY' } });

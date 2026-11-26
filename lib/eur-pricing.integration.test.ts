@@ -53,9 +53,9 @@ test('writes manual and workbook EUR prices atomically without changing legacy p
 
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Fiyat');
-    const header = Array<ExcelJS.CellValue>(14).fill(null); header[2] = 'ÜRÜN KODU'; header[3] = 'ÜRÜN ADI'; header[5] = '€ KUR'; header[13] = 'TOPLAM EUR'; sheet.addRow(header);
-    const priced = Array<ExcelJS.CellValue>(14).fill(null); priced[2] = sku; priced[3] = 'Synthetic product'; priced[13] = { formula: '20+2.35', result: 22.35 }; sheet.addRow(priced);
-    const empty = Array<ExcelJS.CellValue>(14).fill(null); empty[2] = second.sku; empty[3] = 'Synthetic second'; sheet.addRow(empty);
+    const header = Array<ExcelJS.CellValue>(15).fill(null); header[2] = 'ÜRÜN KODU'; header[3] = 'ÜRÜN ADI'; header[5] = 'TL FİYAT'; header[6] = '€ KUR'; header[14] = 'TOPLAM'; sheet.addRow(header);
+    const priced = Array<ExcelJS.CellValue>(15).fill(null); priced[2] = sku; priced[3] = 'Synthetic product'; priced[14] = { formula: '20+2.35', result: 22.35 }; sheet.addRow(priced);
+    const empty = Array<ExcelJS.CellValue>(15).fill(null); empty[2] = second.sku; empty[3] = 'Synthetic second'; sheet.addRow(empty);
     const file = Buffer.from(await workbook.xlsx.writeBuffer());
     const parsedRows = await readCatalogWorkbook(file);
     const catalog = [
@@ -68,7 +68,7 @@ test('writes manual and workbook EUR prices atomically without changing legacy p
     const stagedRows = await client.catalogImportRow.findMany({ where: { importId }, orderBy: { rowNumber: 'asc' } });
     const excelInput: EurPriceInput = { productId, variantId: null, sku, expectedPrice: '18.50', productUpdatedAt: saved.updatedAt.toISOString(), price: '22.35', rowId: stagedRows[0].id, rowUpdatedAt: stagedRows[0].updatedAt.toISOString() };
     const changedRow = await client.catalogImportRow.update({ where: { id: stagedRows[0].id }, data: { eurPrice: '22.36' } });
-    await assert.rejects(() => applyEurPrices(client, userId, [{ ...excelInput, price: '22.36', rowUpdatedAt: changedRow.updatedAt.toISOString() }], 'EXCEL'), /N sütunu/);
+    await assert.rejects(() => applyEurPrices(client, userId, [{ ...excelInput, price: '22.36', rowUpdatedAt: changedRow.updatedAt.toISOString() }], 'EXCEL'), /N veya O sütunu/);
     const restoredRow = await client.catalogImportRow.update({ where: { id: stagedRows[0].id }, data: { eurPrice: '22.35' } });
     excelInput.rowUpdatedAt = restoredRow.updatedAt.toISOString();
     const excel = await applyEurPrices(client, userId, [excelInput], 'EXCEL');

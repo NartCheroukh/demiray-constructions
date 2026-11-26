@@ -45,6 +45,7 @@ export async function POST(request: Request) {
       select: {
         id: true, name: true, sku: true, regularPrice: true, salePrice: true, currencyCode: true, eurSalePrice: true,
         category: { select: { name: true, parent: { select: { name: true } } } },
+        brand: { select: { name: true } },
         variants: { select: { id: true, name: true, sku: true, price: true, salePrice: true, eurSalePrice: true } },
       },
     });

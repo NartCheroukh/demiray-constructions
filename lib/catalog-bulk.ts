@@ -2,7 +2,8 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { SKU_TRANSACTION } from './catalog-sku-apply';
 import { countHeldReasons, suggestSkuAssignments } from './catalog-suggestions';
 import { applyEurPrices, excelSourceMatchesPrice, hasVerifiedWorkbookSource, type EurPriceInput } from './eur-pricing';
-import { categoriesCompatible, hasBlockingPriceIssue, ISSUE, namesCompatible, normalizeSku } from './catalog-workbook';
+import { hasBlockingPriceIssue, importSku, ISSUE, normalizeSku } from './catalog-workbook';
+import { loadMatchApprovals, resolveApprovedIdentity } from './catalog-identity';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -18,6 +19,84 @@ export async function catalogVersions(db: Db, importId: string) {
 // Each call does a bounded amount of work so it fits serverless time limits; the UI repeats calls until nothing remains.
 export const SKU_STEP_SIZE = 100;
 export const EUR_STEP_SIZE = 12;
+
+export type ApprovedSkuChange = {
+  rowId: string;
+  productId: string;
+  variantId: string | null;
+  oldSku: string;
+  newSku: string;
+  oldEur: string;
+  newEur: string;
+  productVersion: string;
+  variantVersion: string;
+  rowVersion: string;
+  verifyPrice: boolean;
+};
+
+export async function applyApprovedSku(client: PrismaClient, actorId: string, importId: string, change: ApprovedSkuChange, runId: string) {
+  try {
+    return await client.$transaction(async (tx) => {
+      const [rows, products, versions] = await Promise.all([
+        tx.catalogImportRow.findMany({ where: { importId } }),
+        tx.product.findMany({ select: {
+          id: true, name: true, sku: true, eurSalePrice: true,
+          brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true } } } },
+          variants: { select: { id: true, name: true, sku: true, eurSalePrice: true } },
+        } }),
+        catalogVersions(tx, importId),
+      ]);
+      const row = rows.find((item) => item.id === change.rowId);
+      const product = products.find((item) => item.id === change.productId);
+      const variant = change.variantId ? product?.variants.find((item) => item.id === change.variantId) : null;
+      if (!row || !product || (change.variantId && !variant) || row.status !== 'PENDING' ||
+        versions.rows.get(row.id) !== change.rowVersion || versions.products.get(product.id) !== change.productVersion ||
+        (variant && versions.variants.get(variant.id) !== change.variantVersion)) return { assigned: 0, failure: null as string | null };
+      const currentSku = variant ? variant.sku : product.sku;
+      const currentEur = (variant ? variant.eurSalePrice : product.eurSalePrice)?.toFixed(2) ?? '';
+      if ((currentSku ?? '') !== change.oldSku || currentEur !== change.oldEur ||
+        importSku(row.sku) !== change.newSku || row.normalizedSku !== normalizeSku(change.newSku) ||
+        !change.newSku || (change.verifyPrice && row.eurPrice?.toFixed(2) !== change.newEur) ||
+        !hasVerifiedWorkbookSource(row.source) || (Array.isArray(row.issues) && row.issues.includes(ISSUE.invalidSku))) {
+        return { assigned: 0, failure: null as string | null };
+      }
+      if (rows.some((other) => other.id !== row.id && other.status === 'PENDING' && other.normalizedSku === row.normalizedSku)) {
+        return { assigned: 0, failure: null as string | null };
+      }
+      const approvals = await loadMatchApprovals(tx, rows.map((item) => item.id));
+      const identity = resolveApprovedIdentity(row, products, approvals.get(row.id));
+      if (!identity || identity.productId !== change.productId || identity.variantId !== change.variantId) return { assigned: 0, failure: null as string | null };
+      if (rows.some((other) => {
+        if (other.id === row.id || other.status !== 'PENDING' || other.matchProductId !== change.productId || other.matchVariantId !== change.variantId) return false;
+        const match = resolveApprovedIdentity(other, products, approvals.get(other.id));
+        return match?.productId === change.productId && match.variantId === change.variantId;
+      })) return { assigned: 0, failure: null as string | null };
+      const key = normalizeSku(change.newSku);
+      if (products.some((item) => (item.id !== product.id || Boolean(variant)) && normalizeSku(item.sku) === key ||
+        item.variants.some((other) => other.id !== variant?.id && other.sku && normalizeSku(other.sku) === key))) {
+        return { assigned: 0, failure: null as string | null };
+      }
+      const claim = await tx.catalogImportRow.updateMany({ where: { id: row.id, updatedAt: row.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)) } });
+      if (claim.count !== 1) throw new Error('Excel kaydı başka bir işlemle değiştirildi.');
+      const updated = variant
+        ? await tx.productVariant.updateMany({ where: { id: variant.id, productId: product.id, sku: currentSku }, data: { sku: change.newSku } })
+        : await tx.product.updateMany({ where: { id: product.id, sku: product.sku }, data: { sku: change.newSku } });
+      if (updated.count !== 1) throw new Error('Katalog kaydı başka bir işlemle değiştirildi.');
+      const saved = await catalogVersions(tx, importId);
+      const version = variant ? saved.variants.get(variant.id) : saved.products.get(product.id);
+      const rowVersion = saved.rows.get(row.id);
+      if (!version || !rowVersion) throw new Error('Kaydedilen sürüm doğrulanamadı.');
+      await tx.auditLog.create({ data: {
+        userId: actorId, action: 'catalog_sku_assigned', entity: variant ? 'ProductVariant' : 'Product', entityId: variant?.id ?? product.id,
+        metadata: JSON.stringify({ importId, rowId: row.id, productId: product.id, variantId: variant?.id ?? null,
+          oldSku: currentSku, newSku: change.newSku, version, rowVersion, via: 'approved_identity', runId }),
+      } });
+      return { assigned: 1, failure: null as string | null };
+    }, SKU_TRANSACTION);
+  } catch (error) {
+    return { assigned: 0, failure: error instanceof Error ? error.message : 'SKU ataması tamamlanamadı.' };
+  }
+}
 
 async function loadSuggestionData(db: Db, importId: string) {
   const [rows, products] = await Promise.all([
@@ -100,7 +179,7 @@ export const EUR_SKIP_LABELS: Record<EurSkipReason, string> = {
   name_mismatch: 'Excel adı katalogdaki ürünle uyuşmuyor',
   duplicate_in_file: 'Dosyada yinelenen SKU',
   catalog_duplicate: 'SKU katalogda birden fazla kayıtta',
-  source_mismatch: 'Taslak fiyatı Excel N değerinden farklı',
+  source_mismatch: 'Taslak fiyatı Excel toplam değerinden farklı',
   sku_mismatch: 'Excel SKU’su katalog SKU’suyla aynı değil',
   invalid_sku: 'Excel SKU değeri geçersiz',
   category_mismatch: 'Excel kategori bilgisi katalogla uyuşmuyor',
@@ -112,24 +191,16 @@ export type ReadyEurRow = EurPriceInput & { rowId: string; rowUpdatedAt: string;
 
 export async function selectReadyEurRows(db: Db, importId: string) {
   const rows = await db.catalogImportRow.findMany({ where: { importId }, orderBy: { rowNumber: 'asc' } });
-  const [products, skuProducts, skuVariants] = await Promise.all([
-    db.product.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.matchProductId).filter((id): id is string => Boolean(id)))] } }, include: { variants: true, category: { include: { parent: true } } } }),
-    db.product.findMany({ select: { id: true, sku: true } }),
-    db.productVariant.findMany({ where: { sku: { not: null } }, select: { id: true, sku: true } }),
+  const [products, approvals] = await Promise.all([
+    db.product.findMany({ include: { variants: true, category: { include: { parent: true } }, brand: { select: { name: true } } } }),
+    loadMatchApprovals(db, rows.map((row) => row.id)),
   ]);
   const productById = new Map(products.map((product) => [product.id, product]));
-  const skuTargets = new Map<string, number>();
-  for (const { sku } of skuProducts) skuTargets.set(normalizeSku(sku), (skuTargets.get(normalizeSku(sku)) ?? 0) + 1);
-  for (const { sku } of skuVariants) if (sku) skuTargets.set(normalizeSku(sku), (skuTargets.get(normalizeSku(sku)) ?? 0) + 1);
-  const fileCounts = new Map<string, number>();
-  for (const row of rows) fileCounts.set(row.normalizedSku, (fileCounts.get(row.normalizedSku) ?? 0) + 1);
-
   const skipped: Array<{ rowId: string; sku: string; reason: EurSkipReason }> = [];
   const candidates: ReadyEurRow[] = [];
   for (const row of rows) {
     const skip = (reason: EurSkipReason) => skipped.push({ rowId: row.id, sku: row.sku, reason });
     if (row.status !== 'PENDING') { skip('not_pending'); continue; }
-    if (Array.isArray(row.issues) && row.issues.includes(ISSUE.invalidSku)) { skip('invalid_sku'); continue; }
     if (!row.eurPrice) { skip('no_price'); continue; }
     if (hasBlockingPriceIssue(row.issues)) { skip('price_issue'); continue; }
     const product = row.matchProductId ? productById.get(row.matchProductId) : undefined;
@@ -137,16 +208,12 @@ export async function selectReadyEurRows(db: Db, importId: string) {
     const variant = row.matchVariantId ? product.variants.find((item) => item.id === row.matchVariantId) : null;
     if (row.matchVariantId && !variant) { skip('no_match'); continue; }
     const sku = variant ? variant.sku : product.sku;
-    if (!sku || normalizeSku(sku) !== row.normalizedSku || normalizeSku(row.sku) !== row.normalizedSku) { skip('sku_mismatch'); continue; }
-    if (!row.name.trim() || !namesCompatible(row.name, product.name, variant?.name)) { skip('name_mismatch'); continue; }
-    if (!categoriesCompatible([row.categoryLabel, row.generalName], product.category)) { skip('category_mismatch'); continue; }
-    if ((fileCounts.get(row.normalizedSku) ?? 0) > 1) { skip('duplicate_in_file'); continue; }
-    if ((skuTargets.get(row.normalizedSku) ?? 0) !== 1) { skip('catalog_duplicate'); continue; }
+    if (!resolveApprovedIdentity(row, products, approvals.get(row.id))) { skip('no_match'); continue; }
     if (!excelSourceMatchesPrice(row)) { skip('source_mismatch'); continue; }
     const current = variant ? variant.eurSalePrice : product.eurSalePrice;
     if (current?.equals(row.eurPrice)) { skip('unchanged'); continue; }
     candidates.push({
-      productId: product.id, variantId: variant?.id ?? null, sku, expectedPrice: current?.toFixed(2) ?? null,
+      productId: product.id, variantId: variant?.id ?? null, sku: sku ?? '', expectedPrice: current?.toFixed(2) ?? null,
       productUpdatedAt: product.updatedAt.toISOString(), price: row.eurPrice.toFixed(2), rowId: row.id, rowUpdatedAt: row.updatedAt.toISOString(), name: product.name,
       ...(variant ? { variantPrice: variant.price, variantSalePrice: variant.salePrice } : {}),
     });

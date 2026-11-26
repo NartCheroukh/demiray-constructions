@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { categoriesCompatible, hasBlockingPriceIssue, ISSUE, namesCompatible, normalizeSku, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
+import { hasBlockingPriceIssue, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
+import { loadMatchApprovals, resolveApprovedIdentity } from './catalog-identity';
 import { getEurSalePrice } from './sale-currency';
 
 export class EurPricingError extends Error {}
 
 export function hasVerifiedWorkbookSource(source: Prisma.JsonValue) {
-  const marker = Array.isArray(source) ? source[14] : null;
+  const marker = Array.isArray(source) && (source.length === 15 || source.length === 16) ? source[source.length - 1] : null;
   return Boolean(marker && typeof marker === 'object' && !Array.isArray(marker) && marker.value === WORKBOOK_VALIDATION_VERSION);
 }
 
-// The stored price must equal the workbook's readable N cell, so a hand-edited draft price can never be applied.
+// The stored price must equal the workbook's readable total cell.
 export function excelSourceMatchesPrice(row: { source: Prisma.JsonValue; eurPrice: Prisma.Decimal | null }) {
-  const sourceCell = Array.isArray(row.source) ? row.source[13] : null;
+  const sourceCell = Array.isArray(row.source) && (row.source.length === 15 || row.source.length === 16) ? row.source[row.source.length - 2] : null;
   return Boolean(hasVerifiedWorkbookSource(row.source) && row.eurPrice && sourceCell && typeof sourceCell === 'object' && !Array.isArray(sourceCell) &&
     typeof sourceCell.value === 'number' && Number.isFinite(sourceCell.value) && sourceCell.value > 0 &&
     new Prisma.Decimal(sourceCell.value.toString()).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).equals(row.eurPrice));
@@ -52,19 +53,11 @@ export async function applyEurPricesInTx(tx: Prisma.TransactionClient, actorId: 
     throw new EurPricingError('Aynı ürün veya varyant birden fazla kez seçilemez.');
   }
     const batchId = `EUR-${randomUUID()}`;
-    const skuIndex = new Map<string, string[]>();
-    if (source === 'EXCEL') {
-      const [products, variants] = await Promise.all([
-        tx.product.findMany({ select: { id: true, sku: true } }),
-        tx.productVariant.findMany({ where: { sku: { not: null } }, select: { id: true, sku: true } }),
-      ]);
-      const add = (sku: string, target: string) => {
-        const key = normalizeSku(sku);
-        skuIndex.set(key, [...(skuIndex.get(key) ?? []), target]);
-      };
-      for (const product of products) add(product.sku, `p:${product.id}`);
-      for (const variant of variants) if (variant.sku) add(variant.sku, `v:${variant.id}`);
-    }
+    const identityCatalog = source === 'EXCEL' ? await tx.product.findMany({ select: {
+      id: true, name: true, sku: true, brand: { select: { name: true } },
+      category: { select: { name: true, parent: { select: { name: true } } } },
+      variants: { select: { id: true, name: true, sku: true } },
+    } }) : [];
     let updated = 0;
     for (const item of [...inputs].sort((a, b) => Number(Boolean(b.variantId)) - Number(Boolean(a.variantId)))) {
       if (item.expectedProductVersion) {
@@ -85,7 +78,7 @@ export async function applyEurPricesInTx(tx: Prisma.TransactionClient, actorId: 
       if (item.variantId && !variant) throw new EurPricingError('Varyant bulunamadı.');
       if (variant && (variant.price !== item.variantPrice || variant.salePrice !== item.variantSalePrice)) throw new EurPricingError('Varyant fiyatı değiştirildi; yeni önizleme oluşturun.');
       const sku = variant ? variant.sku : product.sku;
-      if (!sku || sku !== item.sku) throw new EurPricingError('SKU değiştirildi; yeni önizleme oluşturun.');
+      if ((sku ?? '') !== item.sku) throw new EurPricingError('SKU değiştirildi; yeni önizleme oluşturun.');
       const old = variant ? variant.eurSalePrice : product.eurSalePrice;
       if ((old?.toFixed(2) ?? null) !== item.expectedPrice) throw new EurPricingError(`${sku}: EUR fiyatı değiştirildi; yeni önizleme oluşturun.`);
       let price: Prisma.Decimal;
@@ -93,23 +86,24 @@ export async function applyEurPricesInTx(tx: Prisma.TransactionClient, actorId: 
       if (source === 'EXCEL') {
         if (!item.rowId || !item.rowUpdatedAt) throw new EurPricingError('Excel kaydı eksik.');
         const row = await tx.catalogImportRow.findUnique({ where: { id: item.rowId } });
-        if (!row || row.status !== 'PENDING' || row.updatedAt.toISOString() !== item.rowUpdatedAt || !row.name.trim() ||
-          row.matchProductId !== product.id || row.matchVariantId !== (variant?.id ?? null) || normalizeSku(row.sku) !== normalizeSku(sku) || !row.eurPrice) {
+        if (!row || row.status !== 'PENDING' || row.updatedAt.toISOString() !== item.rowUpdatedAt ||
+          row.matchProductId !== product.id || row.matchVariantId !== (variant?.id ?? null) || !row.eurPrice) {
           throw new EurPricingError(`${sku}: Excel eşleşmesi veya fiyatı geçersiz; kaydı yeniden inceleyin.`);
         }
-        if (row.normalizedSku !== normalizeSku(sku) || await tx.catalogImportRow.count({ where: { importId: row.importId, normalizedSku: row.normalizedSku, id: { not: row.id } } })) {
-          throw new EurPricingError(`${sku}: dosyadaki SKU çakışmasını çözün.`);
-        }
         if (!excelSourceMatchesPrice(row)) {
-          throw new EurPricingError(`${sku}: fiyat Excel'in okunabilen N sütunu değeriyle uyuşmuyor; manuel fiyat ekranını kullanın.`);
+          throw new EurPricingError(`${sku}: fiyat Excel'in okunabilen N veya O sütunu değeriyle uyuşmuyor; manuel fiyat ekranını kullanın.`);
         }
         if (hasBlockingPriceIssue(row.issues)) throw new EurPricingError(`${sku}: Excel satırında fiyat sorunu var; düzeltilmiş dosyayı yeniden yükleyin.`);
-        if (Array.isArray(row.issues) && row.issues.includes(ISSUE.invalidSku)) throw new EurPricingError(`${sku}: Excel SKU değeri geçersiz; düzeltilmiş dosyayı yeniden yükleyin.`);
-        if (!namesCompatible(row.name, product.name, variant?.name)) throw new EurPricingError(`${sku}: Excel ürün adı katalogdaki ürünle uyuşmuyor; eşleşmeyi doğrulayın.`);
-        if (!categoriesCompatible([row.categoryLabel, row.generalName], product.category)) throw new EurPricingError(`${sku}: Excel kategorisi katalogla uyuşmuyor; eşleşmeyi doğrulayın.`);
-        const matches = skuIndex.get(normalizeSku(sku)) ?? [];
-        if (matches.length !== 1 || matches[0] !== (variant ? `v:${variant.id}` : `p:${product.id}`)) {
-          throw new EurPricingError(`${sku}: katalogda SKU çakışması var.`);
+        const competing = await tx.catalogImportRow.findMany({
+          where: { importId: row.importId, id: { not: row.id }, status: 'PENDING', matchProductId: product.id, matchVariantId: variant?.id ?? null, eurPrice: { not: null } },
+        });
+        const approvals = await loadMatchApprovals(tx, [row.id, ...competing.map((other) => other.id)]);
+        if (!resolveApprovedIdentity(row, identityCatalog, approvals.get(row.id))) {
+          throw new EurPricingError(`${sku}: ürün kimliği artık güvenilir değil; yeni önizleme oluşturun.`);
+        }
+        if (competing.some((other) => other.eurPrice && !hasBlockingPriceIssue(other.issues) && excelSourceMatchesPrice(other) &&
+          !old?.equals(other.eurPrice) && resolveApprovedIdentity(other, identityCatalog, approvals.get(other.id)))) {
+          throw new EurPricingError(`${sku}: birden fazla Excel satırı aynı fiyatı hedefliyor; kayıtları inceleyin.`);
         }
         price = row.eurPrice;
         if (price.toFixed(2) !== parsePrice(item.price).toFixed(2)) throw new EurPricingError('Excel fiyatı değiştirildi; yeni önizleme oluşturun.');
@@ -127,7 +121,7 @@ export async function applyEurPricesInTx(tx: Prisma.TransactionClient, actorId: 
       } });
       const count = variant
         ? await tx.productVariant.updateMany({ where: { id: variant.id, productId: product.id, sku, eurSalePrice: old, price: variant.price, salePrice: variant.salePrice }, data: { eurSalePrice: price } })
-        : await tx.product.updateMany({ where: { id: product.id, sku, updatedAt: product.updatedAt, eurSalePrice: old }, data: { eurSalePrice: price } });
+        : await tx.product.updateMany({ where: { id: product.id, sku: product.sku, updatedAt: product.updatedAt, eurSalePrice: old }, data: { eurSalePrice: price } });
       if (count.count !== 1) throw new EurPricingError('Fiyat başka bir işlemle değiştirildi.');
       const saved = variant
         ? await tx.productVariant.findUniqueOrThrow({ where: { id: variant.id }, select: { eurSalePrice: true } })

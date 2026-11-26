@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/admin-access';
-import { normalizeSku } from '@/lib/catalog-workbook';
+import { importSku, normalizeSku } from '@/lib/catalog-workbook';
 import { prisma } from '@/lib/prisma';
 import { applyCatalogSkus, CatalogSkuError } from '@/lib/catalog-sku-apply';
 import { buildImportPlan, type PlanRow, type PlanAction } from '@/lib/catalog-plan';
@@ -94,12 +94,13 @@ export async function stepRollback(runId: unknown): Promise<{ ok: boolean; messa
 const rowSchema = z.object({
   id: z.string().min(1),
   updatedAt: z.string().datetime(),
-  sku: z.string().trim().min(1).max(80),
+  sku: z.string().trim().max(80),
   name: z.string().trim().max(180),
   categoryId: z.string().max(100),
   target: z.string().max(110),
   price: z.string().trim().max(16),
   status: z.enum(['PENDING', 'REJECTED']),
+  manualMatchApproved: z.boolean().optional(),
 });
 
 const eurInputSchema = z.object({
@@ -184,7 +185,7 @@ export async function saveCatalogDraft(input: unknown): Promise<{ ok: boolean; m
         where: { id: current.id, updatedAt: current.updatedAt },
         data: {
           sku: data.sku,
-          normalizedSku: normalizeSku(data.sku),
+          normalizedSku: normalizeSku(importSku(data.sku)),
           name: data.name,
           categoryId: data.categoryId || null,
           eurPrice: price,
@@ -202,6 +203,7 @@ export async function saveCatalogDraft(input: unknown): Promise<{ ok: boolean; m
           entityId: current.id,
           metadata: JSON.stringify({
             importId: current.importId,
+            manualMatchApproved: data.manualMatchApproved === true && Boolean(productId) && data.status === 'PENDING',
             before: { sku: current.sku, name: current.name, price: current.eurPrice?.toString() ?? null, categoryId: current.categoryId, productId: current.matchProductId, variantId: current.matchVariantId, status: current.status },
             after: { sku: data.sku, name: data.name, price: price?.toString() ?? null, categoryId: data.categoryId || null, productId, variantId, status: data.status },
           }),
