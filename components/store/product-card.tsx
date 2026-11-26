@@ -6,6 +6,7 @@ import ResilientImage from '@/components/store/resilient-image';
 import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurSalePrice } from '@/lib/sale-currency';
+import { isCartUnitSupported } from '@/lib/sale-unit';
 
 type ProductCardData = Prisma.ProductGetPayload<{
   include: {
@@ -65,6 +66,10 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         ) : product.variants.length > 0 ? (
           <Link href={`/urun/${product.slug}`} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Seçenekleri Gör</LocaleText>
+          </Link>
+        ) : !isCartUnitSupported(product.unit) ? (
+          <Link href={`/urun/${product.slug}`} className="product-card-action">
+            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>
         ) : product.stockQuantity > 0 ? (
           <ProductCardAddButton productId={product.id} />

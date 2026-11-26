@@ -108,7 +108,7 @@ export default function ProductPurchase({
       {!canOrderUnit && <p role="status">{translate('Bu satış birimiyle sipariş desteği henüz hazır değil.')}</p>}
       {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
       {hasVariants && selectedVariant && displayedPrice === null && (
-        <QuoteRequestForm productName={`${productName} - ${selectedVariant.name}`} initialName={initialName} initialEmail={initialEmail} />
+        <QuoteRequestForm productName={productName} variantId={selectedVariant.id} unit={unit} initialName={initialName} initialEmail={initialEmail} />
       )}
     </>
   );

@@ -7,6 +7,7 @@ import { prisma } from '@/lib/prisma';
 
 const quoteRequestSchema = z.object({
   productName: z.string().trim().min(2).max(180),
+  variantId: z.string().trim().min(1).max(100).optional(),
   name: z.string().trim().min(2).max(80),
   surname: z.string().trim().min(2).max(80),
   company: z.string().trim().max(160).optional(),
@@ -20,6 +21,7 @@ export async function requestProductQuote(formData: FormData) {
   const phone = String(formData.get('phone') ?? '').replace(/[\s().-]/g, '');
   const parsed = quoteRequestSchema.safeParse({
     productName: formData.get('productName'),
+    variantId: String(formData.get('variantId') ?? '').trim() || undefined,
     name: formData.get('name'),
     surname: formData.get('surname'),
     company: String(formData.get('company') ?? '').trim() || undefined,
@@ -31,8 +33,18 @@ export async function requestProductQuote(formData: FormData) {
   if (!parsed.success) return { error: 'Bilgileri kontrol edin.' };
   if (!/^\+?[0-9]{10,15}$/.test(parsed.data.phone)) return { error: 'Geçerli bir telefon numarası girin.' };
 
-  const product = await prisma.product.findFirst({ where: { name: parsed.data.productName, isActive: true }, select: { id: true } });
+  const product = await prisma.product.findFirst({ where: { name: parsed.data.productName, isActive: true }, select: { id: true, unit: true } });
   if (!product) return { error: 'Ürün bulunamadı.' };
+  const variant = parsed.data.variantId ? await prisma.productVariant.findFirst({
+    where: { id: parsed.data.variantId, productId: product.id, isActive: true },
+    select: { name: true, sku: true },
+  }) : null;
+  if (parsed.data.variantId && !variant) return { error: 'Ürün seçeneği bulunamadı.' };
+  const description = [
+    ...(variant ? [`Seçilen varyant: ${variant.name}${variant.sku ? ` (${variant.sku})` : ''}`] : []),
+    ...(product.unit !== 'adet' ? [`Talep miktarı birimi: ${product.unit}`] : []),
+    ...(parsed.data.description ? [parsed.data.description] : []),
+  ].join('\n') || undefined;
 
   const session = await getServerSession(authOptions);
   const userId = session?.user?.role === 'CUSTOMER' ? session.user.id : undefined;
@@ -47,7 +59,7 @@ export async function requestProductQuote(formData: FormData) {
       email: parsed.data.email,
       productName: parsed.data.productName,
       requestedQty: parsed.data.requestedQty,
-      description: parsed.data.description,
+      description,
     },
   });
   return { success: true };

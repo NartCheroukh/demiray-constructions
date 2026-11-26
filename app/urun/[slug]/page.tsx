@@ -100,7 +100,7 @@ export default async function ProductPage({
           {!isDevelopmentSample && !hasAvailablePrice ? (
             <>
               <p className="development-product-notice">Fiyat için bizimle iletişime geçin.</p>
-              <QuoteRequestForm productName={product.name} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
+              <QuoteRequestForm productName={product.name} unit={product.unit} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
             </>
           ) : (
             <ProductPurchase
