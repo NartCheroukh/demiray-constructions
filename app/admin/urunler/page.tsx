@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getProductHref } from '@/lib/product-links';
 import { Search } from 'lucide-react';
 import { buildCategoryTree } from '@/lib/categories';
 import { requireAdmin } from '@/lib/admin-access';
@@ -85,7 +86,7 @@ export default async function AdminProductsPage({ searchParams }: { searchParams
                   <input type="hidden" name="id" value={product.id} />
                   <button className="admin-status-button" type="submit">{product.isActive ? 'Devre Dışı' : 'Yeniden Etkinleştir'}</button>
                 </form>
-                <Link href={`/urun/${product.slug}`} target="_blank" rel="noreferrer" className="admin-product-open">Gör</Link>
+                <Link href={getProductHref(product.slug)} target="_blank" rel="noreferrer" className="admin-product-open">Gör</Link>
               </div>
             </div>
           </article>

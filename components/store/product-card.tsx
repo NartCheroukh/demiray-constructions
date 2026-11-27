@@ -7,6 +7,7 @@ import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurSalePrice } from '@/lib/sale-currency';
 import { isCartUnitSupported } from '@/lib/sale-unit';
+import { getProductHref } from '@/lib/product-links';
 
 type ProductCardData = Prisma.ProductGetPayload<{
   include: {
@@ -25,10 +26,11 @@ export default function ProductCard({ product, priority = false }: { product: Pr
   });
   const price = product.variants.length ? variantPrices.reduce<typeof variantPrices[number] | null>((lowest, current) => !lowest || current.lt(lowest) ? current : lowest, null) : getEurSalePrice(product);
   const isQuoteOnly = !isDevelopmentSample && !price;
+  const productHref = getProductHref(product.slug);
 
   return (
     <article className="product-card">
-      <Link className="product-card-media" href={`/urun/${product.slug}`}>
+      <Link className="product-card-media" href={productHref}>
         <span className="product-card-label" data-no-translate>{product.sku}</span>
         <ResilientImage
           src={image?.url ?? '/product-image-placeholder-dark.svg'}
@@ -43,7 +45,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
       </Link>
       <div className="product-card-body">
         <div className="product-card-brand">{isDevelopmentSample ? <LocaleText>GELİŞTİRME ÖRNEĞİ</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</div>
-        <Link href={`/urun/${product.slug}`} className="product-card-name"><LocaleText>{product.name}</LocaleText></Link>
+        <Link href={productHref} className="product-card-name"><LocaleText>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</LocaleText></span>
@@ -56,19 +58,19 @@ export default function ProductCard({ product, priority = false }: { product: Pr
           )}
         </div>
         {isDevelopmentSample ? (
-          <Link href={`/urun/${product.slug}`} className="product-card-action">
+          <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>
         ) : isQuoteOnly ? (
-          <Link href={`/urun/${product.slug}#teklif-iste`} className="product-card-action">
+          <Link href={`${productHref}#teklif-iste`} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Teklif İste</LocaleText>
           </Link>
         ) : product.variants.length > 0 ? (
-          <Link href={`/urun/${product.slug}`} className="product-card-action">
+          <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Seçenekleri Gör</LocaleText>
           </Link>
         ) : !isCartUnitSupported(product.unit) ? (
-          <Link href={`/urun/${product.slug}`} className="product-card-action">
+          <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>
         ) : product.stockQuantity > 0 ? (

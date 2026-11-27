@@ -8,7 +8,9 @@ import { ProductGallery, ProductVariantProvider, SelectedProductSku } from '@/co
 import ProductCard from '@/components/store/product-card';
 import ProductFavoriteButton from '@/components/store/product-favorite-button';
 import QuoteRequestForm from '@/components/store/quote-request-form';
-import { buildCategoryTree, findCategoryPathById, getCategoryHref } from '@/lib/categories';
+import { buildCategoryTree, decodeSlugSegment, findCategoryPathById, getCategoryHref } from '@/lib/categories';
+import { getPhoneHref, getWhatsAppHref } from '@/lib/contact-links';
+import { getSiteContactSettings } from '@/lib/site-settings';
 import { authOptions } from '@/lib/auth';
 import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
@@ -23,7 +25,7 @@ export default async function ProductPage({
   searchParams?: { variant?: string | string[] };
 }) {
   const product = await prisma.product.findUnique({
-    where: { slug: params.slug },
+    where: { slug: decodeSlugSegment(params.slug) },
     include: {
       brand: true,
       category: true,
@@ -37,7 +39,7 @@ export default async function ProductPage({
     notFound();
   }
 
-  const [relatedProducts, categoryRecords, session] = await Promise.all([
+  const [relatedProducts, categoryRecords, session, contactSettings] = await Promise.all([
     prisma.product.findMany({
       where: { isActive: true, id: { not: product.id }, categoryId: product.categoryId ?? undefined },
       include: {
@@ -49,6 +51,7 @@ export default async function ProductPage({
     }),
     prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }),
     getServerSession(authOptions),
+    getSiteContactSettings(),
   ]);
   const categoryPath = product.categoryId
     ? findCategoryPathById(buildCategoryTree(categoryRecords), product.categoryId)
@@ -72,6 +75,10 @@ export default async function ProductPage({
     ?? '';
   const productPrice = getEurSalePrice(product);
   const hasAvailablePrice = variants.length ? variants.some((variant) => variant.price !== null) : Boolean(productPrice);
+  const contact = contactSettings.phoneContacts.find((item) => item.countryCode === 'TR' && getWhatsAppHref(item))
+    ?? contactSettings.phoneContacts.find((item) => getWhatsAppHref(item))
+    ?? contactSettings.phoneContacts.find((item) => item.phone.trim());
+  const contactHref = contact ? getWhatsAppHref(contact) ?? getPhoneHref(contact) : null;
 
   return (
     <div className="container-shell product-page">
@@ -137,7 +144,7 @@ export default async function ProductPage({
               </table>
             </div>
           )}
-          <Link href="https://wa.me/905555555555" className="product-contact-link"><LocaleText>Ürün hakkında bilgi alın</LocaleText> <ArrowRight size={12} /></Link>
+          {contactHref && <a href={contactHref} className="product-contact-link"><LocaleText>Ürün hakkında bilgi alın</LocaleText> <ArrowRight size={12} /></a>}
           </section>
         </div>
       </ProductVariantProvider>

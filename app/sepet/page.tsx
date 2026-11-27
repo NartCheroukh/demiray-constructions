@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getProductHref } from '@/lib/product-links';
 import { ArrowRight, Trash2 } from 'lucide-react';
 import { getCartForCurrentVisitor } from '@/lib/cart';
 import { Prisma } from '@prisma/client';
@@ -39,11 +40,11 @@ export default async function CartPage() {
 
               return (
                 <article className="customer-cart-item" key={item.id}>
-                  <Link className="customer-cart-image" href={`/urun/${item.product.slug}`}>
+                  <Link className="customer-cart-image" href={getProductHref(item.product.slug)}>
                     <ResilientImage src={image?.url ?? '/product-image-placeholder-dark.svg'} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={image?.altText ?? item.product.name} fill sizes="96px" />
                   </Link>
                   <div className="customer-cart-product">
-                    <Link href={`/urun/${item.product.slug}`}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
+                    <Link href={getProductHref(item.product.slug)}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
                     <small>
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
                       SKU: <span data-no-translate>{itemSku}</span> · {availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}

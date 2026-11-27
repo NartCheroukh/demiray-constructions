@@ -7,6 +7,7 @@ import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import CountryOutline from '@/components/store/country-outline';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
+import { getPhoneHref, getWhatsAppHref } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
 import heroScene from '@/public/images/home/hero-construction.webp';
 import LiquidGlass from '@/components/store/liquid-glass';
@@ -117,8 +118,8 @@ export default async function HomePage() {
         key: `phone-${index}`,
         label: contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),
         value: contact.phone,
-        href: `tel:${contact.phone.replace(/[^\d+]/g, '')}`,
-        whatsappHref: contact.whatsappEnabled ? `https://wa.me/${contact.phone.replace(/\D/g, '')}` : undefined,
+        href: getPhoneHref(contact),
+        whatsappHref: getWhatsAppHref(contact) ?? undefined,
         countryCode: contact.countryCode,
         icon: Phone,
         external: false,
