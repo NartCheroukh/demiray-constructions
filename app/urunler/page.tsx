@@ -98,9 +98,8 @@ function CatalogFilters({
   );
 }
 
-export default async function CatalogPage({
-  searchParams,
-}: { searchParams: CatalogSearchParams }) {
+export default async function CatalogPage(props: { searchParams: Promise<CatalogSearchParams> }) {
+  const searchParams = await props.searchParams;
   const query = searchParams.q?.trim() ?? '';
   const sortMode = searchParams.siralama === 'yeni' || searchParams.siralama === 'isim'
     ? searchParams.siralama

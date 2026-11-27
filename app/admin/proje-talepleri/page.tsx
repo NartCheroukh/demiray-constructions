@@ -15,7 +15,8 @@ const statuses = [
   ['COMPLETED', 'Tamamlandı'],
 ] as const;
 
-export default async function ProjectInquiriesPage({ searchParams }: { searchParams?: { category?: string; status?: string } }) {
+export default async function ProjectInquiriesPage(props: { searchParams?: Promise<{ category?: string; status?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin();
   const category = categories.find(([slug]) => slug === searchParams?.category)?.[0];
   const status = statuses.find(([value]) => value === searchParams?.status)?.[0];

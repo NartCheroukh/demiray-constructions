@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await requireCustomer();
   const proforma = await prisma.proforma.findFirst({
     where: { id: params.id, order: { userId: user.id } },

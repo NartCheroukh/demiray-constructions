@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma';
 
 const pageSize = 50;
 
-export default async function PriceHistoryPage({ searchParams }: { searchParams: { sayfa?: string } }) {
+export default async function PriceHistoryPage(props: { searchParams: Promise<{ sayfa?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
 
   const requestedPage = Number(searchParams.sayfa ?? '1');

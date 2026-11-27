@@ -4,7 +4,7 @@ import { isLocalProformaDemoRequest } from '@/lib/proforma-demo-access';
 
 const adminRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === '/dev/proforma-demo') {
     if (!isLocalProformaDemoRequest(request.headers.get('host'))) {
       return new NextResponse(null, { status: 404 });

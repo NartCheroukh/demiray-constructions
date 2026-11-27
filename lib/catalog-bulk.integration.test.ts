@@ -1,24 +1,18 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { applyReadyEurPrices, applySafeSkuSuggestions, previewReadyEurPrices, previewSafeSkuSuggestions } from './catalog-bulk';
 import { stageCatalogImport } from './catalog-import-staging';
 import { matchCatalogRows } from './catalog-match';
 import { applyEurPrices } from './eur-pricing';
 import { normalizeSku, readCatalogWorkbook, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
+import { connectCatalogTestDatabase } from './catalog-test-database';
 
 const databaseUrl = process.env.CATALOG_TEST_DATABASE_URL;
 
-function connect() {
-  const parsed = new URL(databaseUrl!);
-  if (!['localhost', '127.0.0.1', '::1'].includes(parsed.hostname) || !parsed.pathname.endsWith('_test')) throw new Error('Test database must be a dedicated loopback _test database.');
-  return new PrismaClient({ datasources: { db: { url: databaseUrl } } });
-}
-
 test('bulk SKU suggestions and EUR prices change only verified rows and preserve everything else', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const sfx = randomUUID().slice(0, 8).toUpperCase();
   const userId = `bulk-user-${sfx}`;
   const productIds: string[] = [];
@@ -49,11 +43,12 @@ test('bulk SKU suggestions and EUR prices change only verified rows and preserve
 
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet('Fiyat');
-    const header = Array<ExcelJS.CellValue>(14).fill(null); header[2] = 'ÜRÜN KODU'; header[3] = 'ÜRÜN ADI'; header[5] = '€ KUR'; header[13] = 'TOPLAM EUR'; sheet.addRow(header);
+    const header = Array<ExcelJS.CellValue>(14).fill(null); header[0] = 'KATEGORİ'; header[1] = 'GENEL ADI'; header[2] = 'ÜRÜN KODU'; header[3] = 'ÜRÜN ADI'; header[5] = '€ KUR'; header[13] = 'TOPLAM EUR'; sheet.addRow(header);
     const add = (sku: string, name: string, total: number | null, parts?: number[]) => {
       const values = Array<ExcelJS.CellValue>(14).fill(null);
       values[0] = `Ana ${sfx}`; values[1] = `Alt ${sfx}`; values[2] = sku; values[3] = name; values[13] = total;
-      (parts ?? (total === null ? [] : [total])).forEach((part, index) => { values[5 + index] = part; });
+      const components = parts ?? (total === null ? [] : [total]);
+      if (components.length) for (let index = 0; index < Math.max(components.length, 6); index += 1) values[5 + index] = components[index] ?? 0;
       sheet.addRow(values);
     };
     add(`T1-${sfx}`, `Alfa ${sfx}`, 10);
@@ -99,8 +94,8 @@ test('bulk SKU suggestions and EUR prices change only verified rows and preserve
     const eurPreview = await previewReadyEurPrices(client, importId);
     assert.equal(eurPreview.ready, 4);
     assert.equal(eurPreview.reasons.no_price, 1);
-    assert.equal(eurPreview.reasons.price_issue, 1);
-    assert.equal(eurPreview.reasons.no_match, 2);
+    assert.equal(eurPreview.reasons.price_issue, 2);
+    assert.equal(eurPreview.reasons.no_match, 1);
     const eurResult = await applyReadyEurPrices(client, userId, importId);
     assert.deepEqual({ applied: eurResult.applied, remaining: eurResult.remaining, failure: eurResult.failure }, { applied: 4, remaining: 0, failure: null });
     const price = async (id: string) => (await client.product.findUniqueOrThrow({ where: { id } })).eurSalePrice?.toFixed(2) ?? null;
@@ -117,7 +112,7 @@ test('bulk SKU suggestions and EUR prices change only verified rows and preserve
 
     // A hand-made wrong match must be rejected by the server even if the SKU strings agree.
     const conflictRow = await client.catalogImportRow.findFirstOrThrow({ where: { importId, sku: `CF-${sfx}` } });
-    const tampered = await client.catalogImportRow.update({ where: { id: conflictRow.id }, data: { matchProductId: conflictProduct.id, matchVariantId: conflictVariant.id } });
+    const tampered = await client.catalogImportRow.update({ where: { id: conflictRow.id }, data: { matchProductId: conflictProduct.id, matchVariantId: conflictVariant.id, issues: [] } });
     assert.equal((await previewReadyEurPrices(client, importId)).reasons.no_match, 2);
     const conflictCurrent = await client.product.findUniqueOrThrow({ where: { id: conflictProduct.id } });
     await assert.rejects(() => applyEurPrices(client, userId, [{
@@ -138,7 +133,7 @@ test('bulk SKU suggestions and EUR prices change only verified rows and preserve
 });
 
 test('applies more than 100 ready rows in groups that keep each product with its variants', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const sfx = randomUUID().slice(0, 8).toUpperCase();
   const userId = `chunk-user-${sfx}`;
   const productIds: string[] = [];
@@ -147,17 +142,18 @@ test('applies more than 100 ready rows in groups that keep each product with its
     await client.user.create({ data: { id: userId, role: 'ADMIN' } });
     const importRow = await client.catalogImport.create({ data: { fileHash: `hash-${sfx}`, fileName: `chunk-${sfx}.xlsx`, actorId: userId } });
     importId = importRow.id;
-    const sources = (value: number, sku: string, name: string) => [...Array.from({ length: 14 }, (_, index) => ({ value: index === 13 ? value : index === 2 ? sku : index === 3 ? name : null })), { value: WORKBOOK_VALIDATION_VERSION }];
+    const sources = (value: number, sku: string, name: string) => [...Array.from({ length: 17 }, (_, index) => ({ value: index === 15 ? value : index === 2 ? sku : index === 3 ? name : null })), { value: WORKBOOK_VALIDATION_VERSION }];
     const data: Array<Record<string, unknown>> = [];
     let rowNumber = 2;
     const addRow = (sku: string, name: string, price: number, productId: string, variantId: string | null) => {
       data.push({ importId, rowNumber: rowNumber++, sku, normalizedSku: normalizeSku(sku), name, categoryLabel: '', generalName: '', eurPrice: price.toFixed(2), source: sources(price, sku, name), issues: [], suggestions: [], matchProductId: productId, matchVariantId: variantId });
     };
-    for (let index = 0; index < 98; index += 1) {
+    const addProduct = async (index: number) => {
       const product = await client.product.create({ data: { name: `Parti ${sfx} ${index}`, slug: `parti-${sfx}-${index}`.toLowerCase(), sku: `CH-${sfx}-${index}`, regularPrice: 5, currencyCode: 'TRY' } });
       productIds.push(product.id);
       addRow(product.sku, product.name, 10 + index, product.id, null);
-    }
+    };
+    for (let index = 0; index < 10; index += 1) await addProduct(index);
     const grouped = await client.product.create({ data: { name: `Grup ${sfx}`, slug: `grup-${sfx}`.toLowerCase(), sku: `GR-${sfx}`, regularPrice: 5, currencyCode: 'TRY' } });
     productIds.push(grouped.id);
     addRow(grouped.sku, grouped.name, 200, grouped.id, null);
@@ -165,13 +161,21 @@ test('applies more than 100 ready rows in groups that keep each product with its
       const variant = await client.productVariant.create({ data: { productId: grouped.id, name: label, sku: `GR-${sfx}-${index}`, price: 7 } });
       addRow(variant.sku!, `${grouped.name} ${label}`, 201 + index, grouped.id, variant.id);
     }
+    for (let index = 10; index < 98; index += 1) await addProduct(index);
     await client.catalogImportRow.createMany({ data: data as never });
 
-    // A step never splits a product from its variants: 98 single products fit, the 4-row group waits for the next step.
-    const first = await applyReadyEurPrices(client, userId, importId, 100);
-    assert.deepEqual({ applied: first.applied, remaining: first.remaining, failure: first.failure }, { applied: 98, remaining: 4, failure: null });
-    const second = await applyReadyEurPrices(client, userId, importId, 100);
-    assert.deepEqual({ applied: second.applied, remaining: second.remaining, failure: second.failure }, { applied: 4, remaining: 0, failure: null });
+    // The production step size leaves the four-row product group intact.
+    const readiness = await previewReadyEurPrices(client, importId);
+    assert.equal(readiness.ready, 102, JSON.stringify(readiness));
+    const first = await applyReadyEurPrices(client, userId, importId);
+    assert.deepEqual({ applied: first.applied, remaining: first.remaining, failure: first.failure }, { applied: 8, remaining: 94, failure: null });
+    let remaining = first.remaining;
+    while (remaining > 0) {
+      const step = await applyReadyEurPrices(client, userId, importId);
+      assert.equal(step.failure, null);
+      assert.ok(step.applied > 0);
+      remaining = step.remaining;
+    }
     assert.equal((await client.product.findUniqueOrThrow({ where: { id: grouped.id } })).eurSalePrice?.toFixed(2), '200.00');
     assert.equal(await client.productVariant.count({ where: { productId: grouped.id, eurSalePrice: { not: null } } }), 3);
     assert.equal(await client.product.count({ where: { id: { in: productIds }, eurSalePrice: { not: null } } }), 99);

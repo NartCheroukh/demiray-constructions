@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { formatPrice } from '@/lib/utils';
 import PriceBatchRollback from '@/components/admin/price-batch-rollback';
 
-export default async function PriceBatchPage({ params }: { params: { batchId: string } }) {
+export default async function PriceBatchPage(props: { params: Promise<{ batchId: string }> }) {
+  const params = await props.params;
   const admin = await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const batchId = decodeURIComponent(params.batchId);
   const batch = await prisma.priceUpdateBatch.findUnique({ where: { batchId }, include: { history: { orderBy: { product: { name: 'asc' } }, include: { product: { select: { name: true, sku: true } }, actor: { select: { name: true, email: true } } } } } });

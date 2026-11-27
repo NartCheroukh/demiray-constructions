@@ -11,7 +11,8 @@ export async function stageCatalogImport(
   client: PrismaClient,
   input: { file: Buffer; fileName: string; actorId: string; rows: PreviewRow[] },
 ) {
-  const fileHash = createHash('sha256').update(WORKBOOK_VALIDATION_VERSION).update(MATCHING_VERSION).update(input.file).digest('hex');
+  const mapping = input.rows.map((row) => ({ sheet: row.sheet ?? '', headerRow: row.headerRow ?? 1, columns: Object.entries(row.columns ?? {}).sort(([a], [b]) => a.localeCompare(b)) }));
+  const fileHash = createHash('sha256').update(WORKBOOK_VALIDATION_VERSION).update(MATCHING_VERSION).update(JSON.stringify(mapping)).update(input.file).digest('hex');
   const previous = await client.catalogImport.findUnique({ where: { fileHash }, select: { id: true } });
   if (previous) return { id: previous.id, reused: true };
   try {
@@ -31,7 +32,7 @@ export async function stageCatalogImport(
             categoryLabel: row.category,
             generalName: row.generalName,
             eurPrice: row.price,
-            source: [...row.source, { value: WORKBOOK_VALIDATION_VERSION }],
+            source: [...row.source, { value: WORKBOOK_VALIDATION_VERSION, sheet: row.sheet ?? '', excelRow: row.excelRow ?? row.row, headerRow: row.headerRow ?? 1, columns: row.columns ?? {} }],
             issues: row.issues,
             suggestions: row.nameCandidates,
             matchProductId: row.match?.productId ?? null,

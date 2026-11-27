@@ -1,22 +1,38 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { hasBlockingPriceIssue, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
-import { loadMatchApprovals, resolveApprovedIdentity } from './catalog-identity';
+import { createIdentityIndex, hasApprovedManualPrice, loadMatchApprovals, resolveApprovedIdentity } from './catalog-identity';
 import { getEurSalePrice } from './sale-currency';
 
 export class EurPricingError extends Error {}
 
 export function hasVerifiedWorkbookSource(source: Prisma.JsonValue) {
-  const marker = Array.isArray(source) && (source.length === 15 || source.length === 16) ? source[source.length - 1] : null;
-  return Boolean(marker && typeof marker === 'object' && !Array.isArray(marker) && marker.value === WORKBOOK_VALIDATION_VERSION);
+  const marker = Array.isArray(source) && source.length >= 15 && source.length <= 18 ? source[source.length - 1] : null;
+  if (!marker || typeof marker !== 'object' || Array.isArray(marker) || !Array.isArray(source)) return false;
+  return marker.value === WORKBOOK_VALIDATION_VERSION && source.length === 18 ||
+    marker.value === 'catalog-eur-validation-v6' && source.length === 17 ||
+    marker.value === 'catalog-eur-validation-v5' && source.length >= 15 && source.length <= 17 ||
+    marker.value === 'catalog-eur-validation-v4' && (source.length === 15 || source.length === 16);
 }
 
 // The stored price must equal the workbook's readable total cell.
 export function excelSourceMatchesPrice(row: { source: Prisma.JsonValue; eurPrice: Prisma.Decimal | null }) {
-  const sourceCell = Array.isArray(row.source) && (row.source.length === 15 || row.source.length === 16) ? row.source[row.source.length - 2] : null;
+  const sourceCell = Array.isArray(row.source) && row.source.length >= 15 && row.source.length <= 18
+    ? row.source[Math.min(row.source.length - 2, 15)] : null;
   return Boolean(hasVerifiedWorkbookSource(row.source) && row.eurPrice && sourceCell && typeof sourceCell === 'object' && !Array.isArray(sourceCell) &&
     typeof sourceCell.value === 'number' && Number.isFinite(sourceCell.value) && sourceCell.value > 0 &&
     new Prisma.Decimal(sourceCell.value.toString()).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP).equals(row.eurPrice));
+}
+
+export function workbookUnitMatches(source: Prisma.JsonValue, productUnit: string) {
+  if (!Array.isArray(source) || (source.length !== 17 && source.length !== 18) || !hasVerifiedWorkbookSource(source)) return true;
+  const cell = source[5];
+  if (!cell || typeof cell !== 'object' || Array.isArray(cell) || typeof cell.value !== 'string' || !cell.value.trim()) return true;
+  const normalize = (unit: string) => {
+    const value = unit.toLocaleUpperCase('tr-TR').replace(/\s+/g, ' ').trim();
+    return value === 'AD' || value === 'ADET' ? 'ADET' : value;
+  };
+  return normalize(cell.value) === normalize(productUnit);
 }
 
 export type EurPriceInput = {
@@ -58,6 +74,7 @@ export async function applyEurPricesInTx(tx: Prisma.TransactionClient, actorId: 
       category: { select: { name: true, parent: { select: { name: true } } } },
       variants: { select: { id: true, name: true, sku: true } },
     } }) : [];
+    const identities = createIdentityIndex(identityCatalog);
     let updated = 0;
     for (const item of [...inputs].sort((a, b) => Number(Boolean(b.variantId)) - Number(Boolean(a.variantId)))) {
       if (item.expectedProductVersion) {
@@ -90,19 +107,22 @@ export async function applyEurPricesInTx(tx: Prisma.TransactionClient, actorId: 
           row.matchProductId !== product.id || row.matchVariantId !== (variant?.id ?? null) || !row.eurPrice) {
           throw new EurPricingError(`${sku}: Excel eşleşmesi veya fiyatı geçersiz; kaydı yeniden inceleyin.`);
         }
-        if (!excelSourceMatchesPrice(row)) {
-          throw new EurPricingError(`${sku}: fiyat Excel'in okunabilen N veya O sütunu değeriyle uyuşmuyor; manuel fiyat ekranını kullanın.`);
-        }
-        if (hasBlockingPriceIssue(row.issues)) throw new EurPricingError(`${sku}: Excel satırında fiyat sorunu var; düzeltilmiş dosyayı yeniden yükleyin.`);
         const competing = await tx.catalogImportRow.findMany({
           where: { importId: row.importId, id: { not: row.id }, status: 'PENDING', matchProductId: product.id, matchVariantId: variant?.id ?? null, eurPrice: { not: null } },
         });
         const approvals = await loadMatchApprovals(tx, [row.id, ...competing.map((other) => other.id)]);
-        if (!resolveApprovedIdentity(row, identityCatalog, approvals.get(row.id))) {
+        const manualPrice = hasVerifiedWorkbookSource(row.source) && hasApprovedManualPrice(row, approvals.get(row.id));
+        if (!manualPrice && !excelSourceMatchesPrice(row)) {
+          throw new EurPricingError(`${sku}: fiyat Excel'in algılanan toplam sütunu değeriyle uyuşmuyor; taslakta manuel fiyatı onaylayın.`);
+        }
+        if (!manualPrice && hasBlockingPriceIssue(row.issues)) throw new EurPricingError(`${sku}: Excel satırında fiyat sorunu var; taslakta fiyatı inceleyin.`);
+        if (!workbookUnitMatches(row.source, product.unit)) throw new EurPricingError(`${sku}: Excel birimi katalog satış birimiyle uyuşmuyor; fiyatı manuel inceleyin.`);
+        if (!resolveApprovedIdentity(row, identities, approvals.get(row.id))) {
           throw new EurPricingError(`${sku}: ürün kimliği artık güvenilir değil; yeni önizleme oluşturun.`);
         }
-        if (competing.some((other) => other.eurPrice && !hasBlockingPriceIssue(other.issues) && excelSourceMatchesPrice(other) &&
-          !old?.equals(other.eurPrice) && resolveApprovedIdentity(other, identityCatalog, approvals.get(other.id)))) {
+        if (competing.some((other) => other.eurPrice && (hasVerifiedWorkbookSource(other.source) && hasApprovedManualPrice(other, approvals.get(other.id)) ||
+          !hasBlockingPriceIssue(other.issues) && excelSourceMatchesPrice(other)) &&
+          !old?.equals(other.eurPrice) && resolveApprovedIdentity(other, identities, approvals.get(other.id)))) {
           throw new EurPricingError(`${sku}: birden fazla Excel satırı aynı fiyatı hedefliyor; kayıtları inceleyin.`);
         }
         price = row.eurPrice;

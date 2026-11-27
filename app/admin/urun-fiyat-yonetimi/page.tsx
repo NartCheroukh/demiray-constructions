@@ -20,7 +20,10 @@ const tabs = [
   ['gecmis', 'İşlem Geçmişi'],
 ] as const;
 
-export default async function CatalogManagementPage({ searchParams }: { searchParams: { sekme?: string; q?: string; sayfa?: string; durum?: string; dosya?: string } }) {
+export default async function CatalogManagementPage(
+  props: { searchParams: Promise<{ sekme?: string; q?: string; sayfa?: string; durum?: string; dosya?: string }> }
+) {
+  const searchParams = await props.searchParams;
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const tab = tabs.find(([key]) => key === searchParams.sekme)?.[0] ?? 'genel';
   return (
@@ -59,7 +62,7 @@ async function Overview() {
   ] as const;
   return <>
     <section className="admin-metrics" aria-label="Katalog özeti">{metrics.map(([label, value]) => <article className="admin-metric" key={label}><span>{label}</span><strong>{value}</strong></article>)}</section>
-    <p><a className="admin-product-open" href="/api/admin/catalog-report">Güncel fiyat durumunu CSV olarak indir</a></p>
+    <p><a className="admin-product-open" href="/api/admin/catalog-report?format=xlsx">Güncel kataloğu Excel olarak indir</a> · <a className="admin-product-open" href="/api/admin/catalog-report">CSV durum raporunu indir</a></p>
     <div className="admin-dashboard-grid">
       <section className="admin-panel"><header className="admin-panel-heading"><div><h2>Son Excel dosyaları</h2><p>Yalnızca taslak kayıtları</p></div></header>
         {imports.length ? imports.map((item) => <p key={item.id}>{item.fileName} · {item._count.rows} satır · {item.createdAt.toLocaleString('tr-TR')}</p>) : <p className="admin-empty-state">Henüz dosya kaydedilmedi.</p>}

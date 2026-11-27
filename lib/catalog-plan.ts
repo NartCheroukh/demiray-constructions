@@ -1,9 +1,9 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { catalogVersions, EUR_SKIP_LABELS, selectReadyEurRows } from './catalog-bulk';
+import { catalogVersions, EUR_SKIP_LABELS, loadEurRowData, selectReadyEurRowsFromData } from './catalog-bulk';
 import { HELD_REASON_LABELS, suggestSkuAssignments } from './catalog-suggestions';
 import { PRICE_BLOCKING_ISSUES, ISSUE, categoriesCompatible, importSku, normalizeName, normalizeSku } from './catalog-workbook';
 import { hasVerifiedWorkbookSource } from './eur-pricing';
-import { loadMatchApprovals, resolveApprovedIdentity } from './catalog-identity';
+import { createIdentityIndex, hasApprovedManualPrice, resolveApprovedIdentity } from './catalog-identity';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -12,6 +12,8 @@ export type PlanAction = 'sku_and_price' | 'sku' | 'price' | 'unchanged' | 'revi
 export type PlanRow = {
   rowId: string;
   rowNumber: number;
+  sheet: string;
+  excelRow: number;
   sku: string;
   name: string;
   category: string;
@@ -64,14 +66,15 @@ const HARD_PRICE_ISSUES = PRICE_BLOCKING_ISSUES.filter((issue) => issue !== ISSU
 const hasHardPriceIssue = (issues: unknown) => Array.isArray(issues) && issues.some((issue) => typeof issue === 'string' && HARD_PRICE_ISSUES.some((hard) => issue.startsWith(hard)));
 
 export async function buildImportPlan(db: Db, importId: string) {
-  const [rows, products, versions] = await Promise.all([
-    db.catalogImportRow.findMany({ where: { importId }, orderBy: { rowNumber: 'asc' } }),
-    db.product.findMany({ select: { id: true, name: true, sku: true, eurSalePrice: true, brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true } } } }, variants: { select: { id: true, name: true, sku: true, eurSalePrice: true } } } }),
+  const [data, versions] = await Promise.all([
+    loadEurRowData(db, importId),
     catalogVersions(db, importId),
   ]);
-  const approvals = await loadMatchApprovals(db, rows.map((row) => row.id));
+  const { rows, products, approvals } = data;
+  const identities = createIdentityIndex(products);
+  const identityByRow = new Map(rows.map((row) => [row.id, resolveApprovedIdentity(row, identities, approvals.get(row.id))]));
   const suggestions = suggestSkuAssignments(rows, products);
-  const ready = await selectReadyEurRows(db, importId);
+  const ready = selectReadyEurRowsFromData(data, identities, identityByRow);
   const heldById = new Map(suggestions.held.map((item) => [item.rowId, item.reason]));
   const readyById = new Map(ready.ready.map((item) => [item.rowId, item]));
   const skippedById = new Map(ready.skipped.map((item) => [item.rowId, item.reason]));
@@ -84,7 +87,6 @@ export async function buildImportPlan(db: Db, importId: string) {
     own(product.sku, `Ürün: ${product.name} · SKU ${product.sku}`, `p:${product.id}`);
     for (const variant of product.variants) own(variant.sku, `Varyant: ${product.name} · ${variant.name} · SKU ${variant.sku}`, `v:${variant.id}`);
   }
-  const identityByRow = new Map(rows.map((row) => [row.id, resolveApprovedIdentity(row, products, approvals.get(row.id))]));
   const targetCounts = new Map<string, number>();
   const skuCounts = new Map<string, number>();
   for (const row of rows) {
@@ -103,8 +105,10 @@ export async function buildImportPlan(db: Db, importId: string) {
 
   const plan: PlanRow[] = rows.map((row) => {
     const identity = identityByRow.get(row.id);
+    const marker = Array.isArray(row.source) ? row.source[row.source.length - 1] : null;
+    const metadata = marker && typeof marker === 'object' && !Array.isArray(marker) ? marker : null;
     const base: PlanRow = {
-      rowId: row.id, rowNumber: row.rowNumber, sku: row.sku, name: row.name, category: [row.generalName, row.categoryLabel].filter(Boolean).join(' / '),
+      rowId: row.id, rowNumber: row.rowNumber, sheet: typeof metadata?.sheet === 'string' ? metadata.sheet : '', excelRow: typeof metadata?.excelRow === 'number' ? metadata.excelRow : row.rowNumber, sku: row.sku, name: row.name, category: [row.generalName, row.categoryLabel].filter(Boolean).join(' / '),
       action: 'unchanged', reasonCode: '', reason: '', detail: '', conflicts: [], target: '', productId: '', variantId: '', skuOld: '', skuNew: '', skuProposed: importSku(row.sku), eurOld: '', eurNew: row.eurPrice?.toFixed(2) ?? '', productVersion: '', variantVersion: '', rowVersion: versions.rows.get(row.id) ?? '',
       matchType: identity?.matchType ?? '', matchScore: identity?.score ?? null, matchReasons: identity?.reason ?? '', canApplySku: false, canApplyPrice: false,
       issues: Array.isArray(row.issues) ? row.issues.filter((issue): issue is string => typeof issue === 'string') : [],
@@ -121,6 +125,7 @@ export async function buildImportPlan(db: Db, importId: string) {
       const info = { target, productId: stored.id, variantId: variant?.id ?? '', skuOld: currentSku ?? '', skuNew: currentSku ?? '', eurOld };
       if (!identity) return result('review', 'no_match', 'Ürün kimliği güvenilir biçimde doğrulanamadı.', info);
       const next = readyById.get(row.id);
+      const manualPrice = hasApprovedManualPrice(row, approvals.get(row.id));
       const proposedSku = importSku(row.sku);
       const targetKey = variant ? `v:${variant.id}` : `p:${stored.id}`;
       const others = (owners.get(row.normalizedSku) ?? []).filter((owner) => owner.target !== targetKey);
@@ -130,16 +135,16 @@ export async function buildImportPlan(db: Db, importId: string) {
       const sharedTarget = (targetCounts.get(targetKey) ?? 0) > 1;
       const needsSku = Boolean(proposedSku) && normalizeSku(currentSku ?? '') !== row.normalizedSku;
       if (needsSku && !invalidSku && !others.length && !sharedTarget) {
-        const detail = hasHardPriceIssue(row.issues) ? (row.issues as string[]).join(' | ') : '';
+        const detail = manualPrice && next ? 'EUR fiyatı yönetici tarafından manuel doğrulandı.' : hasHardPriceIssue(row.issues) ? (row.issues as string[]).join(' | ') : '';
         return result(next ? 'sku_and_price' : 'sku', '', detail, { ...info, skuNew: proposedSku, eurNew: next?.price ?? row.eurPrice?.toFixed(2) ?? '', conflicts: [] });
       }
       if (next) {
         const detail = (needsSku || !proposedSku) && (invalidSku || others.length || sharedTarget)
           ? 'Excel SKU geçersiz, çakışmalı veya hedef paylaşılıyor; yalnızca fiyat uygulanır.'
-          : categoriesCompatible([row.categoryLabel, row.generalName], stored.category) ? '' : categoryDetail(row, stored);
+          : manualPrice ? 'EUR fiyatı yönetici tarafından manuel doğrulandı.' : categoriesCompatible([row.categoryLabel, row.generalName], stored.category) ? '' : categoryDetail(row, stored);
         return result('price', '', detail, { ...info, eurNew: next.price, conflicts: others.map((item) => item.label) });
       }
-      if (hasHardPriceIssue(row.issues)) return result('review', 'price_issue', (row.issues as string[]).join(' | '), info);
+      if (!manualPrice && hasHardPriceIssue(row.issues)) return result('review', 'price_issue', (row.issues as string[]).join(' | '), info);
       if (needsSku && (invalidSku || others.length || sharedTarget)) return result('review', others.length ? 'sku_conflict' : sharedTarget ? 'shared_target' : 'invalid_sku', 'SKU uygulanmadı; mevcut kod korunur.', { ...info, conflicts: others.map((item) => item.label) });
       const skip = skippedById.get(row.id);
       if (skip === 'unchanged') return result('unchanged', 'unchanged', 'EUR fiyatı zaten Excel ile aynı.', info);
@@ -170,11 +175,11 @@ export async function buildImportPlan(db: Db, importId: string) {
   return { plan, counts, reasons, totalRows: rows.length };
 }
 
-export const PLAN_COLUMNS = ['excel_row', 'sku', 'name', 'category', 'action', 'reason', 'detail', 'issues', 'conflicts', 'catalog_record', 'match_type', 'match_score', 'match_reasons', 'sku_apply', 'price_apply', 'sku_before', 'sku_proposed', 'sku_after', 'eur_before', 'eur_after'] as const;
+export const PLAN_COLUMNS = ['sheet', 'excel_row', 'sku', 'name', 'category', 'action', 'reason', 'detail', 'issues', 'conflicts', 'catalog_record', 'match_type', 'match_score', 'match_reasons', 'sku_apply', 'price_apply', 'sku_before', 'sku_proposed', 'sku_after', 'eur_before', 'eur_after'] as const;
 
 export function planToCsvRows(plan: PlanRow[]) {
   return plan.map((row) => ({
-    excel_row: String(row.rowNumber), sku: row.sku, name: row.name, category: row.category, action: ACTION_LABELS[row.action], reason: row.reason, detail: row.detail,
+    sheet: row.sheet, excel_row: String(row.excelRow), sku: row.sku, name: row.name, category: row.category, action: ACTION_LABELS[row.action], reason: row.reason, detail: row.detail,
     issues: row.issues.join(' ‖ '), conflicts: row.conflicts.join(' ‖ '), catalog_record: row.target, sku_before: row.skuOld, sku_proposed: row.skuProposed, sku_after: row.skuNew, eur_before: row.eurOld, eur_after: row.eurNew,
     match_type: row.matchType, match_score: row.matchScore?.toString() ?? '', match_reasons: row.matchReasons, sku_apply: row.canApplySku ? 'Evet' : 'Hayır', price_apply: row.canApplyPrice ? 'Evet' : 'Hayır',
   }));

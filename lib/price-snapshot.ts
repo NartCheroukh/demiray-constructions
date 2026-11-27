@@ -46,6 +46,14 @@ export function toCsv<T extends Record<string, string>>(rows: T[], columns: read
   return `\ufeff${[columns.map(quote).join(','), ...rows.map((row) => columns.map((column) => quote(row[column] ?? '')).join(','))].join('\r\n')}\r\n`;
 }
 
+export function toSpreadsheetCsv<T extends Record<string, string>>(rows: T[], columns: readonly string[]) {
+  const safe = rows.map((row) => Object.fromEntries(columns.map((column) => {
+    const value = row[column] ?? '';
+    return [column, /^[\t\r\n]/.test(value) || /^[\s\u0000-\u001f\u007f]*[=+\-@]/u.test(value) ? `'${value}` : value];
+  })));
+  return toCsv(safe, columns);
+}
+
 export function parseCsv(input: string): Array<Record<string, string>> {
   const rows: string[][] = [];
   let field = '';

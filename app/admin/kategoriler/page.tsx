@@ -64,7 +64,8 @@ function CategoryRows({
   ));
 }
 
-export default async function AdminCategoriesPage({ searchParams }: { searchParams?: { hata?: string } }) {
+export default async function AdminCategoriesPage(props: { searchParams?: Promise<{ hata?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin();
   const categories = await prisma.category.findMany({
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],

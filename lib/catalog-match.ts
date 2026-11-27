@@ -1,4 +1,4 @@
-import { findIdentityCandidates, resolveWorkbookIdentity } from './catalog-identity';
+import { createIdentityIndex, findIdentityCandidates, resolveWorkbookIdentity } from './catalog-identity';
 import { importSku, ISSUE, namesCompatible, normalizeSku, type WorkbookRow } from './catalog-workbook';
 
 type CatalogProduct = {
@@ -16,6 +16,8 @@ type CatalogProduct = {
 
 type SkuMatch = { productId: string; variantId: string | null; productName: string; variantName: string | null; currentPrice: number | null; currency: string };
 export function matchCatalogRows(rows: WorkbookRow[], products: CatalogProduct[]) {
+  const identities = createIdentityIndex(products);
+  const productById = new Map(products.map((product) => [product.id, product]));
   const skuIndex = new Map<string, SkuMatch[]>();
   for (const product of products) {
     const add = (sku: string, match: SkuMatch) => {
@@ -32,23 +34,31 @@ export function matchCatalogRows(rows: WorkbookRow[], products: CatalogProduct[]
     const candidates = skuIndex.get(normalizeSku(importSku(row.sku))) ?? [];
     const issues = [...row.issues];
     if (row.sku && importSku(row.sku) !== row.sku.trim()) issues.push(`SKU biçimi normalize edildi: ${importSku(row.sku)}`);
-    if (candidates.length > 1) issues.push('SKU katalogda birden fazla kayıtta kullanılıyor');
+    if (candidates.length > 1) {
+      issues.push('SKU katalogda birden fazla kayıtta kullanılıyor');
+      if (row.source.length >= 16) issues.push(ISSUE.manualConflict);
+    }
     let match = candidates.length === 1 ? candidates[0] : null;
     // A SKU that exists in the catalog but belongs to a differently named item is a coincidence, not a match.
     let skuConflict: { productName: string; variantName: string | null } | null = null;
-    if (match && row.name && !namesCompatible(row.name, match.productName, match.variantName)) {
+    const sourceVariant = row.source[16]?.value;
+    const matchName = typeof sourceVariant === 'string' && sourceVariant.trim() ? `${row.name} ${sourceVariant}` : row.name;
+    if (match && row.name && !namesCompatible(matchName, match.productName, match.variantName)) {
       skuConflict = { productName: match.productName, variantName: match.variantName };
       issues.push(`${ISSUE.skuUsedByOther}: ${match.productName}${match.variantName ? ` · ${match.variantName}` : ''}`);
+      if (row.source.length >= 16) issues.push(ISSUE.manualConflict);
       match = null;
     }
-    const identity = resolveWorkbookIdentity(row, products);
+    const identity = resolveWorkbookIdentity(row, identities);
     if (identity) {
-      const product = products.find((item) => item.id === identity.productId);
+      const product = productById.get(identity.productId);
       const variant = identity.variantId ? product?.variants.find((item) => item.id === identity.variantId) : null;
       if (product && (!identity.variantId || variant)) {
         if (skuConflict && candidates[0]?.productId === identity.productId && candidates[0]?.variantId === identity.variantId) {
           const warning = issues.findIndex((issue) => issue.startsWith(ISSUE.skuUsedByOther));
           if (warning >= 0) issues.splice(warning, 1);
+          const manualConflict = issues.indexOf(ISSUE.manualConflict);
+          if (manualConflict >= 0 && !row.issues.includes(ISSUE.manualConflict)) issues.splice(manualConflict, 1);
           skuConflict = null;
         }
         match = {
@@ -59,11 +69,11 @@ export function matchCatalogRows(rows: WorkbookRow[], products: CatalogProduct[]
       }
     }
     if (match && row.price && match.currency !== 'EUR') issues.push('Mevcut fiyat EUR değil; para birimi dönüşümü manuel doğrulanmalı');
-    const sourceBrand = row.source.length === 15 && typeof row.source[4].value === 'string' ? row.source[4].value : '';
+    const sourceBrand = row.source.length >= 15 && typeof row.source[4].value === 'string' ? row.source[4].value : '';
     const nameCandidates = !match && row.name
-      ? findIdentityCandidates(row.name, row.sku, [row.category, row.generalName], sourceBrand, products).candidates
+      ? findIdentityCandidates(row.name, row.sku, [row.category, row.generalName], sourceBrand, identities).candidates
       : [];
     if (nameCandidates.length) issues.push('Ürün adına göre olası eşleşme var; manuel kontrol gerekli');
-    return { ...row, issues, match, skuConflict, identity, nameCandidateCount: nameCandidates.length, nameCandidates: nameCandidates.slice(0, 5) };
+    return { ...row, normalizedSku: importSku(row.sku), issues, match, skuConflict, identity, nameCandidateCount: nameCandidates.length, nameCandidates: nameCandidates.slice(0, 5) };
   });
 }

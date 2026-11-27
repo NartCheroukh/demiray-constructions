@@ -24,17 +24,24 @@ export default function CatalogRunHistory({ runs }: { runs: RunItem[] }) {
     if (!window.confirm(`${count} kayıt geri alınacak. Sonradan değiştirilmiş kayıtlar korunur. Onaylıyor musunuz?`)) return;
     setBusy(runId);
     let done = 0;
-    let text = '';
-    for (let guard = 0; guard < 2000; guard += 1) {
-      const step = await stepRollback(runId);
-      done += step.done;
-      if (!step.ok) { text = step.message; break; }
-      if (step.remaining <= 0) break;
+    try {
+      let completed = false;
+      for (let guard = 0; guard < 2000; guard += 1) {
+        const step = await stepRollback(runId);
+        if (!step.ok) throw new Error(step.message);
+        done += step.done;
+        setMessage((current) => ({ ...current, [runId]: `Bu oturumda ${done} / ${count} kayıt geri alındı (%${count ? Math.floor(done * 100 / count) : 0}).` }));
+        if (step.remaining <= 0) { completed = true; break; }
+      }
+      if (!completed) throw new Error('Geri alma adım sınırına ulaştı.');
+      setMessage((current) => ({ ...current, [runId]: `${done} kayıt geri alındı.` }));
+    } catch (error) {
+      setMessage((current) => ({ ...current, [runId]: `${error instanceof Error ? error.message : 'Bağlantı kesildi.'} Güncel durumu görmek ve devam etmek için geri alma önizlemesini yeniden açın.` }));
+    } finally {
+      setPreview((current) => { const next = { ...current }; delete next[runId]; return next; });
+      setBusy('');
+      router.refresh();
     }
-    setMessage((current) => ({ ...current, [runId]: text || `${done} kayıt geri alındı.` }));
-    setPreview((current) => { const next = { ...current }; delete next[runId]; return next; });
-    setBusy('');
-    router.refresh();
   }
 
   if (!runs.length) return <p className="admin-empty-state">Henüz onaylanmış aktarım yok.</p>;

@@ -15,15 +15,15 @@ type DocumentIdentity = {
   orderDate?: string;
 };
 
-function assertLocalDemoRequest() {
-  const requestHeaders = headers();
+async function assertLocalDemoRequest() {
+  const requestHeaders = await headers();
   if (!isLocalProformaDemoRequest(requestHeaders.get('host'), requestHeaders.get('origin'))) {
     throw new Error('Offline demo yalnızca yerel geliştirme ortamında kullanılabilir.');
   }
 }
 
 export async function createOfflineDemoPdfAction(input: unknown) {
-  assertLocalDemoRequest();
+  await assertLocalDemoRequest();
   const { snapshot, pdf } = await createOfflineDemoPdf(input);
   return {
     number: snapshot.number,
@@ -33,7 +33,7 @@ export async function createOfflineDemoPdfAction(input: unknown) {
 }
 
 export async function simulateOfflineDemoEmailAction(input: unknown, identity: DocumentIdentity) {
-  assertLocalDemoRequest();
+  await assertLocalDemoRequest();
   return simulateOfflineDemoEmail(input, identity);
 }
 
@@ -42,7 +42,7 @@ export async function completeOfflineDemoOrderAction(
   idempotencyKey: string,
   paymentVerified: boolean,
 ) {
-  assertLocalDemoRequest();
+  await assertLocalDemoRequest();
   const result = await createOfflineDemoOrderProforma(input, idempotencyKey, paymentVerified);
   return {
     orderNumber: result.orderNumber,

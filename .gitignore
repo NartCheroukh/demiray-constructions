@@ -5,6 +5,7 @@ coverage
 private/project-files/
 *.log
 .env
+.env.test
 .env.local
 .env.*.local
 .vercel

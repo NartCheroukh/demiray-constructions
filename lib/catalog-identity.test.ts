@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { damerauLevenshtein, findIdentityCandidates, identityWords, type IdentityProduct } from './catalog-identity';
+import { createIdentityIndex, damerauLevenshtein, findIdentityCandidates, hasApprovedManualPrice, identityWords, type IdentityProduct } from './catalog-identity';
 
 const product = (id: string, name: string, category: string, variants: IdentityProduct['variants'] = []): IdentityProduct => ({
   id, name, sku: `X-${id}`, category: { name: category, parent: null }, variants,
+});
+
+test('manual price approval is bound to the exact pending draft and target', () => {
+  const row = { id: 'r', sku: 'A', name: 'Ürün', categoryId: null, eurPrice: { toString: () => '12.5' }, status: 'PENDING', matchProductId: 'p', matchVariantId: null, source: [], issues: [] };
+  const after = { sku: row.sku, name: row.name, price: '12.5', categoryId: null, status: 'PENDING', productId: 'p', variantId: null };
+  const audit = { entityId: 'r', metadata: JSON.stringify({ manualPriceApproved: true, after }) };
+  assert.equal(hasApprovedManualPrice(row, audit), true);
+  assert.equal(hasApprovedManualPrice({ ...row, eurPrice: { toString: () => '13' } }, audit), false);
+  assert.equal(hasApprovedManualPrice({ ...row, matchProductId: 'other' }, audit), false);
+  assert.equal(hasApprovedManualPrice({ ...row, status: 'REJECTED' }, audit), false);
+  assert.equal(hasApprovedManualPrice(row, { ...audit, metadata: JSON.stringify({ after }) }), false);
 });
 
 test('matches Turkish spelling and word order without dropping product words', () => {
@@ -68,4 +79,20 @@ test('ignores a standalone conjunction but not an extra product component', () =
   assert.equal(findIdentityCandidates('Şantiye WC banyo', '', [], '', [target]).safe, true);
   assert.equal(findIdentityCandidates('Şantiye WC banyo lavabo', '', [], '', [target]).safe, false);
   assert.equal(findIdentityCandidates('Şantiye WC banyo', '', [], '', [target, product('2', 'Şantiye WC banyo', 'Şantiye')]).safe, false);
+});
+
+test('indexed matching preserves numeric tokens, variant ownership and ambiguity', () => {
+  const products = [
+    { ...product('1', 'Boru 20 mm', 'Çatı', [{ id: 'v1', name: '50 kg', sku: 'SHARED' }]), sku: 'ONE' },
+    { ...product('2', 'Boru 20 mm', 'Zemin', [{ id: 'v2', name: '50 kg', sku: 'SHARED' }]), sku: 'TWO' },
+    product('3', 'Boru 30 mm', 'Çatı'),
+  ];
+  const index = createIdentityIndex(products);
+  const ambiguous = findIdentityCandidates('50 kg Boru 20mm', 'SHARED', [], '', index);
+  assert.equal(ambiguous.safe, false);
+  assert.deepEqual(ambiguous.candidates.map((candidate) => candidate.variantId), ['v1', 'v2']);
+  const selected = findIdentityCandidates('50kg Boru 20mm', '', ['Çatı'], '', index);
+  assert.equal(selected.safe, true);
+  assert.equal(selected.candidates[0].variantId, 'v1');
+  assert.equal(findIdentityCandidates('Boru 25 mm', '', [], '', index).safe, false);
 });

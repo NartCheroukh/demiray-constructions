@@ -9,7 +9,8 @@ import LocalizedPrice from '@/components/store/localized-price';
 
 const sections: Record<string, string> = { profil: 'Profilim', siparisler: 'Siparişlerim', adresler: 'Adreslerim', favoriler: 'Favorilerim', teklifler: 'Teklif Taleplerim', ayarlar: 'Hesap Ayarları' };
 
-export default async function CustomerAccountSection({ params }: { params: { section: string } }) {
+export default async function CustomerAccountSection(props: { params: Promise<{ section: string }> }) {
+  const params = await props.params;
   const user = await requireCustomer();
   const title = sections[params.section];
   if (!title) notFound();

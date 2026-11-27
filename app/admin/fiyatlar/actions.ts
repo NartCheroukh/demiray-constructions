@@ -100,7 +100,7 @@ function priceFingerprint(config: PriceConfig, items: Array<{ id: string; oldPri
 function makePreviewToken(actorId: string, config: PriceConfig, items: PriceItem[]) {
   const secret = process.env.NEXTAUTH_SECRET;
   if (!secret) throw new Error('NEXTAUTH_SECRET yapılandırılmalıdır.');
-  const batchId = `PRICE-BATCH-${new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)}-${randomBytes(2).toString('hex').toUpperCase()}`;
+  const batchId = `PRICE-BATCH-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${randomBytes(2).toString('hex').toUpperCase()}`;
   const payload = Buffer.from(JSON.stringify({ batchId, actorId, expiresAt: Date.now() + 15 * 60 * 1000, fingerprint: priceFingerprint(config, items) })).toString('base64url');
   const signature = createHmac('sha256', secret).update(payload).digest('base64url');
   return { batchId, previewToken: `${payload}.${signature}` };

@@ -5,8 +5,8 @@ import { isLocalProformaDemoRequest } from '@/lib/proforma-demo-access';
 
 export const dynamic = 'force-dynamic';
 
-export default function ProformaOfflineDemoPage() {
-  if (!isLocalProformaDemoRequest(headers().get('host'))) notFound();
+export default async function ProformaOfflineDemoPage() {
+  if (!isLocalProformaDemoRequest((await headers()).get('host'))) notFound();
 
   return (
     <main className="proforma-offline-shell">

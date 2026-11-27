@@ -1,20 +1,19 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { applyEurPrices, type EurPriceInput } from './eur-pricing';
 import { getEurSalePrice } from './sale-currency';
 import { stageCatalogImport } from './catalog-import-staging';
 import { matchCatalogRows } from './catalog-match';
 import { readCatalogWorkbook } from './catalog-workbook';
+import { connectCatalogTestDatabase } from './catalog-test-database';
 
 const databaseUrl = process.env.CATALOG_TEST_DATABASE_URL;
 
 test('writes manual and workbook EUR prices atomically without changing legacy prices', { skip: !databaseUrl }, async () => {
-  const parsed = new URL(databaseUrl!);
-  if (!['localhost', '127.0.0.1', '::1'].includes(parsed.hostname) || !parsed.pathname.endsWith('_test')) throw new Error('Test database must be a dedicated loopback _test database.');
-  const client = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const id = randomUUID();
   const userId = `eur-user-${id}`;
   const productId = `eur-product-${id}`;
@@ -68,7 +67,7 @@ test('writes manual and workbook EUR prices atomically without changing legacy p
     const stagedRows = await client.catalogImportRow.findMany({ where: { importId }, orderBy: { rowNumber: 'asc' } });
     const excelInput: EurPriceInput = { productId, variantId: null, sku, expectedPrice: '18.50', productUpdatedAt: saved.updatedAt.toISOString(), price: '22.35', rowId: stagedRows[0].id, rowUpdatedAt: stagedRows[0].updatedAt.toISOString() };
     const changedRow = await client.catalogImportRow.update({ where: { id: stagedRows[0].id }, data: { eurPrice: '22.36' } });
-    await assert.rejects(() => applyEurPrices(client, userId, [{ ...excelInput, price: '22.36', rowUpdatedAt: changedRow.updatedAt.toISOString() }], 'EXCEL'), /N veya O sütunu/);
+    await assert.rejects(() => applyEurPrices(client, userId, [{ ...excelInput, price: '22.36', rowUpdatedAt: changedRow.updatedAt.toISOString() }], 'EXCEL'), /algılanan toplam sütunu/);
     const restoredRow = await client.catalogImportRow.update({ where: { id: stagedRows[0].id }, data: { eurPrice: '22.35' } });
     excelInput.rowUpdatedAt = restoredRow.updatedAt.toISOString();
     const excel = await applyEurPrices(client, userId, [excelInput], 'EXCEL');

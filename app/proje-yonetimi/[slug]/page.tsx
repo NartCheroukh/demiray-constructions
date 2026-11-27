@@ -6,7 +6,8 @@ import ProjectReviews from '@/components/store/project-reviews';
 import { getProjectUploadLimits } from '@/lib/project-submission';
 import LocaleText from '@/components/store/locale-text';
 
-export default async function ProjectPage({ params }: { params: { slug: string } }) {
+export default async function ProjectPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   if (!projectPageSlugs.includes(params.slug as (typeof projectPageSlugs)[number])) notFound();
   const page = (await getProjectPages()).find((item) => item.slug === params.slug);
   if (!page) notFound();

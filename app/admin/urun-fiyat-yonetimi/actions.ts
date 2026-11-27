@@ -8,8 +8,9 @@ import { importSku, normalizeSku } from '@/lib/catalog-workbook';
 import { prisma } from '@/lib/prisma';
 import { applyCatalogSkus, CatalogSkuError } from '@/lib/catalog-sku-apply';
 import { buildImportPlan, type PlanRow, type PlanAction } from '@/lib/catalog-plan';
-import { finishImportRun, ImportPlanChangedError, importPlanFingerprint, previewRollback, rollbackStep, runImportStep, startImportRun } from '@/lib/catalog-run';
+import { activeImportRun, finishImportRun, ImportPlanChangedError, importPlanFingerprint, previewRollback, rollbackStep, runImportStep, startImportRun } from '@/lib/catalog-run';
 import { applyEurPrices, EurPricingError } from '@/lib/eur-pricing';
+import { createCatalogDraftProduct as createDraftProduct, CatalogDraftProductError } from '@/lib/catalog-draft-product';
 
 const importIdSchema = z.string().min(1).max(100);
 const runIdSchema = z.string().uuid();
@@ -33,12 +34,25 @@ export async function getImportPlan(importId: unknown): Promise<ImportPlanResult
 
 export type StepResult = { ok: boolean; message: string; done: number; finished: boolean };
 
-export async function beginImportRun(importId: unknown, fingerprint: unknown, replaceExistingSku: unknown): Promise<{ ok: boolean; message: string; runId?: string; actionable?: number }> {
+export async function getActiveImportRun(importId: unknown) {
+  await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
+  const parsed = importIdSchema.safeParse(importId);
+  if (!parsed.success) return { ok: false as const, message: 'Geçerli bir Excel dosyası seçin.' };
+  try {
+    return { ok: true as const, run: await activeImportRun(prisma, parsed.data) };
+  } catch (error) {
+    console.error('Import status lookup failed:', error);
+    return { ok: false as const, message: 'İşlem durumu okunamadı; yeniden deneyin.' };
+  }
+}
+
+export async function beginImportRun(importId: unknown, fingerprint: unknown, replaceExistingSku: unknown, mode: unknown = 'both', selectedIds?: unknown): Promise<{ ok: boolean; message: string; runId?: string; actionable?: number }> {
   const actor = await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const parsed = importIdSchema.safeParse(importId);
-  if (!parsed.success || typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint)) return { ok: false, message: 'Geçerli bir önizleme oluşturun.' };
+  const selection = selectedIds === undefined ? undefined : z.array(z.string().min(1).max(100)).min(1).max(10000).safeParse(selectedIds);
+  if (!parsed.success || typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint) || (mode !== 'both' && mode !== 'sku' && mode !== 'price') || (selection && !selection.success)) return { ok: false, message: 'Geçerli bir önizleme ve satır seçimi oluşturun.' };
   try {
-    const { runId, counts } = await startImportRun(prisma, actor.id, parsed.data, fingerprint, replaceExistingSku === true);
+    const { runId, counts } = await startImportRun(prisma, actor.id, parsed.data, fingerprint, replaceExistingSku === true, mode, selection?.success ? selection.data : undefined);
     return { ok: true, message: 'Onaylanan plan kaydedildi.', runId, actionable: counts.sku + counts.sku_and_price + counts.price };
   } catch (error) {
     if (error instanceof ImportPlanChangedError) return { ok: false, message: error.message };
@@ -65,6 +79,7 @@ export async function completeImportRun(runId: unknown): Promise<{ ok: boolean; 
     revalidatePath('/', 'layout');
     return { ok: true, message: 'Sonuç raporu hazır.', counts: result.counts, errors: result.errors };
   } catch (error) {
+    if (error instanceof ImportPlanChangedError) return { ok: false, message: error.message };
     console.error('Import run finish failed:', error);
     return { ok: false, message: 'Sonuç raporu oluşturulamadı.' };
   }
@@ -101,6 +116,7 @@ const rowSchema = z.object({
   price: z.string().trim().max(16),
   status: z.enum(['PENDING', 'REJECTED']),
   manualMatchApproved: z.boolean().optional(),
+  manualPriceApproved: z.boolean().optional(),
 });
 
 const eurInputSchema = z.object({
@@ -115,6 +131,40 @@ const eurInputSchema = z.object({
   rowId: z.string().min(1).max(100).optional(),
   rowUpdatedAt: z.string().datetime().optional(),
 });
+
+const createDraftProductSchema = z.object({
+  rowId: z.string().min(1).max(100),
+  updatedAt: z.string().datetime(),
+  categoryId: z.string().min(1).max(100),
+  sku: z.string().trim().min(1).max(80),
+  productSku: z.string().trim().max(80),
+  name: z.string().trim().min(2).max(180),
+  unit: z.string().trim().min(1).max(24),
+  variantName: z.string().trim().max(80),
+  productPrice: z.string().trim().max(16),
+  price: z.string().trim().max(16),
+  manualPriceApproved: z.boolean(),
+});
+
+export async function createCatalogDraftProduct(input: unknown): Promise<{ ok: boolean; message: string }> {
+  const actor = await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
+  const parsed = createDraftProductSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: 'Yeni ürün taslağı alanlarını kontrol edin.' };
+  try {
+    const result = await createDraftProduct(prisma, actor.id, parsed.data);
+    revalidatePath('/admin/urun-fiyat-yonetimi');
+    revalidatePath('/');
+    return {
+      ok: true,
+      message: result.reused
+        ? 'Bu Excel satırı için pasif ürün taslağı daha önce oluşturulmuş; mevcut eşleşme korundu.'
+        : 'Pasif ürün taslağı oluşturuldu ve Excel satırına bağlandı. Görsel eklenmedi; müşteri kataloğunda yayımlanmadı.',
+    };
+  } catch (error) {
+    console.error('Catalog draft product creation failed:', error);
+    return { ok: false, message: error instanceof CatalogDraftProductError ? error.message : 'Pasif ürün taslağı oluşturulamadı; hiçbir kayıt kaydedilmedi.' };
+  }
+}
 
 export async function saveEurPrices(input: unknown, source: unknown): Promise<{ ok: boolean; message: string }> {
   const actor = await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
@@ -158,6 +208,9 @@ export async function saveCatalogDraft(input: unknown): Promise<{ ok: boolean; m
     return { ok: false, message: 'EUR fiyatı sıfırdan büyük ve 100.000.000 değerinden küçük veya eşit olmalıdır.' };
   }
   if (data.target && !/^[pv]:[^:]+$/.test(data.target)) return { ok: false, message: 'Ürün eşleşmesi geçersiz.' };
+  if (data.manualPriceApproved && (!price || !data.target || data.status !== 'PENDING')) {
+    return { ok: false, message: 'Elle fiyat onayı için pozitif EUR fiyatı ve bekleyen bir ürün eşleşmesi gereklidir.' };
+  }
   try {
     const outcome = await prisma.$transaction(async (transaction) => {
       const current = await transaction.catalogImportRow.findUnique({ where: { id: data.id } });
@@ -204,6 +257,7 @@ export async function saveCatalogDraft(input: unknown): Promise<{ ok: boolean; m
           metadata: JSON.stringify({
             importId: current.importId,
             manualMatchApproved: data.manualMatchApproved === true && Boolean(productId) && data.status === 'PENDING',
+            manualPriceApproved: data.manualPriceApproved === true,
             before: { sku: current.sku, name: current.name, price: current.eurPrice?.toString() ?? null, categoryId: current.categoryId, productId: current.matchProductId, variantId: current.matchVariantId, status: current.status },
             after: { sku: data.sku, name: data.name, price: price?.toString() ?? null, categoryId: data.categoryId || null, productId, variantId, status: data.status },
           }),

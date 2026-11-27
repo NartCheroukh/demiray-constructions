@@ -1,21 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { matchCatalogRows } from './catalog-match';
 import { stageCatalogImport } from './catalog-import-staging';
 import { ISSUE, readCatalogWorkbook, WORKBOOK_VALIDATION_VERSION } from './catalog-workbook';
 import { applyCatalogSkus } from './catalog-sku-apply';
+import { connectCatalogTestDatabase } from './catalog-test-database';
 
 const databaseUrl = process.env.CATALOG_TEST_DATABASE_URL;
 
 test('stages workbooks idempotently and assigns product and variant SKUs atomically', { skip: !databaseUrl }, async () => {
-  const parsed = new URL(databaseUrl!);
-  if (!['localhost', '127.0.0.1', '::1'].includes(parsed.hostname) || !parsed.pathname.endsWith('_test')) {
-    throw new Error('CATALOG_TEST_DATABASE_URL must point to a dedicated loopback database ending in _test.');
-  }
-  const client = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const suffix = randomUUID();
   const userId = `test-user-${suffix}`;
   const productId = `test-product-${suffix}`;

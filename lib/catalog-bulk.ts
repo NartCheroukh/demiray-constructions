@@ -1,9 +1,9 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { SKU_TRANSACTION } from './catalog-sku-apply';
 import { countHeldReasons, suggestSkuAssignments } from './catalog-suggestions';
-import { applyEurPrices, excelSourceMatchesPrice, hasVerifiedWorkbookSource, type EurPriceInput } from './eur-pricing';
+import { applyEurPrices, applyEurPricesInTx, excelSourceMatchesPrice, hasVerifiedWorkbookSource, workbookUnitMatches, type EurPriceInput } from './eur-pricing';
 import { hasBlockingPriceIssue, importSku, ISSUE, normalizeSku } from './catalog-workbook';
-import { loadMatchApprovals, resolveApprovedIdentity } from './catalog-identity';
+import { createIdentityIndex, hasApprovedManualPrice, loadMatchApprovals, resolveApprovedIdentity, type IdentityIndex } from './catalog-identity';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -18,7 +18,7 @@ export async function catalogVersions(db: Db, importId: string) {
 
 // Each call does a bounded amount of work so it fits serverless time limits; the UI repeats calls until nothing remains.
 export const SKU_STEP_SIZE = 100;
-export const EUR_STEP_SIZE = 12;
+export const EUR_STEP_SIZE = 8;
 
 export type ApprovedSkuChange = {
   rowId: string;
@@ -34,6 +34,15 @@ export type ApprovedSkuChange = {
   verifyPrice: boolean;
 };
 
+async function approvedChangeVersions(tx: Prisma.TransactionClient, change: ApprovedSkuChange) {
+  const [versions] = await tx.$queryRaw<Array<{ product: string | null; variant: string | null; row: string | null }>>`
+    SELECT
+      (SELECT xmin::text FROM "Product" WHERE id = ${change.productId}) AS product,
+      (SELECT xmin::text FROM "ProductVariant" WHERE id = ${change.variantId}) AS variant,
+      (SELECT xmin::text FROM "CatalogImportRow" WHERE id = ${change.rowId}) AS row`;
+  return versions;
+}
+
 export async function applyApprovedSku(client: PrismaClient, actorId: string, importId: string, change: ApprovedSkuChange, runId: string) {
   try {
     return await client.$transaction(async (tx) => {
@@ -44,14 +53,14 @@ export async function applyApprovedSku(client: PrismaClient, actorId: string, im
           brand: { select: { name: true } }, category: { select: { name: true, parent: { select: { name: true } } } },
           variants: { select: { id: true, name: true, sku: true, eurSalePrice: true } },
         } }),
-        catalogVersions(tx, importId),
+        approvedChangeVersions(tx, change),
       ]);
       const row = rows.find((item) => item.id === change.rowId);
       const product = products.find((item) => item.id === change.productId);
       const variant = change.variantId ? product?.variants.find((item) => item.id === change.variantId) : null;
       if (!row || !product || (change.variantId && !variant) || row.status !== 'PENDING' ||
-        versions.rows.get(row.id) !== change.rowVersion || versions.products.get(product.id) !== change.productVersion ||
-        (variant && versions.variants.get(variant.id) !== change.variantVersion)) return { assigned: 0, failure: null as string | null };
+        versions.row !== change.rowVersion || versions.product !== change.productVersion ||
+        (variant && versions.variant !== change.variantVersion)) return { assigned: 0, failure: null as string | null };
       const currentSku = variant ? variant.sku : product.sku;
       const currentEur = (variant ? variant.eurSalePrice : product.eurSalePrice)?.toFixed(2) ?? '';
       if ((currentSku ?? '') !== change.oldSku || currentEur !== change.oldEur ||
@@ -63,12 +72,14 @@ export async function applyApprovedSku(client: PrismaClient, actorId: string, im
       if (rows.some((other) => other.id !== row.id && other.status === 'PENDING' && other.normalizedSku === row.normalizedSku)) {
         return { assigned: 0, failure: null as string | null };
       }
-      const approvals = await loadMatchApprovals(tx, rows.map((item) => item.id));
-      const identity = resolveApprovedIdentity(row, products, approvals.get(row.id));
+      const competingRows = rows.filter((other) => other.id !== row.id && other.status === 'PENDING' &&
+        other.matchProductId === change.productId && other.matchVariantId === change.variantId);
+      const approvals = await loadMatchApprovals(tx, [row.id, ...competingRows.map((item) => item.id)]);
+      const identities = createIdentityIndex(products);
+      const identity = resolveApprovedIdentity(row, identities, approvals.get(row.id));
       if (!identity || identity.productId !== change.productId || identity.variantId !== change.variantId) return { assigned: 0, failure: null as string | null };
-      if (rows.some((other) => {
-        if (other.id === row.id || other.status !== 'PENDING' || other.matchProductId !== change.productId || other.matchVariantId !== change.variantId) return false;
-        const match = resolveApprovedIdentity(other, products, approvals.get(other.id));
+      if (competingRows.some((other) => {
+        const match = resolveApprovedIdentity(other, identities, approvals.get(other.id));
         return match?.productId === change.productId && match.variantId === change.variantId;
       })) return { assigned: 0, failure: null as string | null };
       const key = normalizeSku(change.newSku);
@@ -82,9 +93,21 @@ export async function applyApprovedSku(client: PrismaClient, actorId: string, im
         ? await tx.productVariant.updateMany({ where: { id: variant.id, productId: product.id, sku: currentSku }, data: { sku: change.newSku } })
         : await tx.product.updateMany({ where: { id: product.id, sku: product.sku }, data: { sku: change.newSku } });
       if (updated.count !== 1) throw new Error('Katalog kaydı başka bir işlemle değiştirildi.');
-      const saved = await catalogVersions(tx, importId);
-      const version = variant ? saved.variants.get(variant.id) : saved.products.get(product.id);
-      const rowVersion = saved.rows.get(row.id);
+      if (change.verifyPrice) {
+        const updatedProduct = await tx.product.findUniqueOrThrow({ where: { id: product.id }, include: { variants: { where: { id: variant?.id ?? '' } } } });
+        const updatedRow = await tx.catalogImportRow.findUniqueOrThrow({ where: { id: row.id } });
+        const updatedVariant = variant ? updatedProduct.variants[0] : null;
+        const priceResult = await applyEurPricesInTx(tx, actorId, [{
+          productId: product.id, variantId: variant?.id ?? null, sku: change.newSku,
+          expectedPrice: change.oldEur || null, productUpdatedAt: updatedProduct.updatedAt.toISOString(),
+          price: change.newEur, rowId: row.id, rowUpdatedAt: updatedRow.updatedAt.toISOString(),
+          ...(updatedVariant ? { variantPrice: updatedVariant.price, variantSalePrice: updatedVariant.salePrice } : {}),
+        }], 'EXCEL', { importId, runId });
+        if (priceResult.updated !== 1) throw new Error('Onaylanan EUR fiyatı uygulanamadı; SKU değişikliği geri alındı.');
+      }
+      const saved = await approvedChangeVersions(tx, change);
+      const version = variant ? saved.variant : saved.product;
+      const rowVersion = saved.row;
       if (!version || !rowVersion) throw new Error('Kaydedilen sürüm doğrulanamadı.');
       await tx.auditLog.create({ data: {
         userId: actorId, action: 'catalog_sku_assigned', entity: variant ? 'ProductVariant' : 'Product', entityId: variant?.id ?? product.id,
@@ -169,7 +192,7 @@ export async function applySafeSkuSuggestions(client: PrismaClient, actorId: str
 
 export type EurSkipReason =
   | 'not_pending' | 'no_match' | 'no_price' | 'price_issue' | 'name_mismatch' | 'duplicate_in_file' | 'catalog_duplicate'
-  | 'source_mismatch' | 'sku_mismatch' | 'invalid_sku' | 'category_mismatch' | 'shared_target' | 'unchanged';
+  | 'source_mismatch' | 'sku_mismatch' | 'invalid_sku' | 'category_mismatch' | 'shared_target' | 'unchanged' | 'unit_mismatch';
 
 export const EUR_SKIP_LABELS: Record<EurSkipReason, string> = {
   not_pending: 'Bekleyen değil',
@@ -185,16 +208,25 @@ export const EUR_SKIP_LABELS: Record<EurSkipReason, string> = {
   category_mismatch: 'Excel kategori bilgisi katalogla uyuşmuyor',
   shared_target: 'Aynı ürün veya varyantı birden fazla satır hedefliyor',
   unchanged: 'EUR fiyatı zaten aynı',
+  unit_mismatch: 'Excel birimi katalog satış birimiyle uyuşmuyor',
 };
 
 export type ReadyEurRow = EurPriceInput & { rowId: string; rowUpdatedAt: string; name: string };
 
-export async function selectReadyEurRows(db: Db, importId: string) {
-  const rows = await db.catalogImportRow.findMany({ where: { importId }, orderBy: { rowNumber: 'asc' } });
-  const [products, approvals] = await Promise.all([
+export async function loadEurRowData(db: Db, importId: string) {
+  const [rows, products] = await Promise.all([
+    db.catalogImportRow.findMany({ where: { importId }, orderBy: { rowNumber: 'asc' } }),
     db.product.findMany({ include: { variants: true, category: { include: { parent: true } }, brand: { select: { name: true } } } }),
-    loadMatchApprovals(db, rows.map((row) => row.id)),
   ]);
+  const approvals = await loadMatchApprovals(db, rows.map((row) => row.id));
+  return { rows, products, approvals };
+}
+
+export function selectReadyEurRowsFromData(
+  { rows, products, approvals }: Awaited<ReturnType<typeof loadEurRowData>>,
+  identities: IdentityIndex = createIdentityIndex(products),
+  resolved?: Map<string, ReturnType<typeof resolveApprovedIdentity>>,
+) {
   const productById = new Map(products.map((product) => [product.id, product]));
   const skipped: Array<{ rowId: string; sku: string; reason: EurSkipReason }> = [];
   const candidates: ReadyEurRow[] = [];
@@ -202,14 +234,16 @@ export async function selectReadyEurRows(db: Db, importId: string) {
     const skip = (reason: EurSkipReason) => skipped.push({ rowId: row.id, sku: row.sku, reason });
     if (row.status !== 'PENDING') { skip('not_pending'); continue; }
     if (!row.eurPrice) { skip('no_price'); continue; }
-    if (hasBlockingPriceIssue(row.issues)) { skip('price_issue'); continue; }
+    const manualPrice = hasVerifiedWorkbookSource(row.source) && hasApprovedManualPrice(row, approvals.get(row.id));
+    if (!manualPrice && hasBlockingPriceIssue(row.issues)) { skip('price_issue'); continue; }
     const product = row.matchProductId ? productById.get(row.matchProductId) : undefined;
     if (!product) { skip('no_match'); continue; }
     const variant = row.matchVariantId ? product.variants.find((item) => item.id === row.matchVariantId) : null;
     if (row.matchVariantId && !variant) { skip('no_match'); continue; }
     const sku = variant ? variant.sku : product.sku;
-    if (!resolveApprovedIdentity(row, products, approvals.get(row.id))) { skip('no_match'); continue; }
-    if (!excelSourceMatchesPrice(row)) { skip('source_mismatch'); continue; }
+    if (!(resolved ? resolved.get(row.id) : resolveApprovedIdentity(row, identities, approvals.get(row.id)))) { skip('no_match'); continue; }
+    if (!manualPrice && !excelSourceMatchesPrice(row)) { skip('source_mismatch'); continue; }
+    if (!workbookUnitMatches(row.source, product.unit)) { skip('unit_mismatch'); continue; }
     const current = variant ? variant.eurSalePrice : product.eurSalePrice;
     if (current?.equals(row.eurPrice)) { skip('unchanged'); continue; }
     candidates.push({
@@ -226,6 +260,10 @@ export async function selectReadyEurRows(db: Db, importId: string) {
     else ready.push(item);
   }
   return { totalRows: rows.length, ready, skipped };
+}
+
+export async function selectReadyEurRows(db: Db, importId: string) {
+  return selectReadyEurRowsFromData(await loadEurRowData(db, importId));
 }
 
 export function summarizeSkipped(skipped: Array<{ reason: EurSkipReason }>) {

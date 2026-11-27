@@ -4,7 +4,8 @@ import { getStorage } from '@/lib/storage';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request, { params }: { params: { key: string } }) {
+export async function GET(_request: Request, props: { params: Promise<{ key: string }> }) {
+  const params = await props.params;
   let storage: ReturnType<typeof getStorage>;
   try {
     storage = getStorage();

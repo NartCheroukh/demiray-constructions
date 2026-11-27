@@ -5,7 +5,10 @@ import CustomerLoginForm from '@/components/store/customer-login-form';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-export default async function CustomerLoginPage({ searchParams }: { searchParams: { callbackUrl?: string; error?: string; registered?: string } }) {
+export default async function CustomerLoginPage(
+  props: { searchParams: Promise<{ callbackUrl?: string; error?: string; registered?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const account = session?.user ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true, isActive: true } }) : null;
   if (account?.isActive && account.role === 'CUSTOMER') redirect('/hesabim');

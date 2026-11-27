@@ -7,7 +7,7 @@ import { prisma } from '@/lib/prisma';
 const cartCookieName = 'demiray_cart';
 
 export async function getCartScope(createGuestSession = true) {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   let sessionId: string | null = cookieStore.get(cartCookieName)?.value ?? null;
   if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
     sessionId = null;

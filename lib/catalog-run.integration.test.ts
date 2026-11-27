@@ -1,34 +1,125 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 import { stageCatalogImport } from './catalog-import-staging';
 import { matchCatalogRows } from './catalog-match';
-import { buildImportPlan } from './catalog-plan';
-import { finishImportRun, importPlanFingerprint, previewRollback, rollbackStep, runImportStep, runReportRows, startImportRun } from './catalog-run';
+import { buildImportPlan, type PlanRow } from './catalog-plan';
+import { activeImportRun, finishImportRun, importPlanFingerprint, previewRollback, rollbackStep, runImportStep, runReportRows, selectImportMode, startImportRun } from './catalog-run';
 import { applyEurPrices } from './eur-pricing';
-import { ISSUE, readCatalogWorkbook } from './catalog-workbook';
+import { hasBlockingPriceIssue, importSku, ISSUE, normalizeName, normalizeSku, readCatalogWorkbook, type WorkbookRow } from './catalog-workbook';
+import { connectCatalogTestDatabase } from './catalog-test-database';
 
 const databaseUrl = process.env.CATALOG_TEST_DATABASE_URL;
 
-function connect() {
-  const parsed = new URL(databaseUrl!);
-  if (!['localhost', '127.0.0.1', '::1'].includes(parsed.hostname) || !parsed.pathname.endsWith('_test')) throw new Error('Test database must be a dedicated loopback _test database.');
-  return new PrismaClient({ datasources: { db: { url: databaseUrl } } });
-}
+test('limits an approved combined change to the selected fields', () => {
+  const row: PlanRow = {
+    rowId: 'row', rowNumber: 1, sheet: 'Fiyat', excelRow: 1, sku: 'NEW', name: 'Ürün', category: '',
+    action: 'sku_and_price', reasonCode: '', reason: '', detail: '', conflicts: [], target: '', productId: 'p', variantId: '',
+    skuOld: 'OLD', skuNew: 'NEW', skuProposed: 'NEW', eurOld: '10.00', eurNew: '20.00',
+    productVersion: '1', variantVersion: '', rowVersion: '1', matchType: 'exact', matchScore: 100, matchReasons: '',
+    canApplySku: true, canApplyPrice: true, issues: [],
+  };
+  const price = selectImportMode([row], 'price')[0];
+  assert.equal(price.action, 'price');
+  assert.equal(price.skuNew, 'OLD');
+  assert.equal(price.eurNew, '20.00');
+  const sku = selectImportMode([row], 'sku')[0];
+  assert.equal(sku.action, 'sku');
+  assert.equal(sku.skuNew, 'NEW');
+  assert.equal(sku.eurNew, '10.00');
+  const skipped = selectImportMode([row], 'both', new Set())[0];
+  assert.equal(skipped.action, 'unchanged');
+  assert.equal(skipped.skuNew, 'OLD');
+  assert.equal(skipped.eurNew, '10.00');
+  assert.equal(row.action, 'sku_and_price');
+});
+
+test('real workbook drafts retain edits, apply approved prices and roll back', { skip: !databaseUrl || !process.env.CATALOG_WORKBOOK_FIXTURE }, async () => {
+  const client = await connectCatalogTestDatabase(databaseUrl!);
+  const suffix = randomUUID();
+  const userId = `real-file-${suffix}`;
+  const productIds: string[] = [];
+  let importId = '';
+  try {
+    const file = await readFile(process.env.CATALOG_WORKBOOK_FIXTURE!);
+    const rows = await readCatalogWorkbook(file);
+    const unique = (row: WorkbookRow) => row.sku && row.name && row.sku.trim() === importSku(row.sku) && !row.source[5].value &&
+      !row.issues.includes(ISSUE.invalidSku) && !row.issues.includes(ISSUE.duplicateInFile) &&
+      rows.filter((other) => normalizeName(other.name) === normalizeName(row.name)).length === 1 &&
+      rows.filter((other) => normalizeSku(importSku(other.sku)) === normalizeSku(importSku(row.sku))).length === 1;
+    const priced = rows.find((row) => unique(row) && row.price && !hasBlockingPriceIssue(row.issues));
+    const blank = rows.find((row) => unique(row) && !row.price && row.issues.includes(ISSUE.missingPrice));
+    assert.ok(priced && blank);
+    await client.user.create({ data: { id: userId, role: 'ADMIN' } });
+    for (const [index, row] of [priced, blank].entries()) {
+      const product = await client.product.create({ data: {
+        name: row.name, slug: `real-file-${suffix}-${index}`, sku: importSku(row.sku),
+        regularPrice: 42, eurSalePrice: index ? '41.00' : null,
+      } });
+      productIds.push(product.id);
+    }
+    importId = await stage(client, productIds, file, userId, 'real-workbook.xlsx');
+    assert.equal(await client.catalogImportRow.count({ where: { importId } }), 468);
+    const initial = await buildImportPlan(client, importId);
+    const pricedPlan = initial.plan.find((item) => item.excelRow === priced.excelRow && item.sheet === priced.sheet);
+    const blankPlan = initial.plan.find((item) => item.excelRow === blank.excelRow && item.sheet === blank.sheet);
+    assert.equal(pricedPlan?.action, 'price');
+    assert.equal(blankPlan?.action, 'unchanged');
+    assert.equal(initial.plan.filter((row) => row.sku === 'İD-100' && !row.canApplySku).length, 2);
+    const first = await startImportRun(client, userId, importId, importPlanFingerprint(initial.plan), true, 'both', [pricedPlan!.rowId]);
+    await runAll(client, userId, first.runId);
+    await finishImportRun(client, userId, first.runId);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: productIds[0] } })).eurSalePrice?.toFixed(2), priced.price);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: productIds[1] } })).eurSalePrice?.toFixed(2), '41.00');
+    const draft = await client.catalogImportRow.update({ where: { id: blankPlan!.rowId }, data: { eurPrice: '24.55' } });
+    assert.equal((await buildImportPlan(client, importId)).plan.find((item) => item.rowId === draft.id)?.canApplyPrice, false);
+    await client.auditLog.create({ data: { userId, action: 'catalog_import_draft_updated', entity: 'CatalogImportRow', entityId: draft.id, metadata: JSON.stringify({
+      manualPriceApproved: true, manualMatchApproved: true,
+      after: { sku: draft.sku, name: draft.name, price: draft.eurPrice?.toString() ?? null, categoryId: draft.categoryId, productId: draft.matchProductId, variantId: draft.matchVariantId, status: draft.status },
+    }) } });
+    const retryId = await stage(client, productIds, file, userId, 'same-workbook.xlsx');
+    assert.equal(retryId, importId);
+    assert.equal((await client.catalogImportRow.findUniqueOrThrow({ where: { id: draft.id } })).eurPrice?.toFixed(2), '24.55');
+    const edited = await buildImportPlan(client, importId);
+    assert.equal(edited.plan.find((item) => item.rowId === draft.id)?.action, 'price');
+    const second = await startImportRun(client, userId, importId, importPlanFingerprint(edited.plan), true, 'price', [draft.id]);
+    await runAll(client, userId, second.runId);
+    await finishImportRun(client, userId, second.runId);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: productIds[1] } })).eurSalePrice?.toFixed(2), '24.55');
+    const historyCount = await client.priceHistory.count({ where: { productId: { in: productIds } } });
+    const unchanged = await buildImportPlan(client, importId);
+    assert.ok(unchanged.plan.filter((item) => [pricedPlan!.rowId, draft.id].includes(item.rowId)).every((item) => !item.canApplyPrice));
+    assert.equal(await client.priceHistory.count({ where: { productId: { in: productIds } } }), historyCount);
+    assert.equal((await rollbackStep(client, userId, second.runId)).ok, true);
+    assert.equal((await rollbackStep(client, userId, first.runId)).ok, true);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: productIds[0] } })).eurSalePrice, null);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: productIds[1] } })).eurSalePrice?.toFixed(2), '41.00');
+  } finally {
+    if (importId) await client.catalogImport.deleteMany({ where: { id: importId } });
+    await client.priceHistory.deleteMany({ where: { actorId: userId } });
+    await client.priceUpdateBatch.deleteMany({ where: { actorId: userId } });
+    await client.auditLog.deleteMany({ where: { userId } });
+    await client.product.deleteMany({ where: { id: { in: productIds } } });
+    await client.user.deleteMany({ where: { id: userId } });
+    await client.$disconnect();
+  }
+});
 
 type Spec = { sku: ExcelJS.CellValue; name: string | null; total: number | null; parts?: number[]; cat?: [string, string] };
 
 async function buildFile(specs: Spec[], defaultCat: [string, string]) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Fiyat');
-  const header = Array<ExcelJS.CellValue>(14).fill(null); header[2] = 'ÜRÜN KODU'; header[3] = 'ÜRÜN ADI'; header[5] = '€ KUR'; header[13] = 'TOPLAM EUR'; sheet.addRow(header);
+  const header = Array<ExcelJS.CellValue>(14).fill(null); header[0] = 'KATEGORİ'; header[1] = 'GENEL ADI'; header[2] = 'ÜRÜN KODU'; header[3] = 'ÜRÜN ADI'; header[5] = '€ KUR'; header[13] = 'TOPLAM EUR'; sheet.addRow(header);
   for (const spec of specs) {
     const values = Array<ExcelJS.CellValue>(14).fill(null);
     const cat = spec.cat ?? defaultCat;
     values[0] = cat[0]; values[1] = cat[1]; values[2] = spec.sku; values[3] = spec.name; values[13] = spec.total;
-    (spec.parts ?? (spec.total === null ? [] : [spec.total])).forEach((part, index) => { values[5 + index] = part; });
+    const parts = spec.parts ?? (spec.total === null ? [] : [spec.total]);
+    if (parts.length) for (let index = 0; index < Math.max(parts.length, 6); index += 1) values[5 + index] = parts[index] ?? 0;
     sheet.addRow(values);
   }
   return Buffer.from(await workbook.xlsx.writeBuffer());
@@ -57,8 +148,107 @@ async function approvePlan(client: PrismaClient, userId: string, importId: strin
   return startImportRun(client, userId, importId, importPlanFingerprint(plan), true);
 }
 
+test('concurrent starts reuse a durable active status and cannot create duplicate runs', { skip: !databaseUrl }, async () => {
+  const client = await connectCatalogTestDatabase(databaseUrl!);
+  const suffix = randomUUID();
+  const userId = `run-lock-${suffix}`;
+  let productId = '';
+  let importId = '';
+  try {
+    await client.user.create({ data: { id: userId, role: 'ADMIN' } });
+    const product = await client.product.create({ data: { name: `LOCK PRODUCT ${suffix}`, slug: userId, sku: `OLD-${suffix}`, regularPrice: 1 } });
+    productId = product.id;
+    importId = await stage(client, [productId], await buildFile([{ sku: `NEW-${suffix}`, name: product.name, total: 15 }], ['', '']), userId, 'lock.xlsx');
+    const { plan } = await buildImportPlan(client, importId);
+    const fingerprint = importPlanFingerprint(plan);
+    const starts = await Promise.allSettled([
+      startImportRun(client, userId, importId, fingerprint, true),
+      startImportRun(client, userId, importId, fingerprint, true),
+    ]);
+    const successful = starts.filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof startImportRun>>> => result.status === 'fulfilled');
+    assert.equal(successful.length, 1);
+    assert.equal(starts.filter((result) => result.status === 'rejected').length, 1);
+    const runId = successful[0].value.runId;
+    assert.deepEqual(await activeImportRun(client, importId), { runId, applied: 0, total: 1 });
+    await assert.rejects(finishImportRun(client, userId, runId), /henüz tamamlanmadı/);
+    assert.equal((await runImportStep(client, userId, runId)).done, 1);
+    assert.deepEqual(await activeImportRun(client, importId), { runId, applied: 1, total: 1 });
+    await runAll(client, userId, runId);
+    await finishImportRun(client, userId, runId);
+    assert.equal(await activeImportRun(client, importId), null);
+    assert.equal(await client.priceHistory.count({ where: { productId, source: 'EXCEL' } }), 1);
+  } finally {
+    if (importId) await client.catalogImport.deleteMany({ where: { id: importId } });
+    await client.priceHistory.deleteMany({ where: { actorId: userId } });
+    await client.priceUpdateBatch.deleteMany({ where: { actorId: userId } });
+    await client.auditLog.deleteMany({ where: { userId } });
+    if (productId) await client.product.deleteMany({ where: { id: productId } });
+    await client.user.deleteMany({ where: { id: userId } });
+    await client.$disconnect();
+  }
+});
+
+test('fully rolls back large combined changes', { skip: !databaseUrl || process.env.CATALOG_STRESS_ROLLBACK !== '1' }, async () => {
+  const sizes = process.env.CATALOG_STRESS_SIZE ? [Number(process.env.CATALOG_STRESS_SIZE)] : [520, 1000, 2000];
+  if (sizes.some((size) => ![520, 1000, 2000, 5000].includes(size))) throw new Error('Unsupported stress size.');
+  for (const size of sizes) {
+    let queries = 0;
+    const client = await connectCatalogTestDatabase(databaseUrl!, { onQuery: () => { queries += 1; } });
+    const suffix = randomUUID();
+    const userId = `rollback-perf-${suffix}`;
+    let importId = '';
+    try {
+      await client.user.create({ data: { id: userId, role: 'ADMIN' } });
+      const ids = Array.from({ length: size }, (_, index) => `${userId}-${index}`);
+      const names = ids.map((_, index) => `TEST PART ${suffix} ${index}`);
+      await client.product.createMany({ data: ids.map((id, index) => ({ id, name: names[index], slug: id, sku: `OLD-${suffix}-${index}`, regularPrice: 5 })) });
+      const file = await buildFile(names.map((name, index) => ({ sku: `NEW-${suffix}-${index}`, name, total: 10 + index })), ['', '']);
+      let start = performance.now();
+      const parsed = await readCatalogWorkbook(file);
+      const readMs = Math.round(performance.now() - start);
+      const catalog = await client.product.findMany({ where: { id: { in: ids } }, include: { category: { include: { parent: true } }, variants: true } });
+      start = performance.now();
+      const matched = matchCatalogRows(parsed, catalog);
+      const matchMs = Math.round(performance.now() - start);
+      importId = (await stageCatalogImport(client, { file, fileName: `${userId}.xlsx`, actorId: userId, rows: matched })).id;
+      start = performance.now();
+      const { plan } = await buildImportPlan(client, importId);
+      const planMs = Math.round(performance.now() - start);
+      assert.equal(plan.filter((row) => row.action === 'sku_and_price').length, size);
+      const run = await startImportRun(client, userId, importId, importPlanFingerprint(plan), true);
+      queries = 0; start = performance.now();
+      await runAll(client, userId, run.runId);
+      const applyMs = Math.round(performance.now() - start);
+      const applyQueries = queries;
+      assert.equal((await finishImportRun(client, userId, run.runId)).counts['Uygulandı'], size);
+      queries = 0; start = performance.now();
+      let reverted = 0;
+      for (let guard = 0; guard < size + 10; guard += 1) {
+        const step = await rollbackStep(client, userId, run.runId);
+        assert.equal(step.ok, true, step.message);
+        reverted += step.done;
+        if (step.remaining === 0) break;
+      }
+      const rollbackMs = Math.round(performance.now() - start);
+      const rollbackQueries = queries;
+      assert.equal(reverted, size * 2);
+      assert.equal(await client.product.count({ where: { id: { in: ids }, sku: { startsWith: `OLD-${suffix}-` }, eurSalePrice: null, regularPrice: 5 } }), size);
+      assert.equal(await client.priceHistory.count({ where: { actorId: userId, source: 'ROLLBACK' } }), size);
+      console.log(JSON.stringify({ rows: size, read_ms: readMs, match_ms: matchMs, preview_ms: planMs, apply_ms: applyMs, apply_queries: applyQueries, rollback_ms: rollbackMs, rollback_queries: rollbackQueries }));
+    } finally {
+      if (importId) await client.catalogImport.deleteMany({ where: { id: importId, actorId: userId } });
+      await client.priceHistory.deleteMany({ where: { actorId: userId } });
+      await client.priceUpdateBatch.deleteMany({ where: { actorId: userId } });
+      await client.auditLog.deleteMany({ where: { userId } });
+      await client.product.deleteMany({ where: { id: { startsWith: `${userId}-` } } });
+      await client.user.deleteMany({ where: { id: userId } });
+      await client.$disconnect();
+    }
+  }
+});
+
 test('approved fuzzy and manual identities apply independent fields by ID and roll back safely', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `identity-user-${s}`;
   const ids: string[] = [];
@@ -104,12 +294,12 @@ test('approved fuzzy and manual identities apply independent fields by ID and ro
     const manualRow = await client.catalogImportRow.update({ where: { id: rows[5].id }, data: { matchProductId: manual.id, matchVariantId: null } });
     await client.auditLog.create({ data: {
       userId, action: 'catalog_import_draft_updated', entity: 'CatalogImportRow', entityId: manualRow.id,
-      metadata: JSON.stringify({ manualMatchApproved: true, after: { sku: manualRow.sku, name: manualRow.name, price: manualRow.eurPrice?.toString() ?? null, categoryId: manualRow.categoryId, productId: manual.id, variantId: null, status: manualRow.status } }),
+      metadata: JSON.stringify({ manualMatchApproved: true, manualPriceApproved: true, after: { sku: manualRow.sku, name: manualRow.name, price: manualRow.eurPrice?.toString() ?? null, categoryId: manualRow.categoryId, productId: manual.id, variantId: null, status: manualRow.status } }),
     } });
     const { plan } = await buildImportPlan(client, importId);
     assert.equal(plan[0].productId, one.id); assert.equal(plan[0].matchType, 'fuzzy'); assert.equal(plan[0].canApplyPrice, true);
     assert.equal(plan[1].productId, two.id); assert.equal(plan[1].matchType, 'fuzzy'); assert.equal(plan[1].canApplySku, false); assert.equal(plan[1].canApplyPrice, true);
-    assert.equal(plan[2].productId, conflict.id); assert.equal(plan[2].canApplySku, false); assert.equal(plan[2].canApplyPrice, true);
+    assert.equal(plan[2].productId, conflict.id); assert.equal(plan[2].canApplySku, false); assert.equal(plan[2].canApplyPrice, false);
     assert.equal(plan[2].skuOld, conflict.sku); assert.equal(plan[2].skuProposed, owner.sku); assert.ok(plan[2].issues.length);
     assert.equal(plan[3].productId, blank.id); assert.equal(plan[3].canApplyPrice, true);
     assert.equal(plan[4].productId, differentCategory.id); assert.equal(plan[4].canApplyPrice, true);
@@ -122,11 +312,11 @@ test('approved fuzzy and manual identities apply independent fields by ID and ro
     await client.product.update({ where: { id: stale.id }, data: { name: `${stale.name} MODIFIED` } });
     await runAll(client, userId, run.runId);
     await finishImportRun(client, userId, run.runId);
-    for (const [product, expected] of [[one, '11.00'], [two, '12.00'], [conflict, '13.00'], [blank, '14.00'], [differentCategory, '15.00'], [manual, '16.00']] as const) {
+    for (const [product, expected] of [[one, '11.00'], [two, '12.00'], [blank, '14.00'], [differentCategory, '15.00'], [manual, '16.00']] as const) {
       assert.equal((await client.product.findUniqueOrThrow({ where: { id: product.id } })).eurSalePrice?.toFixed(2), expected);
     }
     assert.equal((await client.product.findUniqueOrThrow({ where: { id: conflict.id } })).sku, conflict.sku);
-    for (const product of [owner, dimensions, ambiguous1, ambiguous2, variantProduct, stale]) assert.equal((await client.product.findUniqueOrThrow({ where: { id: product.id } })).eurSalePrice, null);
+    for (const product of [conflict, owner, dimensions, ambiguous1, ambiguous2, variantProduct, stale]) assert.equal((await client.product.findUniqueOrThrow({ where: { id: product.id } })).eurSalePrice, null);
     assert.equal((await client.productVariant.findUniqueOrThrow({ where: { id: pipeVariant.id } })).eurSalePrice, null);
     const savedVariant = await client.productVariant.findUniqueOrThrow({ where: { id: variant.id } });
     assert.equal(savedVariant.sku, `VAR-${s}`); assert.equal(savedVariant.eurSalePrice?.toFixed(2), '19.00');
@@ -135,7 +325,7 @@ test('approved fuzzy and manual identities apply independent fields by ID and ro
     for (let i = 0; i < 10; i += 1) { const result = await rollbackStep(client, userId, run.runId); assert.equal(result.ok, true); if (!result.remaining) break; }
     assert.equal((await client.productVariant.findUniqueOrThrow({ where: { id: variant.id } })).sku, null);
     assert.equal((await client.productVariant.findUniqueOrThrow({ where: { id: variant.id } })).eurSalePrice, null);
-    for (const product of [one, two, conflict, blank, differentCategory, manual]) assert.equal((await client.product.findUniqueOrThrow({ where: { id: product.id } })).eurSalePrice, null);
+    for (const product of [one, two, blank, differentCategory, manual]) assert.equal((await client.product.findUniqueOrThrow({ where: { id: product.id } })).eurSalePrice, null);
   } finally {
     if (importId) await client.catalogImport.deleteMany({ where: { id: importId } });
     await client.priceHistory.deleteMany({ where: { actorId: userId } });
@@ -149,7 +339,7 @@ test('approved fuzzy and manual identities apply independent fields by ID and ro
 });
 
 test('independent price survives SKU and category warnings but competing price rows are blocked', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const suffix = randomUUID();
   const userId = `independent-user-${suffix}`;
   const imports: string[] = [];
@@ -186,8 +376,18 @@ test('independent price survives SKU and category warnings but competing price r
     ], ['Farklı', 'Kategori']);
     const duplicateImport = await stage(client, [productId], duplicateWorkbook, userId, 'duplicate.xlsx');
     imports.push(duplicateImport);
+    const duplicateRows = await client.catalogImportRow.findMany({ where: { importId: duplicateImport } });
+    for (const duplicate of duplicateRows) {
+      await client.auditLog.create({ data: {
+        userId, action: 'catalog_import_draft_updated', entity: 'CatalogImportRow', entityId: duplicate.id,
+        metadata: JSON.stringify({ manualMatchApproved: true, manualPriceApproved: true, after: {
+          sku: duplicate.sku, name: duplicate.name, price: duplicate.eurPrice?.toString() ?? null,
+          categoryId: duplicate.categoryId, productId: duplicate.matchProductId, variantId: duplicate.matchVariantId, status: duplicate.status,
+        } }),
+      } });
+    }
     const duplicatePlan = await buildImportPlan(client, duplicateImport);
-    assert.equal(duplicatePlan.plan.filter((item) => item.reasonCode === 'shared_target').length, 2);
+    assert.equal(duplicatePlan.plan.filter((item) => item.reasonCode === 'shared_target').length, 2, JSON.stringify(duplicatePlan.plan.map((item) => ({ action: item.action, reason: item.reasonCode, issues: item.issues }))));
     const duplicateRow = await client.catalogImportRow.findFirstOrThrow({ where: { importId: duplicateImport } });
     const current = await client.product.findUniqueOrThrow({ where: { id: productId } });
     await assert.rejects(applyEurPrices(client, userId, [{
@@ -207,7 +407,7 @@ test('independent price survives SKU and category warnings but competing price r
 });
 
 test('normalizes a safe SKU assignment and rolls it and its price back together', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const suffix = randomUUID();
   const userId = `normalized-user-${suffix}`;
   let importId = '';
@@ -247,8 +447,8 @@ test('normalizes a safe SKU assignment and rolls it and its price back together'
   }
 });
 
-test('a SKU claimed after approval does not block the independently approved price', { skip: !databaseUrl }, async () => {
-  const client = connect();
+test('a SKU claimed after combined approval prevents both changes', { skip: !databaseUrl }, async () => {
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `late-sku-user-${s}`;
   let importId = '';
@@ -268,8 +468,8 @@ test('a SKU claimed after approval does not block the independently approved pri
     const result = await finishImportRun(client, userId, run.runId);
     const updated = await client.product.findUniqueOrThrow({ where: { id: product.id } });
     assert.equal(updated.sku, product.sku);
-    assert.equal(updated.eurSalePrice?.toFixed(2), '25.00');
-    assert.match(result.results[0].now, /Kısmi: yalnızca fiyat uygulandı/);
+    assert.equal(updated.eurSalePrice, null);
+    assert.notEqual(result.results[0].outcome, 'Uygulandı');
     assert.equal((await rollbackStep(client, userId, run.runId)).ok, true);
     assert.equal((await client.product.findUniqueOrThrow({ where: { id: product.id } })).eurSalePrice, null);
   } finally {
@@ -284,7 +484,7 @@ test('a SKU claimed after approval does not block the independently approved pri
 });
 
 test('approved product SKU change preserves a sibling variant plan', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `related-user-${s}`;
   let importId = '';
@@ -324,7 +524,7 @@ test('approved product SKU change preserves a sibling variant plan', { skip: !da
 });
 
 test('approved run: plan, conflicts, concurrency, connection loss, idempotency, report and rollback', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `run-user-${s}`;
   const productIds: string[] = [];
@@ -422,14 +622,11 @@ test('approved run: plan, conflicts, concurrency, connection loss, idempotency, 
     assert.equal(lost.ok, false);
     assert.equal((await client.product.findUniqueOrThrow({ where: { id: alfa.id } })).sku, `Alfa ${s}`);
 
-    // Apply the SKU independently; a later price failure must not undo it.
-    await runImportStep(client, userId, runId);
-    await runImportStep(client, userId, runId);
-    await runImportStep(client, userId, runId);
+    // A price history failure must roll back the SKU in the same transaction.
     const failingHistory = new Proxy(client, { get(target, prop) {
       if (prop === '$transaction') return (callback: (tx: unknown) => unknown, options: object) => target.$transaction(async (tx) => callback(new Proxy(tx, { get(inner, key) {
         if (key === 'priceHistory') return new Proxy(inner.priceHistory, { get(delegate, method) {
-          if (method === 'create') return async () => { throw new Error('injected price history failure'); };
+          if (method === 'createMany') return async () => { throw new Error('injected price history failure'); };
           return Reflect.get(delegate, method);
         } });
         return Reflect.get(inner, key);
@@ -437,13 +634,14 @@ test('approved run: plan, conflicts, concurrency, connection loss, idempotency, 
       const value = Reflect.get(target, prop);
       return typeof value === 'function' ? value.bind(target) : value;
     } }) as PrismaClient;
-    let failed = await runImportStep(failingHistory, userId, runId);
-    for (let guard = 0; failed.ok && !failed.finished && guard < 20; guard += 1) failed = await runImportStep(failingHistory, userId, runId);
+    const failed = await runImportStep(failingHistory, userId, runId);
     assert.equal(failed.ok, false);
     assert.match(failed.message, /injected price history failure/);
-    assert.equal((await client.product.findUniqueOrThrow({ where: { id: alfa.id } })).sku, `T1-${s}`);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: alfa.id } })).sku, `Alfa ${s}`);
     assert.equal((await client.product.findUniqueOrThrow({ where: { id: alfa.id } })).eurSalePrice, null);
-    assert.equal(await client.priceHistory.count({ where: { productId: alfa.id } }), 0);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: delta.id } })).sku, `Delta ${s}`);
+    assert.equal((await client.product.findUniqueOrThrow({ where: { id: gamma.id } })).sku, gamma.sku);
+    assert.equal(await client.priceHistory.count({ where: { productId: { in: productIds } } }), historyBefore);
 
     // Two simultaneous submissions never double-apply.
     await Promise.allSettled([runImportStep(client, userId, runId), runImportStep(client, userId, runId)]);
@@ -512,8 +710,8 @@ test('approved run: plan, conflicts, concurrency, connection loss, idempotency, 
   }
 });
 
-test('preserves a concurrent price change between separate SKU and price steps', { skip: !databaseUrl }, async () => {
-  const client = connect();
+test('preserves a later price change after atomic SKU and price update', { skip: !databaseUrl }, async () => {
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `independent-user-${s}`;
   let productId = '';
@@ -531,15 +729,18 @@ test('preserves a concurrent price change between separate SKU and price steps',
     assert.equal(plan[0].action, 'sku_and_price');
     const { runId } = await startImportRun(client, userId, importId, importPlanFingerprint(plan), true);
     assert.equal((await runImportStep(client, userId, runId)).done, 1);
+    const applied = await client.product.findUniqueOrThrow({ where: { id: productId } });
+    assert.equal(applied.sku, `NEW-${s}`);
+    assert.equal(applied.eurSalePrice?.toFixed(2), '10.00');
     await client.product.update({ where: { id: productId }, data: { eurSalePrice: '17.00' } });
     assert.equal((await runImportStep(client, userId, runId)).finished, true);
     const updated = await client.product.findUniqueOrThrow({ where: { id: productId } });
     assert.equal(updated.sku, `NEW-${s}`);
     assert.equal(updated.eurSalePrice?.toFixed(2), '17.00');
     const report = await finishImportRun(client, userId, runId);
-    assert.equal(report.results[0].outcome, 'Atlandı');
-    assert.match(report.results[0].now, /Kısmi: yalnızca SKU uygulandı/);
-    assert.equal(await client.priceHistory.count({ where: { productId } }), 0);
+    assert.equal(report.results[0].outcome, 'Uygulandı');
+    assert.equal(await client.priceHistory.count({ where: { productId } }), 1);
+    assert.equal((await previewRollback(client, runId)).revert, 0);
   } finally {
     await client.catalogImport.deleteMany({ where: { id: importId } });
     await client.priceHistory.deleteMany({ where: { actorId: userId } });
@@ -553,7 +754,7 @@ test('preserves a concurrent price change between separate SKU and price steps',
 });
 
 test('combined SKU and EUR price are rolled back together', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `combined-user-${s}`;
   let importId = '';
@@ -575,6 +776,24 @@ test('combined SKU and EUR price are rolled back together', { skip: !databaseUrl
     assert.equal(changed.eurSalePrice?.toFixed(2), '14.00');
     const preview = await previewRollback(client, runId);
     assert.equal(preview.revert, 2);
+    const failingHistory = new Proxy(client, { get(target, prop) {
+      if (prop === '$transaction') return (callback: (tx: unknown) => unknown, options: object) => target.$transaction(async (tx) => callback(new Proxy(tx, { get(inner, key) {
+        if (key === 'priceHistory') return new Proxy(inner.priceHistory, { get(delegate, method) {
+          if (method === 'createMany') return async () => { throw new Error('injected rollback history failure'); };
+          return Reflect.get(delegate, method);
+        } });
+        return Reflect.get(inner, key);
+      } })), options);
+      const value = Reflect.get(target, prop);
+      return typeof value === 'function' ? value.bind(target) : value;
+    } }) as PrismaClient;
+    const failed = await rollbackStep(failingHistory, userId, runId);
+    assert.equal(failed.ok, false);
+    assert.match(failed.message, /injected rollback history failure/);
+    const afterFailure = await client.product.findUniqueOrThrow({ where: { id: productId } });
+    assert.equal(afterFailure.sku, `COM-${s}`);
+    assert.equal(afterFailure.eurSalePrice?.toFixed(2), '14.00');
+    assert.equal(await client.priceHistory.count({ where: { productId, source: 'ROLLBACK' } }), 0);
     const reverted = await rollbackStep(client, userId, runId);
     assert.equal(reverted.ok, true);
     assert.equal(reverted.done, 2);
@@ -582,6 +801,9 @@ test('combined SKU and EUR price are rolled back together', { skip: !databaseUrl
     assert.equal(result.sku, product.sku);
     assert.equal(result.eurSalePrice, null);
     assert.equal(result.regularPrice, 42);
+    assert.equal(await client.auditLog.count({ where: { userId, action: 'catalog_import_run_rollback', metadata: { contains: runId } } }), 1);
+    assert.equal((await rollbackStep(client, userId, runId)).done, 0);
+    assert.equal(await client.auditLog.count({ where: { userId, action: 'catalog_import_run_rollback', metadata: { contains: runId } } }), 1);
   } finally {
     await client.catalogImport.deleteMany({ where: { id: importId } });
     await client.priceHistory.deleteMany({ where: { actorId: userId } });
@@ -595,7 +817,7 @@ test('combined SKU and EUR price are rolled back together', { skip: !databaseUrl
 });
 
 test('direct database edits after approval block affected rows without blocking a safe row', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `version-user-${s}`;
   let importId = '';
@@ -638,7 +860,7 @@ test('direct database edits after approval block affected rows without blocking 
 });
 
 test('manual price before the import is shown for approval; a manual change after approval is protected', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `man-user-${s}`;
   const productIds: string[] = [];
@@ -673,7 +895,7 @@ test('manual price before the import is shown for approval; a manual change afte
 });
 
 test('processes a 520-row workbook in small steps and ignores a second upload of the same file', { skip: !databaseUrl }, async () => {
-  const client = connect();
+  const client = await connectCatalogTestDatabase(databaseUrl!);
   const s = randomUUID().slice(0, 8).toUpperCase();
   const userId = `big-user-${s}`;
   const productIds: string[] = [];

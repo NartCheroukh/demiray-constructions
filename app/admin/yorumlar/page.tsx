@@ -10,7 +10,10 @@ const categories = [
 ] as const;
 const statuses = [['PENDING', 'Bekliyor'], ['APPROVED', 'Onaylandı'], ['REJECTED', 'Reddedildi']] as const;
 
-export default async function ProjectReviewsAdmin({ searchParams }: { searchParams?: { category?: string; productId?: string; rating?: string; status?: string } }) {
+export default async function ProjectReviewsAdmin(
+  props: { searchParams?: Promise<{ category?: string; productId?: string; rating?: string; status?: string }> }
+) {
+  const searchParams = await props.searchParams;
   await requireAdmin();
   const category = categories.find(([slug]) => slug === searchParams?.category)?.[0];
   const status = statuses.find(([value]) => value === searchParams?.status)?.[0];

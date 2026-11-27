@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma';
 import LocaleText from '@/components/store/locale-text';
 import LocalizedPrice from '@/components/store/localized-price';
 
-export default async function CustomerOrderDetail({ params }: { params: { id: string } }) {
+export default async function CustomerOrderDetail(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const user = await requireCustomer();
   const order = await prisma.order.findFirst({ where: { id: params.id, userId: user.id }, include: { items: true, statusHistory: { orderBy: { createdAt: 'asc' } }, payment: true, shipment: true, proforma: { select: { id: true, number: true } } } });
   if (!order) notFound();

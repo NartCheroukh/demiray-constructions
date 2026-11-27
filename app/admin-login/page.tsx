@@ -6,7 +6,8 @@ import { prisma } from '@/lib/prisma';
 
 const adminRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
 
-export default async function AdminLoginPage({ searchParams }: { searchParams: { callbackUrl?: string; error?: string } }) {
+export default async function AdminLoginPage(props: { searchParams: Promise<{ callbackUrl?: string; error?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   const account = session?.user ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true, isActive: true } }) : null;
   if (account?.isActive && adminRoles.has(account.role)) redirect('/admin');

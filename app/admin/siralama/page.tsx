@@ -6,7 +6,8 @@ import OrderList from '@/components/admin/order-list';
 import ProductOrderManager from '@/components/admin/product-order-manager';
 import { moveProductsToCategory, saveProductOrder, saveSubcategoryOrder } from './actions';
 
-export default async function OrderingPage({ searchParams }: { searchParams: { ana?: string; alt?: string } }) {
+export default async function OrderingPage(props: { searchParams: Promise<{ ana?: string; alt?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const mains = await prisma.category.findMany({ where: { parentId: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { id: true, name: true } });
   const main = mains.find((item) => item.id === searchParams.ana) ?? mains[0];

@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareSnapshots, parseCsv, toCsv } from './price-snapshot';
+import { compareSnapshots, parseCsv, toCsv, toSpreadsheetCsv } from './price-snapshot';
 
 test('round-trips CSV values containing quotes, commas and line breaks', () => {
   const columns = ['id', 'name'] as const;
   const rows = [{ id: '1', name: 'Boru "A", 20 mm\nuzun' }, { id: '2', name: 'Düz' }];
   assert.deepEqual(parseCsv(toCsv(rows, columns)), rows);
+});
+
+test('neutralizes spreadsheet formulas in downloaded reports without changing raw snapshots', () => {
+  const rows = ['=1+1', ' \t@SUM(1)', '+CMD', '-1', '\ttext', 'ordinary'].map((name) => ({ name }));
+  assert.deepEqual(parseCsv(toSpreadsheetCsv(rows, ['name'])), rows.map((row, index) => ({ name: index < 5 ? `'${row.name}` : row.name })));
+  assert.deepEqual(parseCsv(toCsv(rows, ['name'])), rows);
 });
 
 const product = (id: string, over: Record<string, string> = {}) => ({

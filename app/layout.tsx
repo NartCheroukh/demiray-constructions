@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const isOfflineProformaDemo = headers().get('x-proforma-demo') === '1';
+  const isOfflineProformaDemo = (await headers()).get('x-proforma-demo') === '1';
   const localeSettings = isOfflineProformaDemo ? [] : await prisma.siteLocale.findMany({
     where: { isActive: true },
     select: { code: true },
@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const activeLocales = isOfflineProformaDemo
     ? ['tr' as const]
     : localeSettings.map(({ code }) => code).filter(isLocale);
-  const localeCookie = cookies().get('site-locale')?.value;
+  const localeCookie = (await cookies()).get('site-locale')?.value;
   const locale = isLocale(localeCookie) && activeLocales.includes(localeCookie) ? localeCookie : 'tr';
   const initialTranslations = isOfflineProformaDemo ? {} : await getStoredTranslations(locale);
 

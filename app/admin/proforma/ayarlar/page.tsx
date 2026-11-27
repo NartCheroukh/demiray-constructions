@@ -3,7 +3,8 @@ import { requireAdmin } from '@/lib/admin-access';
 import { getProformaCompanySettings } from '@/lib/proforma';
 import { saveProformaSettingsAction } from '../actions';
 
-export default async function ProformaSettingsPage({ searchParams }: { searchParams: { saved?: string } }) {
+export default async function ProformaSettingsPage(props: { searchParams: Promise<{ saved?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const settings = await getProformaCompanySettings();
   return (

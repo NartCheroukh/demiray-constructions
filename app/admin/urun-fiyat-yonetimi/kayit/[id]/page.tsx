@@ -4,11 +4,21 @@ import { requireAdmin } from '@/lib/admin-access';
 import { prisma } from '@/lib/prisma';
 import CatalogDraftForm from '@/components/admin/catalog-draft-form';
 
-export default async function CatalogDraftPage({ params, searchParams }: { params: { id: string }; searchParams: { q?: string } }) {
+export default async function CatalogDraftPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ q?: string }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const row = await prisma.catalogImportRow.findUnique({ where: { id: params.id }, include: { import: { select: { fileName: true } }, matchProduct: { select: { id: true, name: true, sku: true, variants: { select: { id: true, name: true, sku: true } } } } } });
   if (!row) notFound();
   const query = (searchParams.q ?? '').trim().slice(0, 100);
+  const sourceText = (index: number) => {
+    if (!Array.isArray(row.source)) return '';
+    const cell = row.source[index];
+    if (!cell || typeof cell !== 'object' || Array.isArray(cell) || !('value' in cell) || typeof cell.value !== 'string') return '';
+    return cell.value.startsWith('catalog-eur-validation-') ? '' : cell.value;
+  };
   const suggestedIds = Array.isArray(row.suggestions) ? row.suggestions.flatMap((item) => {
     if (item && typeof item === 'object' && !Array.isArray(item) && typeof item.productId === 'string') return [item.productId];
     return [];
@@ -34,7 +44,12 @@ export default async function CatalogDraftPage({ params, searchParams }: { param
       {Array.isArray(row.issues) && row.issues.length > 0 && <p>İlk analiz uyarıları: {row.issues.map(String).join('; ')}</p>}
       {suggestedProducts.length > 0 && <p>İsim önerileri: {suggestedProducts.map((product) => `${product.name} (${product.sku})`).join(', ')}</p>}
       <CatalogDraftForm
-        initial={{ id: row.id, updatedAt: row.updatedAt.toISOString(), sku: row.sku, name: row.name, price: row.eurPrice?.toFixed(2) ?? '', categoryId: row.categoryId ?? '', target: initialTarget, status: row.status === 'REJECTED' ? 'REJECTED' : 'PENDING' }}
+        initial={{
+          id: row.id, updatedAt: row.updatedAt.toISOString(), sku: row.sku, name: row.name,
+          price: row.eurPrice?.toFixed(2) ?? '', categoryId: row.categoryId ?? '', target: initialTarget,
+          status: row.status === 'REJECTED' ? 'REJECTED' : 'PENDING', unit: sourceText(5), variantName: sourceText(16),
+          productSku: '', productPrice: '',
+        }}
         products={products}
         categories={categories}
         query={query}

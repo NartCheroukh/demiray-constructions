@@ -14,13 +14,14 @@ const emailStatusLabels: Record<ProformaEmailStatus, string> = {
   SENT: 'Gönderildi',
 };
 
-export default async function ProformaDetailPage({
-  params,
-  searchParams,
-}: {
-  params: { id: string };
-  searchParams: { created?: string; email?: string };
-}) {
+export default async function ProformaDetailPage(
+  props: {
+    params: Promise<{ id: string }>;
+    searchParams: Promise<{ created?: string; email?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   await requireAdmin();
   const proforma = await prisma.proforma.findUnique({
     where: { id: params.id },

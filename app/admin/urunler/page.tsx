@@ -9,7 +9,8 @@ import ProductForm from '@/components/admin/product-form';
 import { toggleProductActive } from './actions';
 import ResilientImage from '@/components/store/resilient-image';
 
-export default async function AdminProductsPage({ searchParams }: { searchParams: { q?: string; silindi?: string } }) {
+export default async function AdminProductsPage(props: { searchParams: Promise<{ q?: string; silindi?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin();
   const query = searchParams.q?.trim() ?? '';
   const [products, productCount, categories, brands] = await Promise.all([

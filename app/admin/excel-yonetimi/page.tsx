@@ -6,7 +6,8 @@ import { requireAdmin } from '@/lib/admin-access';
 import { listImportRuns } from '@/lib/catalog-run';
 import { prisma } from '@/lib/prisma';
 
-export default async function ExcelManagementPage({ searchParams }: { searchParams: { dosya?: string } }) {
+export default async function ExcelManagementPage(props: { searchParams: Promise<{ dosya?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin(['SUPER_ADMIN', 'ADMIN']);
   const [imports, selected, runs] = await Promise.all([
     prisma.catalogImport.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, fileName: true, createdAt: true, _count: { select: { rows: true } } } }),

@@ -5,7 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { formatPrice, type CurrencyCode } from '@/lib/utils';
 import { toggleCustomerActive } from '../actions';
 
-export default async function AdminCustomerDetail({ params }: { params: { id: string } }) {
+export default async function AdminCustomerDetail(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireAdmin();
   const customer = await prisma.user.findFirst({ where: { id: params.id, role: 'CUSTOMER' }, select: { id: true, name: true, email: true, phone: true, companyName: true, isActive: true, createdAt: true, orders: { orderBy: { createdAt: 'desc' }, include: { payment: true, items: true } }, addresses: { orderBy: { createdAt: 'desc' } }, quotes: { orderBy: { createdAt: 'desc' } } } });
   if (!customer) notFound();

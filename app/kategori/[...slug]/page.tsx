@@ -14,10 +14,14 @@ function firstQueryValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-export default async function CategoryRoute({ params, searchParams }: {
-  params: { slug: string[] };
-  searchParams?: Record<string, string | string[] | undefined>;
-}) {
+export default async function CategoryRoute(
+  props: {
+    params: Promise<{ slug: string[] }>;
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   if (
     params.slug.length === 2 &&
     params.slug[0] === 'hirdavat' &&
@@ -48,13 +52,13 @@ export default async function CategoryRoute({ params, searchParams }: {
   }
 
   return CatalogPage({
-    searchParams: {
+    searchParams: Promise.resolve({
       ...Object.fromEntries(
         ['q', 'marka', 'min', 'max', 'stok']
           .map((key) => [key, firstQueryValue(searchParams?.[key])] as const)
           .filter((entry): entry is readonly [string, string] => entry[1] !== undefined),
       ),
       kategori: categoryPath[categoryPath.length - 1].slug,
-    },
+    }),
   });
 }

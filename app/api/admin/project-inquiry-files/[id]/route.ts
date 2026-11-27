@@ -6,7 +6,8 @@ import { getStorage } from '@/lib/storage';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireAdmin();
   const attachment = await prisma.projectInquiryAttachment.findUnique({ where: { id: params.id } });
   if (!attachment) return NextResponse.json({ error: 'Dosya bulunamadı.' }, { status: 404 });

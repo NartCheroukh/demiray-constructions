@@ -53,7 +53,7 @@ function categoryCompatible(row: SuggestionRow, product: SuggestionProduct) {
 export function suggestSkuAssignments(rows: SuggestionRow[], products: SuggestionProduct[]) {
   const byName = new Map<string, SuggestionProduct[]>();
   const skuUse = new Map<string, Set<string>>();
-  const use = (sku: string | null, target: string) => {
+  const addSkuUse = (sku: string | null, target: string) => {
     if (!sku) return;
     const key = normalizeSku(sku);
     skuUse.set(key, (skuUse.get(key) ?? new Set()).add(target));
@@ -61,8 +61,8 @@ export function suggestSkuAssignments(rows: SuggestionRow[], products: Suggestio
   for (const product of products) {
     const key = normalizeName(product.name);
     byName.set(key, [...(byName.get(key) ?? []), product]);
-    use(product.sku, `p:${product.id}`);
-    for (const variant of product.variants) use(variant.sku, `v:${variant.id}`);
+    addSkuUse(product.sku, `p:${product.id}`);
+    for (const variant of product.variants) addSkuUse(variant.sku, `v:${variant.id}`);
   }
   const fileCounts = new Map<string, number>();
   for (const row of rows) fileCounts.set(`${row.importId}|${row.normalizedSku}`, (fileCounts.get(`${row.importId}|${row.normalizedSku}`) ?? 0) + 1);

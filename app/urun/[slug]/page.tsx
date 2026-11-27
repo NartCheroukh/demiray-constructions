@@ -17,13 +17,14 @@ import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
 import { getEurSalePrice } from '@/lib/sale-currency';
 
-export default async function ProductPage({
-  params,
-  searchParams,
-}: {
-  params: { slug: string };
-  searchParams?: { variant?: string | string[] };
-}) {
+export default async function ProductPage(
+  props: {
+    params: Promise<{ slug: string }>;
+    searchParams?: Promise<{ variant?: string | string[] }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const product = await prisma.product.findUnique({
     where: { slug: decodeSlugSegment(params.slug) },
     include: {
