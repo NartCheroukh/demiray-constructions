@@ -40,8 +40,9 @@ export async function updateCartQuantity(formData: FormData) {
   const id = String(formData.get('id') ?? '');
   const quantity = Number(formData.get('quantity'));
   const parsed = z.number().int().min(1).max(1000).safeParse(quantity);
-  const item = await prisma.cartItem.findFirst({ where: { id, cartId: cart.id }, include: { product: { select: { stockQuantity: true, isActive: true } }, variant: { select: { stock: true, isActive: true } } } });
+  const item = await prisma.cartItem.findFirst({ where: { id, cartId: cart.id }, include: { product: { select: { unit: true, stockQuantity: true, isActive: true } }, variant: { select: { stock: true, isActive: true } } } });
   if (!item || !parsed.success) return;
+  if (!isCartUnitSupported(item.product.unit)) throw new Error('Bu satış birimiyle sipariş desteği henüz hazır değil.');
   const available = item.variant?.stock ?? item.product.stockQuantity;
   if (!item.product.isActive || (item.variantId && !item.variant?.isActive) || parsed.data > available) return;
   await prisma.cartItem.update({ where: { id }, data: { quantity: parsed.data } });

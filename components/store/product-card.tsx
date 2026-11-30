@@ -51,7 +51,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</LocaleText></span>
             <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : !price ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <><LocalizedPrice value={price.toNumber()} currency="EUR" />{product.unit !== 'adet' && <> / <span data-no-translate>{product.unit}</span></>}</>}</div>
           </div>
-          {!isQuoteOnly && (
+          {!isQuoteOnly && (isDevelopmentSample || isCartUnitSupported(product.unit)) && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
               <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
             </span>

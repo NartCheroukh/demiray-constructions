@@ -49,18 +49,18 @@ export default async function CartPage() {
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
                       SKU: <span data-no-translate>{itemSku}</span> · {availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
                     </small>
-                    {!item.product.isActive || item.quantity > stock ? (
+                    {canOrderUnit && (!item.product.isActive || item.quantity > stock) ? (
                       <span className="cart-stock-warning">
                         <LocaleText>Stok miktarı güncellenmeli</LocaleText> · <LocaleText>mevcut</LocaleText> <span data-no-translate>{stock}</span>
                       </span>
                     ) : null}
                     {!canOrderUnit && <span className="cart-stock-warning"><LocaleText>Bu satış birimiyle sipariş desteği henüz hazır değil.</LocaleText></span>}
                   </div>
-                  <form action={updateCartQuantity} className="cart-quantity-form">
+                  {canOrderUnit && <form action={updateCartQuantity} className="cart-quantity-form">
                     <input type="hidden" name="id" value={item.id} />
                     <label><LocaleText>{item.product.unit === 'adet' ? 'Adet' : 'Miktar'}</LocaleText>{item.product.unit !== 'adet' && <> (<span data-no-translate>{item.product.unit}</span>)</>}<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
                     <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
-                  </form>
+                  </form>}
                   <strong className="customer-cart-line-total">{availableForSale && canOrderUnit && unitPrice ? <LocalizedPrice value={unitPrice.mul(item.quantity).toNumber()} currency="EUR" /> : canOrderUnit ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocaleText>Siparişe uygun değil</LocaleText>}</strong>
                   <form action={removeCartItem}>
                     <input type="hidden" name="id" value={item.id} />

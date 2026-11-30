@@ -36,6 +36,8 @@ test('non-piece units are not orderable until order units are snapshotted', () =
   assert.equal(isCartUnitSupported('kg'), false);
   assert.equal(isCartUnitSupported(' KG '), false);
   assert.equal(isCartUnitSupported('adet'), true);
+  assert.equal(isCartUnitSupported('AD'), true);
+  assert.equal(isCartUnitSupported(' ad '), true);
   assert.equal(isCartUnitSupported('metre'), false);
   assert.equal(isCartUnitSupported('m²'), false);
   assert.equal(isCartUnitSupported('paket'), false);

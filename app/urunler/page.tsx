@@ -160,7 +160,7 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
         ],
       }] : []),
     ] }] } : {}),
-    ...(searchParams.stok === '1' ? { stockQuantity: { gt: 0 } } : {}),
+    ...(searchParams.stok === '1' ? { stockQuantity: { gt: 0 }, unit: { equals: 'adet', mode: 'insensitive' as const } } : {}),
     ...(query ? {
       OR: [
         { name: { contains: query, mode: 'insensitive' as const } },

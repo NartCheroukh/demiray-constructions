@@ -44,6 +44,8 @@ Existing product and variant SKUs are never rewritten by the bulk updater. Exist
 
 Verified EUR prices are stored separately as Decimal on products and variants. Legacy prices and their currency are not converted or overwritten. A variant of a non-EUR legacy product requires its own verified EUR price; a product in quote-only mode remains quote-only. The legacy product editor and bulk price tool modify legacy fields, not verified EUR prices. EUR price changes and supported import rollbacks are recorded in price history. Review both catalog migrations before deployment, and apply them to a dedicated test database first.
 
+Products with a sale unit other than `adet` can display a verified price but cannot be added to or updated in the cart. Their existing stock numbers are not shown as quantities or availability in the new sale unit.
+
 ### Workbook checks, bulk SKU assignment and EUR import
 
 Upload-time checks flag duplicate SKUs, missing names, blank totals, unreadable or invalid prices, stale cached formulas and SKUs belonging to differently named catalog items. Simple letter-prefix/numeric SKU formatting errors are normalized before collision checks; the original SKU remains visible. Matching compares normalized words, spelling edits, numeric/model tokens, variant names, brand and candidate separation. Attached measurement units (such as `50kg`) are separated, and the standalone conjunction `ve` is ignored. Three spelling edits are allowed only with at least four words, two exact word matches including one of at least five letters, and stronger candidate separation; numeric and model tokens must still match exactly. Only unique high-confidence matches are proposed automatically; ambiguous or conflicting matches require review.

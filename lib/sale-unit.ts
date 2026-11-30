@@ -1,3 +1,3 @@
 export function isCartUnitSupported(unit: string) {
-  return unit.trim().toLocaleLowerCase('tr-TR') === 'adet';
+  return ['AD', 'ADET'].includes(unit.trim().toLocaleUpperCase('tr-TR'));
 }
