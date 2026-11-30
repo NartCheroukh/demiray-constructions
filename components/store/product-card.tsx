@@ -5,7 +5,7 @@ import LocaleText from '@/components/store/locale-text';
 import ResilientImage from '@/components/store/resilient-image';
 import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
-import { getEurSalePrice } from '@/lib/sale-currency';
+import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { isCartUnitSupported } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
 
@@ -13,7 +13,7 @@ type ProductCardData = Prisma.ProductGetPayload<{
   include: {
     brand: true;
     images: true;
-    variants: { where: { isActive: true }; select: { id: true; eurSalePrice: true; price: true; salePrice: true } };
+    variants: { where: { isActive: true }; select: { id: true; eurSalePrice: true; price: true; salePrice: true; eurPriceEstimate: true; eurPriceEstimateMetadata: true } };
   };
 }>;
 
@@ -24,8 +24,21 @@ export default function ProductCard({ product, priority = false }: { product: Pr
     const price = getEurSalePrice(product, variant);
     return price ? [price] : [];
   });
-  const price = product.variants.length ? variantPrices.reduce<typeof variantPrices[number] | null>((lowest, current) => !lowest || current.lt(lowest) ? current : lowest, null) : getEurSalePrice(product);
-  const isQuoteOnly = !isDevelopmentSample && !price;
+  const confirmedPrice = product.variants.length
+    ? variantPrices.reduce<typeof variantPrices[number] | null>((lowest, current) => !lowest || current.lt(lowest) ? current : lowest, null)
+    : getEurSalePrice(product);
+  const variantEstimates = isDevelopmentSample ? [] : product.variants.flatMap((variant) => {
+    const estimate = getEurPriceEstimate(product, variant);
+    return estimate ? [estimate] : [];
+  });
+  const estimates = isDevelopmentSample
+    ? null
+    : product.variants.length
+      ? variantEstimates.reduce<typeof variantEstimates[number] | null>((lowest, current) => !lowest || current.amount.lt(lowest.amount) ? current : lowest, null)
+      : getEurPriceEstimate(product);
+  const displayPrice = confirmedPrice ?? estimates?.amount ?? null;
+  const isQuoteOnly = !isDevelopmentSample && !confirmedPrice && !estimates;
+  const isEstimateOnly = !isDevelopmentSample && !confirmedPrice && Boolean(estimates);
   const productHref = getProductHref(product.slug);
 
   return (
@@ -48,10 +61,14 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         <Link href={productHref} className="product-card-name"><LocaleText>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
-            <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : 'Fiyat'}</LocaleText></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : !price ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <><LocalizedPrice value={price.toNumber()} currency="EUR" />{product.unit !== 'adet' && <> / <span data-no-translate>{product.unit}</span></>}</>}</div>
+            <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText></span>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <><LocalizedPrice value={displayPrice.toNumber()} currency="EUR" />{(isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit) !== 'adet' && <> / <span data-no-translate>{isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit}</span></>}</> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
+            {confirmedPrice && estimates && (
+              <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" />{estimates.displayUnit && estimates.displayUnit !== 'adet' && <> / <span data-no-translate>{estimates.displayUnit}</span></>}</p>
+            )}
+            {isEstimateOnly && <p className="product-card-estimate-note"><LocaleText>Satın alma kapalı</LocaleText></p>}
           </div>
-          {!isQuoteOnly && (isDevelopmentSample || isCartUnitSupported(product.unit)) && (
+          {!isQuoteOnly && !isEstimateOnly && (isDevelopmentSample || isCartUnitSupported(product.unit)) && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
               <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
             </span>
@@ -68,6 +85,10 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         ) : product.variants.length > 0 ? (
           <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Seçenekleri Gör</LocaleText>
+          </Link>
+        ) : isEstimateOnly ? (
+          <Link href={productHref} className="product-card-action">
+            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>
         ) : !isCartUnitSupported(product.unit) ? (
           <Link href={productHref} className="product-card-action">

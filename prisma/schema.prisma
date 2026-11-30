@@ -229,6 +229,8 @@ model Product {
   description         String?
   regularPrice        Float
   eurSalePrice        Decimal?            @db.Decimal(12, 2)
+  eurPriceEstimate    Decimal?            @db.Decimal(12, 2)
+  eurPriceEstimateMetadata Json?
   currencyCode        CurrencyCode        @default(TRY)
   pricingMode         PricingMode         @default(FIXED)
   unit                String              @default("adet")
@@ -380,6 +382,8 @@ model ProductVariant {
   price     Float?
   salePrice Float?
   eurSalePrice Decimal? @db.Decimal(12, 2)
+  eurPriceEstimate Decimal? @db.Decimal(12, 2)
+  eurPriceEstimateMetadata Json?
   stock     Int        @default(0)
   isActive  Boolean    @default(true)
   sortOrder Int        @default(0)

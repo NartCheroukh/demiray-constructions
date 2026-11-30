@@ -2,6 +2,12 @@ import { Prisma } from '@prisma/client';
 
 type PriceProduct = { id?: string; unit?: string; currencyCode: string; pricingMode: string; eurSalePrice?: Prisma.Decimal | null; regularPrice?: number; salePrice?: number | null };
 type PriceVariant = { id?: string; eurSalePrice?: Prisma.Decimal | null; price?: number | null; salePrice?: number | null };
+type PriceEstimateFields = { eurPriceEstimate?: Prisma.Decimal | null; eurPriceEstimateMetadata?: Prisma.JsonValue | null };
+
+export type EurPriceEstimate = {
+  amount: Prisma.Decimal;
+  displayUnit: string | null;
+};
 
 // Only this product, variant, unit and price were explicitly confirmed together.
 export const confirmedRebarPrice = {
@@ -30,4 +36,23 @@ export function hasEurSalePrice(product: PriceProduct) {
   if (product.pricingMode !== 'FIXED') return false;
   if (product.eurSalePrice) return product.eurSalePrice.gt(0);
   return product.currencyCode === 'EUR' && (product.regularPrice === undefined || getEurSalePrice(product) !== null);
+}
+
+function getEstimateDisplayUnit(metadata: Prisma.JsonValue | null | undefined): string | null {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+  const displayUnit = metadata.displayUnit;
+  return typeof displayUnit === 'string' && displayUnit.trim() ? displayUnit.trim() : null;
+}
+
+export function getEurPriceEstimate(
+  product: PriceProduct & PriceEstimateFields,
+  variant?: (PriceVariant & PriceEstimateFields) | null,
+): EurPriceEstimate | null {
+  const target = variant ?? product;
+  const amount = target.eurPriceEstimate;
+  if (!amount || !amount.gt(0)) return null;
+  return {
+    amount,
+    displayUnit: getEstimateDisplayUnit(target.eurPriceEstimateMetadata),
+  };
 }

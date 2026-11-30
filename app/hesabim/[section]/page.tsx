@@ -43,7 +43,7 @@ export default async function CustomerAccountSection(props: { params: Promise<{ 
               include: {
                 brand: true,
                 images: true,
-                variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
+                variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
               },
             },
           },

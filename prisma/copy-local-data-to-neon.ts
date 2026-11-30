@@ -10,7 +10,7 @@
  * Safe to re-run: all writes use upsert on the primary key, so re-running
  * will not create duplicates.
  */
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 const SOURCE_DATABASE_URL = process.env.SOURCE_DATABASE_URL;
 const TARGET_DATABASE_URL = process.env.TARGET_DATABASE_URL;
@@ -24,6 +24,10 @@ if (!SOURCE_DATABASE_URL || !TARGET_DATABASE_URL) {
 
 const source = new PrismaClient({ datasourceUrl: SOURCE_DATABASE_URL });
 const target = new PrismaClient({ datasourceUrl: TARGET_DATABASE_URL });
+
+function toNullableJsonInput(value: Prisma.JsonValue): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  return value === null ? Prisma.DbNull : value;
+}
 
 async function getCounts(client: PrismaClient) {
   const [
@@ -139,13 +143,15 @@ async function main() {
     // 4. Products - depend on Brand/Category.
     const products = await source.product.findMany();
     for (const p of products) {
-      await target.product.upsert({ where: { id: p.id }, create: p, update: p });
+      const data = { ...p, eurPriceEstimateMetadata: toNullableJsonInput(p.eurPriceEstimateMetadata) };
+      await target.product.upsert({ where: { id: p.id }, create: data, update: data });
     }
 
     // 5. Product variants - depend on Product.
     const variants = await source.productVariant.findMany();
     for (const v of variants) {
-      await target.productVariant.upsert({ where: { id: v.id }, create: v, update: v });
+      const data = { ...v, eurPriceEstimateMetadata: toNullableJsonInput(v.eurPriceEstimateMetadata) };
+      await target.productVariant.upsert({ where: { id: v.id }, create: data, update: data });
     }
 
     // 6. Product attributes - depend on Product.

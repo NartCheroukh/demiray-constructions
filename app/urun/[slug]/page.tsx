@@ -15,7 +15,7 @@ import { authOptions } from '@/lib/auth';
 import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
-import { getEurSalePrice } from '@/lib/sale-currency';
+import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 
 export default async function ProductPage(
   props: {
@@ -46,7 +46,7 @@ export default async function ProductPage(
       include: {
         images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
         brand: true,
-        variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
+        variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
       },
       take: 3,
     }),
@@ -66,6 +66,8 @@ export default async function ProductPage(
     sku: variant.sku,
     imageUrl: variant.imageUrl,
     price: getEurSalePrice(product, variant)?.toNumber() ?? null,
+    estimate: getEurPriceEstimate(product, variant)?.amount.toNumber() ?? null,
+    estimateUnit: getEurPriceEstimate(product, variant)?.displayUnit ?? null,
     stock: variant.stock,
   }));
   const requestedVariantId = Array.isArray(searchParams?.variant)
@@ -75,7 +77,10 @@ export default async function ProductPage(
     ?? variants[0]?.id
     ?? '';
   const productPrice = getEurSalePrice(product);
-  const hasAvailablePrice = variants.length ? variants.some((variant) => variant.price !== null) : Boolean(productPrice);
+  const productEstimate = getEurPriceEstimate(product);
+  const hasAvailablePrice = variants.length
+    ? variants.some((variant) => variant.price !== null || variant.estimate !== null)
+    : Boolean(productPrice || productEstimate);
   const contact = contactSettings.phoneContacts.find((item) => item.countryCode === 'TR' && getWhatsAppHref(item))
     ?? contactSettings.phoneContacts.find((item) => getWhatsAppHref(item))
     ?? contactSettings.phoneContacts.find((item) => item.phone.trim());
@@ -119,6 +124,8 @@ export default async function ProductPage(
               sku={product.sku}
               currencyCode="EUR"
               price={productPrice?.toNumber() ?? null}
+              estimate={productEstimate?.amount.toNumber() ?? null}
+              estimateUnit={productEstimate?.displayUnit ?? null}
               stock={product.stockQuantity}
               unit={product.unit}
               isDevelopmentSample={isDevelopmentSample}

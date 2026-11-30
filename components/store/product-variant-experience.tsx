@@ -9,6 +9,8 @@ export type ProductVariantOption = {
   sku: string | null;
   imageUrl: string | null;
   price: number | null;
+  estimate: number | null;
+  estimateUnit: string | null;
   stock: number;
 };
 

@@ -186,7 +186,7 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
     include: {
       brand: true,
       images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
-      variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true } },
+      variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
     },
   });
   const products = orderedIds.flatMap((id) => loaded.filter((product) => product.id === id));
