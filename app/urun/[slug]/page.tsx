@@ -25,8 +25,8 @@ export default async function ProductPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const product = await prisma.product.findUnique({
-    where: { slug: decodeSlugSegment(params.slug) },
+  const product = await prisma.product.findFirst({
+    where: { slug: decodeSlugSegment(params.slug), isActive: true },
     include: {
       brand: true,
       category: true,
