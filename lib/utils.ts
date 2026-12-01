@@ -59,3 +59,19 @@ export function slugify(value: string) {
 export function cn(...classes: Array<string | false | undefined | null>) {
   return classes.filter(Boolean).join(' ');
 }
+
+const productNameAbbreviations = new Set([
+  'PVC', 'EPS', 'XPS', 'MDF', 'HDF', 'OSB', 'LED', 'UV', 'HDPE', 'LDPE',
+  'PE', 'PP', 'PPR', 'PPRC', 'ABS', 'PET', 'PU', 'PUR', 'PIR', 'CNC',
+  'DKP', 'NPI', 'NPU', 'IPE', 'IPN', 'HEA', 'HEB', 'HEM', 'DIN', 'ISO', 'TSE', 'CE',
+]);
+
+export function formatProductName(name: string, locale: Locale = 'tr'): string {
+  const cased = name.replace(/[\p{L}\p{N}]+/gu, (word) => {
+    const abbreviation = word.toLocaleUpperCase('en');
+    if (productNameAbbreviations.has(abbreviation)) return abbreviation;
+    if (/\p{L}/u.test(word) && /\p{N}/u.test(word)) return word;
+    return word.toLocaleLowerCase(locale);
+  });
+  return cased.replace(/\p{L}/u, (letter) => letter.toLocaleUpperCase(locale));
+}

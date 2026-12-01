@@ -44,7 +44,7 @@ export default async function CartPage() {
                     <ResilientImage src={image?.url ?? '/product-image-placeholder-dark.svg'} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={image?.altText ?? item.product.name} fill sizes="96px" />
                   </Link>
                   <div className="customer-cart-product">
-                    <Link href={getProductHref(item.product.slug)}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
+                    <Link href={getProductHref(item.product.slug)}><strong><LocaleText productName>{item.product.name}</LocaleText></strong></Link>
                     <small>
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
                       SKU: <span data-no-translate>{itemSku}</span> · {!canOrderUnit ? <LocaleText>Birim veya stok doğrulanmalı</LocaleText> : availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}

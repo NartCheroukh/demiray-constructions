@@ -94,7 +94,7 @@ export default async function ProductPage(
         {categoryPath?.map((category, index) => (
           <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(categoryPath.slice(0, index + 1))}><LocaleText>{category.name}</LocaleText></Link></span>
         ))}
-        <strong><LocaleText>{product.name}</LocaleText></strong>
+        <strong><LocaleText productName>{product.name}</LocaleText></strong>
       </div>
 
       <ProductVariantProvider variants={variants} initialVariantId={initialVariantId}>
@@ -107,7 +107,7 @@ export default async function ProductPage(
 
           <section className="product-information">
           <p className="detail-category"><LocaleText>{product.category?.name ?? 'İnşaat Malzemeleri'}</LocaleText></p>
-          <h1><LocaleText>{product.name}</LocaleText></h1>
+          <h1><LocaleText productName>{product.name}</LocaleText></h1>
           <p className="detail-brand"><LocaleText>Marka:</LocaleText> <strong>{isDevelopmentSample ? <LocaleText>Bilgi bekleniyor</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</strong><span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
           {!isDevelopmentSample && !hasAvailablePrice ? (
@@ -143,7 +143,7 @@ export default async function ProductPage(
           </div>
           {product.attributes.length > 0 && (
             <div className="product-specifications">
-              <h2><LocaleText>{product.name}</LocaleText> <LocaleText>Özellikleri</LocaleText></h2>
+              <h2><LocaleText productName>{product.name}</LocaleText> <LocaleText>Özellikleri</LocaleText></h2>
               <table>
                 <tbody>
                   {product.attributes.map((attribute) => (

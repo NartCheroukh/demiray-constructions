@@ -59,7 +59,7 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
         />
       </Link>
       <div className="product-card-body">
-        <Link href={productHref} className="product-card-name"><LocaleText>{product.name}</LocaleText></Link>
+        <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText></span>

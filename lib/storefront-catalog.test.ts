@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getBuiltinTranslations, getLocaleDirection, supportedLocales } from './i18n';
-import { formatPrice, formatPriceParts } from './utils';
+import { formatPrice, formatPriceParts, formatProductName } from './utils';
 
 const catalogCopy = [
   'Alt kategorileri aç veya kapat',
@@ -53,4 +53,13 @@ test('price superscript parts split only the decimal fraction', () => {
 test('Arabic storefront direction remains right-to-left', () => {
   assert.equal(getLocaleDirection('ar'), 'rtl');
   assert.equal(getLocaleDirection('en'), 'ltr');
+});
+
+test('product names use Turkish sentence case while preserving technical abbreviations and model codes', () => {
+  assert.equal(formatProductName('İNŞAAT DEMİRİ'), 'İnşaat demiri');
+  assert.equal(formatProductName('ısı YALITIM LEVHASI'), 'Isı yalıtım levhası');
+  assert.equal(formatProductName('PVC BORU VE EPS / XPS LEVHA'), 'PVC boru ve EPS / XPS levha');
+  assert.equal(formatProductName('NERVÜRLÜ DEMİR B500C 12 MM'), 'Nervürlü demir B500C 12 mm');
+  assert.equal(formatProductName(''), '');
+  assert.equal(formatProductName('INSULATION BOARD', 'en'), 'Insulation board');
 });
