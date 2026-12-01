@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getInternationalPhone, getPhoneHref, getWhatsAppHref } from './contact-links';
+import { getInternationalPhone, getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from './contact-links';
 
 test('phone links normalize local and international contact settings', () => {
   const turkey = { label: 'Türkiye', phone: '0212 000 00 01', countryCode: 'TR', whatsappEnabled: true };
@@ -17,4 +17,21 @@ test('WhatsApp is hidden for disabled, invalid, or ambiguous local numbers', () 
   assert.equal(getWhatsAppHref(contact), null);
   assert.equal(getWhatsAppHref({ ...contact, whatsappEnabled: true, countryCode: null }), null);
   assert.equal(getWhatsAppHref({ ...contact, whatsappEnabled: true, phone: 'invalid' }), null);
+});
+
+test('phone contacts follow the requested regional display order', () => {
+  const contacts = [
+    { countryCode: 'TR', phone: '1' },
+    { countryCode: 'FR', phone: '2' },
+    { countryCode: 'SY', phone: '3' },
+    { countryCode: 'BA', phone: '4' },
+    { countryCode: 'SA', phone: '5' },
+    { countryCode: 'US', phone: '6' },
+    { countryCode: 'RO', phone: '7' },
+  ];
+
+  assert.deepEqual(
+    sortPhoneContactsByRegion(contacts).map((contact) => contact.countryCode),
+    ['BA', 'RO', 'SY', 'SA', 'FR', 'US', 'TR'],
+  );
 });

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { getSiteContactSettings } from '@/lib/site-settings';
-import { getPhoneHref, getWhatsAppHref } from '@/lib/contact-links';
+import { getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
 
 export default async function Footer() {
@@ -43,7 +43,7 @@ export default async function Footer() {
             <h2><LocaleText>İletişim</LocaleText></h2>
             <ul>
               {settings.offices.map((office, index) => <li key={`office-${index}`}><MapPin size={13} /><span><LocaleText>{office.name}</LocaleText>: {office.address}</span></li>)}
-              {settings.phoneContacts.map((contact, index) => {
+              {sortPhoneContactsByRegion(settings.phoneContacts).map((contact, index) => {
                 if (!contact.phone) return null;
                 const whatsappHref = getWhatsAppHref(contact);
                 return (

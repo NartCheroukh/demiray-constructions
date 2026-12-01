@@ -7,7 +7,7 @@ import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import CountryOutline from '@/components/store/country-outline';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
-import { getPhoneHref, getWhatsAppHref } from '@/lib/contact-links';
+import { getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
 import heroScene from '@/public/images/home/hero-construction.webp';
 import LiquidGlass from '@/components/store/liquid-glass';
@@ -112,13 +112,7 @@ export default async function HomePage() {
     { icon: Truck, title: 'Kapınıza Ulaştıralım', detail: 'Teslimat ayrıntılarını sizinle birlikte belirleyelim.' },
   ];
   const contactCards = [
-    ...[...contactSettings.phoneContacts]
-      .sort((left, right) => {
-        const displayOrder: Record<string, number> = { FR: 0, US: 1, TR: 2, BA: 3, RO: 4, SY: 5, SA: 6 };
-        const leftRank = displayOrder[left.countryCode ?? ''] ?? 3;
-        const rightRank = displayOrder[right.countryCode ?? ''] ?? 3;
-        return leftRank - rightRank;
-      })
+    ...sortPhoneContactsByRegion(contactSettings.phoneContacts)
       .flatMap((contact, index) => contact.phone ? [{
         key: `phone-${index}`,
         label: contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),

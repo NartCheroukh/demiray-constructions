@@ -41,3 +41,25 @@ export function getWhatsAppHref(contact: PhoneContact): string | null {
   const phone = getInternationalPhone(contact);
   return phone ? `https://wa.me/${phone}` : null;
 }
+
+export function sortPhoneContactsByRegion<T extends Pick<PhoneContact, 'countryCode'>>(contacts: readonly T[]): T[] {
+  const displayOrder: Record<string, number> = {
+    BA: 0,
+    RO: 1,
+    SY: 2,
+    SA: 3,
+    FR: 4,
+    US: 5,
+    TR: 6,
+  };
+
+  return [...contacts].sort((left, right) => {
+    const leftRank = left.countryCode ? displayOrder[left.countryCode] : undefined;
+    const rightRank = right.countryCode ? displayOrder[right.countryCode] : undefined;
+
+    if (leftRank !== undefined && rightRank !== undefined) return leftRank - rightRank;
+    if (leftRank !== undefined) return -1;
+    if (rightRank !== undefined) return 1;
+    return 0;
+  });
+}
