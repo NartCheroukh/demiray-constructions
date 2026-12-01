@@ -40,7 +40,6 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
   const isQuoteOnly = !isDevelopmentSample && !confirmedPrice && !estimates;
   const isEstimateOnly = !isDevelopmentSample && !confirmedPrice && Boolean(estimates);
   const displayUnit = (isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit).toLocaleLowerCase('tr-TR');
-  const estimateUnit = estimates?.displayUnit?.toLocaleLowerCase('tr-TR');
   const productHref = getProductHref(product.slug);
 
   return (
@@ -62,12 +61,9 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
         <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
-            <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText> / <span data-no-translate>{displayUnit}</span></span>
+            <span className="product-card-price-label"><LocaleText>Fiyat</LocaleText> / <span data-no-translate>{displayUnit}</span></span>
             <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <LocalizedPrice value={displayPrice.toNumber()} currency="EUR" /> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
-            {confirmedPrice && estimates && (
-              <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText> / <span data-no-translate>{estimateUnit ?? product.unit.toLocaleLowerCase('tr-TR')}</span>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" /></p>
-            )}
-            {isEstimateOnly && <p className="product-card-estimate-note"><LocaleText>Satın alma kapalı</LocaleText></p>}
+            {isEstimateOnly && <p className="product-card-estimate-note"><LocaleText>Bilgilendirme amaçlı; satın alma kapalı.</LocaleText></p>}
           </div>
           <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
             <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>

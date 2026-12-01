@@ -69,10 +69,10 @@ export default function ProductPurchase({
   return (
     <>
       <div className="purchase-price">
-        <span>{translate(isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat')} / <span className="purchase-price-unit" data-no-translate>{displayedUnit}</span></span>
+        <span>{translate('Fiyat')} / <span className="purchase-price-unit" data-no-translate>{displayedUnit}</span></span>
         <div><strong>{displayedPrice !== null ? <LocalizedPrice value={displayedPrice} currency={currencyCode} /> : displayedEstimate !== null ? <LocalizedPrice value={displayedEstimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong></div>
       </div>
-      {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Bu tahmini fiyat bilgilendirme amaçlıdır; doğrulanmış satış fiyatı değildir. Satın alma kapalıdır.')}</p>}
+      {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Bu fiyat bilgilendirme amaçlıdır; doğrulanmış satış fiyatı değildir. Satın alma kapalıdır.')}</p>}
       {hasVariants && (
         <p className="selected-variant-sku">
           {translate('Seçili varyant:')} <strong data-no-translate>{selectedVariant ? variantName(selectedVariant) : '—'}</strong>
@@ -100,7 +100,7 @@ export default function ProductPurchase({
               <span className="variant-price">
                 <small data-no-translate>{variant.sku ?? sku}</small>
                 <strong>{variant.price !== null ? <LocalizedPrice value={variant.price} currency={currencyCode} /> : variant.estimate !== null ? <LocalizedPrice value={variant.estimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong>
-                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Tahmini fiyat')}{variant.estimateUnit && variant.estimateUnit.toLocaleLowerCase('tr-TR') !== 'adet' ? ` / ${translate(variant.estimateUnit.toLocaleLowerCase('tr-TR'))}` : ''}</span>}
+                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Bilgilendirme amaçlı; satın alma kapalı.')}{variant.estimateUnit ? <> / <span data-no-translate>{variant.estimateUnit.toLocaleLowerCase('tr-TR')}</span></> : null}</span>}
               </span>
             </button>
           ))}
