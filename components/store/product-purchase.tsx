@@ -53,7 +53,7 @@ export default function ProductPurchase({
   const displayedEstimate = hasVariants ? selectedVariant?.estimate ?? null : estimate;
   const displayedEstimateUnit = hasVariants ? selectedVariant?.estimateUnit ?? null : estimateUnit;
   const isEstimateOnly = displayedPrice === null && displayedEstimate !== null;
-  const displayedUnit = isEstimateOnly ? displayedEstimateUnit ?? unit : unit;
+  const displayedUnit = (isEstimateOnly ? displayedEstimateUnit ?? unit : unit).toLocaleLowerCase('tr-TR');
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
   const canOrderUnit = isStockUnitCompatible(unit, stockUnit);
   const variantName = (variant: ProductVariantOption) => (
@@ -79,8 +79,8 @@ export default function ProductPurchase({
           {' · '}SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong>
         </p>
       )}
-      {!isEstimateOnly && <p className={canOrderUnit && availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
-        <span className="detail-stock-indicator" aria-hidden="true" /> {!canOrderUnit ? translate('Stok birimi doğrulanıyor') : hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate(unit)}</> : translate('Stokta Yok')}
+      {(!hasVariants || selectedVariant) && <p className={availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
+        <span className="detail-stock-indicator" aria-hidden="true" /> {translate(availableStock > 0 ? 'Stokta' : 'Tükendi')}
       </p>}
 
       {hasVariants && (
@@ -100,7 +100,7 @@ export default function ProductPurchase({
               <span className="variant-price">
                 <small data-no-translate>{variant.sku ?? sku}</small>
                 <strong>{variant.price !== null ? <LocalizedPrice value={variant.price} currency={currencyCode} /> : variant.estimate !== null ? <LocalizedPrice value={variant.estimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong>
-                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Tahmini fiyat')}{variant.estimateUnit && variant.estimateUnit !== 'adet' ? ` / ${translate(variant.estimateUnit)}` : ''}</span>}
+                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Tahmini fiyat')}{variant.estimateUnit && variant.estimateUnit.toLocaleLowerCase('tr-TR') !== 'adet' ? ` / ${translate(variant.estimateUnit.toLocaleLowerCase('tr-TR'))}` : ''}</span>}
               </span>
             </button>
           ))}

@@ -6,7 +6,7 @@ import ResilientImage from '@/components/store/resilient-image';
 import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
-import { isCartUnitSupported, isStockUnitCompatible } from '@/lib/sale-unit';
+import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
 
 type ProductCardData = Prisma.ProductGetPayload<{
@@ -39,6 +39,8 @@ export default function ProductCard({ product, priority = false }: { product: Pr
   const displayPrice = confirmedPrice ?? estimates?.amount ?? null;
   const isQuoteOnly = !isDevelopmentSample && !confirmedPrice && !estimates;
   const isEstimateOnly = !isDevelopmentSample && !confirmedPrice && Boolean(estimates);
+  const displayUnit = (isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit).toLocaleLowerCase('tr-TR');
+  const estimateUnit = estimates?.displayUnit?.toLocaleLowerCase('tr-TR');
   const productHref = getProductHref(product.slug);
 
   return (
@@ -61,17 +63,15 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <><LocalizedPrice value={displayPrice.toNumber()} currency="EUR" />{(isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit) !== 'adet' && <> <span className="product-card-price-unit">/ <span data-no-translate>{isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit}</span></span></>}</> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <><LocalizedPrice value={displayPrice.toNumber()} currency="EUR" />{displayUnit !== 'adet' && <> <span className="product-card-price-unit">/ <span data-no-translate>{displayUnit}</span></span></>}</> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
             {confirmedPrice && estimates && (
-              <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" />{estimates.displayUnit && estimates.displayUnit !== 'adet' && <> / <span data-no-translate>{estimates.displayUnit}</span></>}</p>
+              <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" />{estimateUnit && estimateUnit !== 'adet' && <> / <span data-no-translate>{estimateUnit}</span></>}</p>
             )}
             {isEstimateOnly && <p className="product-card-estimate-note"><LocaleText>Satın alma kapalı</LocaleText></p>}
           </div>
-          {!isQuoteOnly && !isEstimateOnly && (isDevelopmentSample || isCartUnitSupported(product.unit)) && (
-            <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
-              <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : !isStockUnitCompatible(product.unit, product.stockUnit) ? 'Stok doğrulanıyor' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
-            </span>
-          )}
+          <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
+            <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
+          </span>
         </div>
         {product.brand?.name && !isDevelopmentSample && (
           <div className="product-card-brand" data-no-translate>{product.brand.name}</div>
