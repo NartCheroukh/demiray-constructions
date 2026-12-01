@@ -110,6 +110,8 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
     prisma.brand.findMany({ where: { isActive: true, products: { some: { isActive: true } } }, orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true } }),
   ]);
   const categoryTree = buildCategoryTree(categoryRecords).filter((category) => category.children.length > 0);
+  const fineConstructionCategory = categoryTree.find((category) => category.slug === 'ince-iscilik-malzemesi');
+  const detailsOnlyCategoryIds = new Set(fineConstructionCategory ? getCategoryAndDescendantIds(fineConstructionCategory) : []);
   const selectedCategoryRecord = searchParams.kategori
     ? categoryRecords.find((category) => category.slug === searchParams.kategori)
     : null;
@@ -249,7 +251,7 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
           </div>
 
           <div className="product-grid catalog-product-grid">
-            {products.map((product) => <ProductCard key={product.id} product={product} />)}
+            {products.map((product) => <ProductCard key={product.id} product={product} detailsInsteadOfCart={product.categoryId !== null && detailsOnlyCategoryIds.has(product.categoryId)} />)}
             {products.length === 0 && <p className="empty-state"><LocaleText>Filtrelerinize uygun ürün bulunamadı.</LocaleText></p>}
           </div>
         </section>

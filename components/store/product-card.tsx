@@ -17,7 +17,7 @@ type ProductCardData = Prisma.ProductGetPayload<{
   };
 }>;
 
-export default function ProductCard({ product, priority = false }: { product: ProductCardData; priority?: boolean }) {
+export default function ProductCard({ product, priority = false, detailsInsteadOfCart = false }: { product: ProductCardData; priority?: boolean; detailsInsteadOfCart?: boolean }) {
   const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
   const isDevelopmentSample = product.sku.startsWith('DEV-');
   const variantPrices = product.variants.flatMap((variant) => {
@@ -76,7 +76,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         {product.brand?.name && !isDevelopmentSample && (
           <div className="product-card-brand" data-no-translate>{product.brand.name}</div>
         )}
-        {isDevelopmentSample ? (
+        {isDevelopmentSample || detailsInsteadOfCart ? (
           <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>
