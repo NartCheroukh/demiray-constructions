@@ -8,6 +8,7 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
+import { getElectricToolCardBrands } from '@/lib/product-card-brands';
 
 type ProductCardData = Prisma.ProductGetPayload<{
   include: {
@@ -17,7 +18,7 @@ type ProductCardData = Prisma.ProductGetPayload<{
   };
 }>;
 
-export default function ProductCard({ product, priority = false, detailsInsteadOfCart = false }: { product: ProductCardData; priority?: boolean; detailsInsteadOfCart?: boolean }) {
+export default function ProductCard({ product, priority = false, detailsInsteadOfCart = false, electricToolCategoryIds }: { product: ProductCardData; priority?: boolean; detailsInsteadOfCart?: boolean; electricToolCategoryIds?: ReadonlySet<string> }) {
   const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
   const isDevelopmentSample = product.sku.startsWith('DEV-');
   const variantPrices = product.variants.flatMap((variant) => {
@@ -41,6 +42,7 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
   const isEstimateOnly = !isDevelopmentSample && !confirmedPrice && Boolean(estimates);
   const displayUnit = (isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit).toLocaleLowerCase('tr-TR');
   const productHref = getProductHref(product.slug);
+  const electricToolBrands = electricToolCategoryIds ? getElectricToolCardBrands(product, electricToolCategoryIds) : [];
 
   return (
     <article className="product-card">
@@ -59,6 +61,11 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
       </Link>
       <div className="product-card-body">
         <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
+        {electricToolBrands.length > 0 && (
+          <div className="product-card-tool-brands" data-no-translate>
+            {electricToolBrands.map((brand) => <span key={brand}>{brand}</span>)}
+          </div>
+        )}
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>Fiyat</LocaleText> / <span data-no-translate>{displayUnit}</span></span>

@@ -5255,6 +5255,8 @@ html[dir="rtl"] .account-menu-wrap > .account-menu { right: auto; left: 0; }
   overflow-wrap: anywhere;
 }
 .product-card-name:hover { color: #f2dfbd; }
+.product-card-name:has(+ .product-card-tool-brands) { min-height: 0; }
+.product-card-tool-brands { display: flex; flex-direction: column; gap: 1px; color: var(--store-muted); font-size: 10px; line-height: 1.4; }
 .product-card-price-row { align-items: center; gap: 8px; margin-top: 1px; }
 .product-card-price-label { color: var(--store-muted); font-size: 10px; letter-spacing: 0; text-transform: none; }
 .product-card-price { color: var(--store-gold-bright); font-size: 17px; font-weight: 650; line-height: 1.3; }
