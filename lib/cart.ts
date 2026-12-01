@@ -32,9 +32,9 @@ export async function getCartForCurrentVisitor() {
     } else if (userCart && guestCart && guestCart.id !== userCart.id) {
       await prisma.$transaction(async (transaction) => {
         for (const guestItem of guestCart.items) {
-          const existing = await transaction.cartItem.findFirst({ where: { cartId: userCart.id, productId: guestItem.productId, variantId: guestItem.variantId } });
+          const existing = await transaction.cartItem.findFirst({ where: { cartId: userCart.id, productId: guestItem.productId, variantId: guestItem.variantId, unitSnapshot: guestItem.unitSnapshot } });
           if (existing) await transaction.cartItem.update({ where: { id: existing.id }, data: { quantity: existing.quantity + guestItem.quantity } });
-          else await transaction.cartItem.create({ data: { cartId: userCart.id, productId: guestItem.productId, variantId: guestItem.variantId, quantity: guestItem.quantity } });
+          else await transaction.cartItem.create({ data: { cartId: userCart.id, productId: guestItem.productId, variantId: guestItem.variantId, quantity: guestItem.quantity, unitSnapshot: guestItem.unitSnapshot } });
         }
         await transaction.cart.delete({ where: { id: guestCart.id } });
       });

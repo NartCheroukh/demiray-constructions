@@ -9,6 +9,7 @@ import { requireAdmin } from '@/lib/admin-access';
 import { slugify } from '@/lib/utils';
 import { nextSortOrder, normalizeCategoryOrder } from '@/lib/catalog-order';
 import { nextCategorySku, nextCategorySkus } from '@/lib/sku';
+import { isStockUnitCompatible, saleUnitsMatch } from '@/lib/sale-unit';
 
 const productSchema = z.object({
   name: z.string().trim().min(2).max(180),
@@ -201,7 +202,20 @@ async function saveProductInternal(formData: FormData) {
   if (assets.length !== assetIds.length || assets.some((asset) => asset.productId && asset.productId !== id)) throw new ProductInputError('Yüklenen görsellerden biri bulunamadı veya başka ürüne bağlı.');
   const stockDelta = existing ? result.data.stockQuantity - existing.stockQuantity : result.data.stockQuantity;
   const { imageUrl: nextImageUrl, sku: submittedSku, ...productFields } = result.data;
-  const existingVariants = existing ? await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true, sku: true } }) : [];
+  const existingVariants = existing ? await prisma.productVariant.findMany({ where: { productId: existing.id }, select: { id: true, sku: true, stock: true, eurSalePrice: true } }) : [];
+  const unitChanged = Boolean(existing && existing.unit !== result.data.unit && !saleUnitsMatch(existing.unit, result.data.unit));
+  if (existing && unitChanged && (existing.eurSalePrice || existing.currencyCode === 'EUR' || existingVariants.some((variant) => variant.eurSalePrice))) {
+    throw new ProductInputError('Fiyatlı ürünün satış birimi bu formdan değiştirilemez; birim ve fiyat birlikte doğrulanmalıdır.');
+  }
+  const stockUnit = existing
+    ? formData.get('confirmStockUnit') === 'on' ? null : unitChanged ? existing.stockUnit ?? existing.unit : existing.stockUnit
+    : null;
+  const reconcilingStock = Boolean(existing && formData.get('confirmStockUnit') === 'on' &&
+    (unitChanged || !isStockUnitCompatible(existing.unit, existing.stockUnit)));
+  if (existing && stockUnit && !isStockUnitCompatible(result.data.unit, stockUnit) &&
+      (result.data.stockQuantity !== existing.stockQuantity || variantItems.some((item) => item.id && existingVariants.find((variant) => variant.id === item.id)?.stock !== item.stock))) {
+    throw new ProductInputError('Stok birimini doğrulamadan stok miktarlarını değiştiremezsiniz.');
+  }
   const existingVariantIds = new Set(existingVariants.map((variant) => variant.id));
   const existingVariantSkus = new Map(existingVariants.map((variant) => [variant.id, variant.sku]));
   if (variantItems.some((item) => item.id && !existingVariantIds.has(item.id))) throw new ProductInputError('Varyant bu ürüne ait değil.');
@@ -228,6 +242,7 @@ async function saveProductInternal(formData: FormData) {
     if (!sku) throw new ProductInputError('SKU girin veya otomatik kod üretmek için bir kategori seçin.');
     const data = {
       ...productFields,
+      stockUnit,
       sku,
       ...(movedSortOrder === undefined ? {} : { sortOrder: movedSortOrder }),
       slug: result.data.slug || slugify(result.data.name),
@@ -320,7 +335,7 @@ async function saveProductInternal(formData: FormData) {
         data: { productId: product.id },
       });
     }
-    if (stockDelta !== 0) {
+    if (stockDelta !== 0 && !reconcilingStock) {
       await transaction.inventoryMovement.create({
         data: {
           productId: product.id,
@@ -337,7 +352,7 @@ async function saveProductInternal(formData: FormData) {
         action: existing ? 'product_updated' : 'product_created',
         entity: 'Product',
         entityId: product.id,
-        metadata: JSON.stringify({ sku: product.sku, stockDelta, regularPrice: product.regularPrice, salePrice: product.salePrice }),
+        metadata: JSON.stringify({ sku: product.sku, stockDelta, regularPrice: product.regularPrice, salePrice: product.salePrice, stockUnit: product.stockUnit, stockUnitConfirmed: formData.get('confirmStockUnit') === 'on', ...(reconcilingStock ? { previousStock: existing?.stockQuantity, previousStockUnit: existing?.stockUnit ?? existing?.unit, previousVariants: existingVariants.map(({ id, stock }) => ({ id, stock })), newStock: product.stockQuantity, newVariants: variantItems.map(({ id, stock }) => ({ id, stock })), newStockUnit: product.unit } : {}) }),
       },
     });
   });

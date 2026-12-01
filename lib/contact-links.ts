@@ -9,6 +9,7 @@ const callingCodes: Record<string, { code: string; keepLeadingZero?: boolean }> 
   DE: { code: '49' },
   IT: { code: '39', keepLeadingZero: true },
   FR: { code: '33' },
+  US: { code: '1' },
 };
 
 export function getInternationalPhone(contact: Pick<PhoneContact, 'phone' | 'countryCode'>): string | null {

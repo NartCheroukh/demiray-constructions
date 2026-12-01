@@ -12,7 +12,7 @@ import ProductVariantEditor, { type InitialVariant } from '@/components/admin/pr
 
 type EditableProduct = Pick<Product,
   'id' | 'name' | 'slug' | 'sku' | 'barcode' | 'shortDescription' | 'description' |
-  'regularPrice' | 'currencyCode' | 'customsShippingNote' | 'pricingMode' | 'salePrice' | 'costPrice' | 'vatRate' | 'stockQuantity' | 'unit' |
+  'regularPrice' | 'currencyCode' | 'customsShippingNote' | 'pricingMode' | 'salePrice' | 'costPrice' | 'vatRate' | 'stockQuantity' | 'unit' | 'stockUnit' |
   'lowStockThreshold' | 'brandId' | 'categoryId' | 'isActive' | 'isFeatured' |
   'isBestseller' | 'isNew' | 'sortOrder' | 'variantType' | 'seoTitle' | 'seoDescription'
 > & { images?: InitialProductImage[]; variants?: InitialVariant[]; attributes?: Array<{ key: string; value: string }>; imageUrl?: string };
@@ -110,6 +110,7 @@ export default function ProductForm({
       <label>Stok{isDevelopmentSample ? ' (resmi stok)' : ''}<input name="stockQuantity" type="number" min="0" step="1" defaultValue={isDevelopmentSample ? '' : product?.stockQuantity ?? 0} /></label>
       <label>Kritik Stok Eşiği<input name="lowStockThreshold" type="number" min="0" step="1" defaultValue={product?.lowStockThreshold ?? 5} /></label>
       <label>Birim<input name="unit" defaultValue={product?.unit ?? 'adet'} required maxLength={24} /></label>
+      {product && <label className="admin-product-wide"><input name="confirmStockUnit" type="checkbox" /> Ürün ve tüm varyant stoklarının girilen satış birimiyle doğrulandığını onaylıyorum{product.stockUnit ? ' (önceki stok birimi farklı veya doğrulanmamış)' : ''}</label>}
       <div className="admin-product-wide"><span className="admin-form-section-label">VARYANTLAR</span><ProductVariantEditor categoryId={categoryId} productId={product?.id} initialType={product?.variantType} initialVariants={product?.variants} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">GÖRSELLER</span><ProductImageManager initialImages={product?.images?.map((image) => ({ ...image, mediaAssetId: null }))} /></div>
       <div className="admin-product-wide"><span className="admin-form-section-label">AÇIKLAMA</span></div>

@@ -6,7 +6,7 @@ import ResilientImage from '@/components/store/resilient-image';
 import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
-import { isCartUnitSupported } from '@/lib/sale-unit';
+import { isCartUnitSupported, isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
 
 type ProductCardData = Prisma.ProductGetPayload<{
@@ -70,7 +70,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
           </div>
           {!isQuoteOnly && !isEstimateOnly && (isDevelopmentSample || isCartUnitSupported(product.unit)) && (
             <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
-              <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
+              <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : !isStockUnitCompatible(product.unit, product.stockUnit) ? 'Stok doğrulanıyor' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
             </span>
           )}
         </div>
@@ -90,7 +90,7 @@ export default function ProductCard({ product, priority = false }: { product: Pr
           <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>
-        ) : !isCartUnitSupported(product.unit) ? (
+        ) : !isStockUnitCompatible(product.unit, product.stockUnit) ? (
           <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
           </Link>

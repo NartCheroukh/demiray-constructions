@@ -128,6 +128,7 @@ export default async function ProductPage(
               estimateUnit={productEstimate?.displayUnit ?? null}
               stock={product.stockQuantity}
               unit={product.unit}
+              stockUnit={product.stockUnit}
               isDevelopmentSample={isDevelopmentSample}
               variantType={product.variantType ?? 'Ürün Seçeneği'}
               variants={variants}

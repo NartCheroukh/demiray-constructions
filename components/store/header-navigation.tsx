@@ -67,7 +67,7 @@ function getCategoryHref(path: CategoryNode[]) {
   if (
     path.length === 2 &&
     path[0].slug === 'proje-yonetimi' &&
-    ['mimari-tasarim', 'ic-mimari-tasarim'].includes(path[1].slug)
+    ['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi'].includes(path[1].slug)
   ) {
     return `/proje-yonetimi/${encodeURIComponent(path[1].slug)}`;
   }

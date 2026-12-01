@@ -113,7 +113,12 @@ export default async function HomePage() {
   ];
   const contactCards = [
     ...[...contactSettings.phoneContacts]
-      .sort((left, right) => Number(left.countryCode === 'TR') - Number(right.countryCode === 'TR'))
+      .sort((left, right) => {
+        const displayOrder: Record<string, number> = { FR: 0, US: 1, TR: 2, BA: 3, RO: 4, SY: 5, SA: 6 };
+        const leftRank = displayOrder[left.countryCode ?? ''] ?? 3;
+        const rightRank = displayOrder[right.countryCode ?? ''] ?? 3;
+        return leftRank - rightRank;
+      })
       .flatMap((contact, index) => contact.phone ? [{
         key: `phone-${index}`,
         label: contact.label.trim() || (index === 0 ? 'Telefon / WhatsApp' : `Telefon / WhatsApp ${index + 1}`),

@@ -8,17 +8,17 @@ import LocaleText from '@/components/store/locale-text';
 import ResilientImage from '@/components/store/resilient-image';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurSalePrice } from '@/lib/sale-currency';
-import { isCartUnitSupported } from '@/lib/sale-unit';
+import { cartUnitMatches, isStockUnitCompatible } from '@/lib/sale-unit';
 
 export default async function CartPage() {
   const { cart, isCustomer } = await getCartForCurrentVisitor();
   const items = cart?.items ?? [];
   const total = items.reduce((sum, item) => {
-    if (!isCartUnitSupported(item.product.unit) || item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
+    if (!isStockUnitCompatible(item.product.unit, item.product.stockUnit) || !cartUnitMatches(item.product.unit, item.unitSnapshot) || item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
     const price = getEurSalePrice(item.product, item.variant);
     return price ? sum.plus(price.mul(item.quantity)) : sum;
   }, new Prisma.Decimal(0));
-  const hasPricedItems = items.some((item) => isCartUnitSupported(item.product.unit) && item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || item.variant?.isActive) && getEurSalePrice(item.product, item.variant));
+  const hasPricedItems = items.some((item) => isStockUnitCompatible(item.product.unit, item.product.stockUnit) && cartUnitMatches(item.product.unit, item.unitSnapshot) && item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || item.variant?.isActive) && getEurSalePrice(item.product, item.variant));
 
   return (
     <main className="customer-cart-page">
@@ -35,8 +35,8 @@ export default async function CartPage() {
               const stock = item.variant?.stock ?? item.product.stockQuantity;
               const image = item.product.images.find((entry) => entry.isPrimary) ?? item.product.images[0];
               const itemSku = item.variant?.sku ?? item.product.sku;
-              const availableForSale = Boolean(unitPrice) && item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || Boolean(item.variant?.isActive));
-              const canOrderUnit = isCartUnitSupported(item.product.unit);
+              const canOrderUnit = isStockUnitCompatible(item.product.unit, item.product.stockUnit) && cartUnitMatches(item.product.unit, item.unitSnapshot);
+              const availableForSale = Boolean(unitPrice) && canOrderUnit && item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || Boolean(item.variant?.isActive));
 
               return (
                 <article className="customer-cart-item" key={item.id}>
@@ -47,18 +47,18 @@ export default async function CartPage() {
                     <Link href={getProductHref(item.product.slug)}><strong><LocaleText>{item.product.name}</LocaleText></strong></Link>
                     <small>
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
-                      SKU: <span data-no-translate>{itemSku}</span> · {availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
+                      SKU: <span data-no-translate>{itemSku}</span> · {!canOrderUnit ? <LocaleText>Birim veya stok doğrulanmalı</LocaleText> : availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
                     </small>
                     {canOrderUnit && (!item.product.isActive || item.quantity > stock) ? (
                       <span className="cart-stock-warning">
                         <LocaleText>Stok miktarı güncellenmeli</LocaleText> · <LocaleText>mevcut</LocaleText> <span data-no-translate>{stock}</span>
                       </span>
                     ) : null}
-                    {!canOrderUnit && <span className="cart-stock-warning"><LocaleText>Bu satış birimiyle sipariş desteği henüz hazır değil.</LocaleText></span>}
+                    {!canOrderUnit && <span className="cart-stock-warning"><LocaleText>Satış veya stok birimi değişti; ürünü sepetten kaldırıp yeniden kontrol edin.</LocaleText></span>}
                   </div>
                   {canOrderUnit && <form action={updateCartQuantity} className="cart-quantity-form">
                     <input type="hidden" name="id" value={item.id} />
-                    <label><LocaleText>{item.product.unit === 'adet' ? 'Adet' : 'Miktar'}</LocaleText>{item.product.unit !== 'adet' && <> (<span data-no-translate>{item.product.unit}</span>)</>}<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
+                    <label><LocaleText>Miktar</LocaleText> (<span data-no-translate>{item.unitSnapshot ?? 'adet'}</span>)<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
                     <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
                   </form>}
                   <strong className="customer-cart-line-total">{availableForSale && canOrderUnit && unitPrice ? <LocalizedPrice value={unitPrice.mul(item.quantity).toNumber()} currency="EUR" /> : canOrderUnit ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocaleText>Siparişe uygun değil</LocaleText>}</strong>

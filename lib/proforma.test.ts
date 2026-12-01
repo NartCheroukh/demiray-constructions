@@ -12,7 +12,8 @@ import {
   simulateOfflineDemoEmail,
 } from '@/lib/proforma-offline';
 import { isLocalProformaDemoRequest } from '@/lib/proforma-demo-access';
-import type { ProformaDocument } from '@/lib/proforma';
+import { buildOrderDocument, type ProformaDocument } from '@/lib/proforma';
+import type { Prisma } from '@prisma/client';
 
 const offlineDemoInput = {
   customerType: 'CORPORATE',
@@ -65,6 +66,29 @@ test('rejects a discount larger than the item subtotal', () => {
     discountAmount: 10.01,
     shippingAmount: 0,
   }), /İndirim ara toplamı aşamaz/);
+});
+
+test('order proforma uses recorded units without consulting current products', () => {
+  const now = new Date('2026-01-01T10:00:00Z');
+  const order: Prisma.OrderGetPayload<{ include: { user: true; items: true } }> = {
+    id: 'order', orderNumber: 'ORDER-1', userId: null, user: null, status: 'BEKLIYOR',
+    subtotal: 35, currencyCode: 'EUR', discountAmount: 0, taxAmount: 0, shippingAmount: 0, total: 35,
+    paymentMethod: null, notes: null, deliveryAddressJson: null, billingAddressJson: null,
+    customerSnapshotJson: null, createdAt: now, updatedAt: now,
+    items: [
+      { id: 'a', orderId: 'order', productId: 'p1', name: 'Ürün A', sku: 'A', currencyCode: 'EUR', quantity: 2, price: 10, subtotal: 20, variantSnapshot: null, vatRateSnapshot: null, unitSnapshot: 'kg' },
+      { id: 'b', orderId: 'order', productId: 'p2', name: 'Ürün B', sku: 'B', currencyCode: 'EUR', quantity: 3, price: 5, subtotal: 15, variantSnapshot: null, vatRateSnapshot: null, unitSnapshot: null },
+    ],
+  };
+  const snapshot = buildOrderDocument(order, {
+    companyName: 'Demiray', subtitle: '', address: '', phone: '', email: '', taxOffice: '',
+    taxNumber: '', logoPath: '/demiray-logo.svg', footerNote: '',
+  }, 'MANUAL');
+  assert.deepEqual(snapshot.items.map(({ unit, quantity, unitPrice }) => ({ unit, quantity, unitPrice })), [
+    { unit: 'kg', quantity: 2, unitPrice: 10 },
+    { unit: 'adet', quantity: 3, unitPrice: 5 },
+  ]);
+  assert.equal(snapshot.total, 35);
 });
 
 test('demo email adapter simulates locally and live mode fails closed', async () => {

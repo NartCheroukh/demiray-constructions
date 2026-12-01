@@ -8,7 +8,8 @@ const countryCapitals: Record<string, string> = {
   RO: 'Bükreş',
   SA: 'Riyad',
   SY: 'Halep',
-  TR: 'İstanbul',
+  TR: 'Türkiye',
+  US: 'Florida',
 };
 
 export default function CountryOutline({ countryCode }: { countryCode?: string | null }) {

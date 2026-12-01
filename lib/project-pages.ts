@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 
-export const projectPageSlugs = ['mimari-tasarim', 'ic-mimari-tasarim'] as const;
+export const projectPageSlugs = ['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi'] as const;
 export type ProjectPageSlug = (typeof projectPageSlugs)[number];
 export type ProjectPageField =
   | 'title'
@@ -62,7 +62,9 @@ export async function getProjectPages(): Promise<ProjectPageData[]> {
     const requestHeading = values.get(projectPageSettingKey(slug, 'requestHeading'))
       ?? (slug === 'ic-mimari-tasarim'
         ? 'Daire içi isteklerinizi belirtin'
-        : 'ÖLÇÜ KROKİSİ\nİMAR DURUMU\nVAZİYET PLANI');
+        : slug === 'maliyet-yonetimi'
+          ? 'PROJE MALİYETİNİ\nYÖNETELİM'
+          : 'ÖLÇÜ KROKİSİ\nİMAR DURUMU\nVAZİYET PLANI');
     const savedGoldLine = Number(values.get(projectPageSettingKey(slug, 'requestHeadingGoldLine')));
     const defaultGoldLine = slug === 'ic-mimari-tasarim' ? 0 : 1;
     const requestHeadingGoldLine = Number.isInteger(savedGoldLine)

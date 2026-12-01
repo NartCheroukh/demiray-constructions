@@ -7,7 +7,7 @@ import { addToCart } from '@/app/sepet/actions';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import { useProductVariant, type ProductVariantOption } from '@/components/store/product-variant-experience';
 import QuoteRequestForm from '@/components/store/quote-request-form';
-import { isCartUnitSupported } from '@/lib/sale-unit';
+import { isStockUnitCompatible } from '@/lib/sale-unit';
 
 export default function ProductPurchase({
   price,
@@ -21,6 +21,7 @@ export default function ProductPurchase({
   productId,
   isDevelopmentSample = false,
   unit = 'birim',
+  stockUnit = null,
   productName,
   initialName,
   initialEmail,
@@ -36,6 +37,7 @@ export default function ProductPurchase({
   variantType?: string;
   isDevelopmentSample?: boolean;
   unit?: string;
+  stockUnit?: string | null;
   productName: string;
   initialName?: string;
   initialEmail?: string;
@@ -52,7 +54,7 @@ export default function ProductPurchase({
   const isEstimateOnly = displayedPrice === null && displayedEstimate !== null;
   const displayedUnit = isEstimateOnly ? displayedEstimateUnit ?? unit : unit;
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
-  const canOrderUnit = isCartUnitSupported(unit);
+  const canOrderUnit = isStockUnitCompatible(unit, stockUnit);
   const variantName = (variant: ProductVariantOption) => (
     variant.name === variant.sku || variant.name === sku ? variant.name : translate(variant.name)
   );
@@ -76,8 +78,8 @@ export default function ProductPurchase({
           {' · '}SKU: <strong data-no-translate>{selectedVariant?.sku ?? sku}</strong>
         </p>
       )}
-      {canOrderUnit && !isEstimateOnly && <p className={availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
-        <span className="detail-stock-indicator" aria-hidden="true" /> {hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate(unit)}</> : translate('Stokta Yok')}
+      {!isEstimateOnly && <p className={canOrderUnit && availableStock > 0 ? 'detail-stock' : 'detail-stock is-empty'}>
+        <span className="detail-stock-indicator" aria-hidden="true" /> {!canOrderUnit ? translate('Stok birimi doğrulanıyor') : hasVariants && !selectedVariant ? translate('Lütfen seçim yapın') : availableStock > 0 ? <>{translate('Stokta Var')} — <span data-no-translate className="detail-stock-quantity">{availableStock}</span> {translate(unit)}</> : translate('Stokta Yok')}
       </p>}
 
       {hasVariants && (
@@ -118,7 +120,7 @@ export default function ProductPurchase({
           <ShoppingCart size={14} /> {isEstimateOnly ? translate('Satın alma kapalı') : pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
         </button>
       </div>
-      {!canOrderUnit && <p role="status">{translate('Bu satış birimiyle sipariş desteği henüz hazır değil.')}</p>}
+      {!canOrderUnit && <p role="status">{translate('Satış veya stok birimi henüz doğrulanmadı.')}</p>}
       {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
       {hasVariants && selectedVariant && displayedPrice === null && displayedEstimate === null && (
         <QuoteRequestForm productName={productName} variantId={selectedVariant.id} unit={unit} initialName={initialName} initialEmail={initialEmail} />

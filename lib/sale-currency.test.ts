@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Prisma } from '@prisma/client';
 import { confirmedRebarPrice, getEurPriceEstimate, getEurSalePrice, hasEurSalePrice } from './sale-currency';
-import { isCartUnitSupported } from './sale-unit';
+import { cartUnitMatches, isCartUnitSupported, isStockUnitCompatible, saleUnitsMatch } from './sale-unit';
 
 test('only fixed EUR prices are eligible for storefront sale', () => {
   assert.equal(hasEurSalePrice({ currencyCode: 'TRY', pricingMode: 'FIXED' }), false);
@@ -47,15 +47,27 @@ test('only the confirmed 8 mm variant inherits the confirmed EUR per kg price', 
   assert.equal(getEurSalePrice({ ...product, currencyCode: 'EUR' }, { ...variant, price: null })?.toFixed(2), '1.53');
 });
 
-test('non-piece units are not orderable until order units are snapshotted', () => {
-  assert.equal(isCartUnitSupported('kg'), false);
-  assert.equal(isCartUnitSupported(' KG '), false);
+test('supported units preserve the distinction between individual and packaged quantities', () => {
+  assert.equal(isCartUnitSupported('kg'), true);
+  assert.equal(isCartUnitSupported(' KG '), true);
   assert.equal(isCartUnitSupported('adet'), true);
-  assert.equal(isCartUnitSupported('AD'), true);
-  assert.equal(isCartUnitSupported(' ad '), true);
-  assert.equal(isCartUnitSupported('metre'), false);
-  assert.equal(isCartUnitSupported('m²'), false);
-  assert.equal(isCartUnitSupported('paket'), false);
+  assert.equal(isCartUnitSupported('metre'), true);
+  assert.equal(isCartUnitSupported('m²'), true);
+  assert.equal(isCartUnitSupported('paket'), true);
+  assert.equal(isCartUnitSupported('100 M2'), true);
   assert.equal(isCartUnitSupported('top'), false);
   assert.equal(isCartUnitSupported(''), false);
+  assert.equal(isCartUnitSupported('toString'), false);
+  assert.equal(saleUnitsMatch('Kilogram', 'kg'), true);
+  assert.equal(saleUnitsMatch('100 M2', 'm²'), false);
+  assert.equal(saleUnitsMatch('25 kg', 'kg'), false);
+});
+
+test('unverified stock and stale cart units cannot be treated as the current sale unit', () => {
+  assert.equal(isStockUnitCompatible('kg', '__unverified__'), false);
+  assert.equal(isStockUnitCompatible('kg', 'adet'), false);
+  assert.equal(isStockUnitCompatible('kg', null), true);
+  assert.equal(cartUnitMatches('kg', null), false);
+  assert.equal(cartUnitMatches('adet', null), true);
+  assert.equal(cartUnitMatches('KG', 'kilogram'), true);
 });

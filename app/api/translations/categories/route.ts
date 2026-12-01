@@ -16,6 +16,7 @@ const projectCategories = [
   { slug: 'proje-yonetimi', name: 'Proje Yönetimi' },
   { slug: 'mimari-tasarim', name: 'Mimari Tasarım' },
   { slug: 'ic-mimari-tasarim', name: 'İç Mimari Tasarım' },
+  { slug: 'maliyet-yonetimi', name: 'Maliyet Yönetimi' },
 ];
 
 export async function POST(request: Request) {

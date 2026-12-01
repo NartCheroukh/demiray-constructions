@@ -41,6 +41,7 @@ export default async function Header() {
   const expectedChildren = [
     { name: 'Mimari Tasarım', slug: 'mimari-tasarim' },
     { name: 'İç Mimari Tasarım', slug: 'ic-mimari-tasarim' },
+    { name: 'Maliyet Yönetimi', slug: 'maliyet-yonetimi' },
   ];
   projectCategory.name = 'Proje Yönetimi';
   projectCategory.parentId = null;

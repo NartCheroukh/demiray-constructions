@@ -282,7 +282,7 @@ export async function createDemoProforma(rawInput: unknown, actorId: string) {
   return createStoredProforma(snapshot, actorId);
 }
 
-function buildOrderDocument(
+export function buildOrderDocument(
   order: Prisma.OrderGetPayload<{ include: { user: true; items: true } }>,
   company: ProformaCompanySettings,
   creationMode: 'AUTOMATIC' | 'MANUAL',
@@ -303,7 +303,7 @@ function buildOrderDocument(
     sku: item.sku ?? '',
     variant: item.variantSnapshot ?? '',
     quantity: item.quantity,
-    unit: 'adet',
+    unit: item.unitSnapshot ?? 'adet',
     unitPrice: roundMoney(item.price),
     vatRate: item.vatRateSnapshot ?? null,
     subtotal: roundMoney(item.subtotal),

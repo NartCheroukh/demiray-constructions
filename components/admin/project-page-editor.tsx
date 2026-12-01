@@ -10,6 +10,7 @@ import type { ProjectPageData, ProjectPageSlug } from '@/lib/project-pages';
 const labels: Record<ProjectPageSlug, string> = {
   'mimari-tasarim': 'Mimari Tasarım',
   'ic-mimari-tasarim': 'İç Mimari Tasarım',
+  'maliyet-yonetimi': 'Maliyet Yönetimi',
 };
 type Draft = Omit<ProjectPageData, 'slug'>;
 type Drafts = Record<ProjectPageSlug, Draft>;

@@ -20,7 +20,7 @@ const mimeByExtension: Record<string, string[]> = {
 };
 
 export const inquiryFieldsSchema = z.object({
-  categorySlug: z.enum(['mimari-tasarim', 'ic-mimari-tasarim']),
+  categorySlug: z.enum(['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi']),
   name: z.string().trim().min(2).max(80),
   surname: z.string().trim().min(2).max(80),
   phone: z.string().trim().regex(/^[+\d][\d\s().-]{8,22}$/),
@@ -28,7 +28,7 @@ export const inquiryFieldsSchema = z.object({
 });
 
 export const reviewSchema = z.object({
-  categorySlug: z.enum(['mimari-tasarim', 'ic-mimari-tasarim']).optional(),
+  categorySlug: z.enum(['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi']).optional(),
   productId: z.string().min(1).optional(),
   rating: z.number().int().min(1).max(5),
   reviewerName: z.string().trim().max(80).optional(),
@@ -95,5 +95,5 @@ export function allowProjectSubmission(key: string, limit = 5) {
 }
 
 export function isProjectSlug(value: string): value is ProjectPageSlug {
-  return value === 'mimari-tasarim' || value === 'ic-mimari-tasarim';
+  return value === 'mimari-tasarim' || value === 'ic-mimari-tasarim' || value === 'maliyet-yonetimi';
 }
