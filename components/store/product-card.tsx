@@ -62,10 +62,10 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
         <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
-            <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <><LocalizedPrice value={displayPrice.toNumber()} currency="EUR" />{displayUnit !== 'adet' && <> <span className="product-card-price-unit">/ <span data-no-translate>{displayUnit}</span></span></>}</> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
+            <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText> / <span data-no-translate>{displayUnit}</span></span>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <LocalizedPrice value={displayPrice.toNumber()} currency="EUR" /> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
             {confirmedPrice && estimates && (
-              <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" />{estimateUnit && estimateUnit !== 'adet' && <> / <span data-no-translate>{estimateUnit}</span></>}</p>
+              <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText> / <span data-no-translate>{estimateUnit ?? product.unit.toLocaleLowerCase('tr-TR')}</span>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" /></p>
             )}
             {isEstimateOnly && <p className="product-card-estimate-note"><LocaleText>Satın alma kapalı</LocaleText></p>}
           </div>

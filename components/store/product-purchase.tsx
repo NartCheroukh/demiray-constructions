@@ -69,8 +69,8 @@ export default function ProductPurchase({
   return (
     <>
       <div className="purchase-price">
-        <span>{translate(isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat')}</span>
-        <div><strong>{displayedPrice !== null ? <LocalizedPrice value={displayedPrice} currency={currencyCode} /> : displayedEstimate !== null ? <LocalizedPrice value={displayedEstimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong> {displayedPrice !== null || displayedEstimate !== null ? <small>/ {translate(displayedUnit)}</small> : null}</div>
+        <span>{translate(isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat')} / <span className="purchase-price-unit" data-no-translate>{displayedUnit}</span></span>
+        <div><strong>{displayedPrice !== null ? <LocalizedPrice value={displayedPrice} currency={currencyCode} /> : displayedEstimate !== null ? <LocalizedPrice value={displayedEstimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong></div>
       </div>
       {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Bu tahmini fiyat bilgilendirme amaçlıdır; doğrulanmış satış fiyatı değildir. Satın alma kapalıdır.')}</p>}
       {hasVariants && (

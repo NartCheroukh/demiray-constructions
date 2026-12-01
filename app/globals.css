@@ -519,6 +519,7 @@ body { overflow-x: hidden; }
 .purchase-price > span,
 .detail-section-label { color: #66655e; font-size: 7px; letter-spacing: 0.2em; text-transform: uppercase; }
 .purchase-price > div { display: flex; align-items: baseline; gap: 8px; margin-top: 5px; }
+.purchase-price-unit { text-transform: none; }
 .purchase-price strong { color: var(--primary-strong); font-size: 34px; font-weight: 800; line-height: 1.1; }
 .purchase-price small { color: #5a5952; font-size: 8px; }
 .selected-variant-sku { margin: 8px 0 0; color: #85847e; font-size: 9px; }
