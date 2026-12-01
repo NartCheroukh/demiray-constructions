@@ -23,6 +23,29 @@ export function formatPrice(value: number, currency: CurrencyCode = 'TRY', local
   }).format(value);
 }
 
+export function formatPriceParts(value: number, currency: CurrencyCode = 'TRY', locale: Locale = 'tr') {
+  const formatter = new Intl.NumberFormat(numberLocales[locale], {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const parts = formatter.formatToParts(value);
+  const fractionIndex = parts.findIndex((part) => part.type === 'fraction');
+  const decimalIndex = parts.findIndex((part) => part.type === 'decimal');
+
+  if (fractionIndex < 0 || decimalIndex < 0) {
+    return { before: parts.map((part) => part.value).join(''), separator: '', fraction: '', after: '' };
+  }
+
+  return {
+    before: parts.slice(0, decimalIndex).map((part) => part.value).join(''),
+    separator: parts[decimalIndex].value,
+    fraction: parts[fractionIndex].value,
+    after: parts.slice(fractionIndex + 1).map((part) => part.value).join(''),
+  };
+}
+
 export function slugify(value: string) {
   return value
     .toLowerCase()

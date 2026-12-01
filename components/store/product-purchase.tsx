@@ -2,12 +2,13 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import { Minus, Plus, ShoppingCart } from 'lucide-react';
-import { formatPrice, type CurrencyCode } from '@/lib/utils';
+import { type CurrencyCode } from '@/lib/utils';
 import { addToCart } from '@/app/sepet/actions';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import { useProductVariant, type ProductVariantOption } from '@/components/store/product-variant-experience';
 import QuoteRequestForm from '@/components/store/quote-request-form';
 import { isStockUnitCompatible } from '@/lib/sale-unit';
+import LocalizedPrice from '@/components/store/localized-price';
 
 export default function ProductPurchase({
   price,
@@ -42,7 +43,7 @@ export default function ProductPurchase({
   initialName?: string;
   initialEmail?: string;
 }) {
-  const { locale, translate } = useSiteLocale();
+  const { translate } = useSiteLocale();
   const { selectedVariant, selectVariant } = useProductVariant();
   const hasVariants = variants.length > 0;
   const [quantity, setQuantity] = useState(1);
@@ -69,7 +70,7 @@ export default function ProductPurchase({
     <>
       <div className="purchase-price">
         <span>{translate(isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat')}</span>
-        <div><strong>{displayedPrice !== null ? formatPrice(displayedPrice, currencyCode, locale) : displayedEstimate !== null ? formatPrice(displayedEstimate, currencyCode, locale) : translate('Fiyat İçin Teklif Al')}</strong> {displayedPrice !== null || displayedEstimate !== null ? <small>/ {translate(displayedUnit)}</small> : null}</div>
+        <div><strong>{displayedPrice !== null ? <LocalizedPrice value={displayedPrice} currency={currencyCode} /> : displayedEstimate !== null ? <LocalizedPrice value={displayedEstimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong> {displayedPrice !== null || displayedEstimate !== null ? <small>/ {translate(displayedUnit)}</small> : null}</div>
       </div>
       {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Bu tahmini fiyat bilgilendirme amaçlıdır; doğrulanmış satış fiyatı değildir. Satın alma kapalıdır.')}</p>}
       {hasVariants && (
@@ -98,7 +99,7 @@ export default function ProductPurchase({
               <span className="variant-name"><span data-no-translate>{variantName(variant)}</span>{canOrderUnit && variant.stock < 1 ? ` ${translate('(Stokta yok)')}` : ''}</span>
               <span className="variant-price">
                 <small data-no-translate>{variant.sku ?? sku}</small>
-                <strong>{variant.price !== null ? formatPrice(variant.price, currencyCode, locale) : variant.estimate !== null ? formatPrice(variant.estimate, currencyCode, locale) : translate('Fiyat İçin Teklif Al')}</strong>
+                <strong>{variant.price !== null ? <LocalizedPrice value={variant.price} currency={currencyCode} /> : variant.estimate !== null ? <LocalizedPrice value={variant.estimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong>
                 {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Tahmini fiyat')}{variant.estimateUnit && variant.estimateUnit !== 'adet' ? ` / ${translate(variant.estimateUnit)}` : ''}</span>}
               </span>
             </button>

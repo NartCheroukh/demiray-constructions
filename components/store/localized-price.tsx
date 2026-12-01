@@ -1,7 +1,7 @@
 'use client';
 
 import { useSiteLocale } from '@/components/store/site-locale-provider';
-import { formatPrice, type CurrencyCode } from '@/lib/utils';
+import { formatPriceParts, type CurrencyCode } from '@/lib/utils';
 
 export default function LocalizedPrice({
   value,
@@ -13,5 +13,14 @@ export default function LocalizedPrice({
   className?: string;
 }) {
   const { locale } = useSiteLocale();
-  return <span className={className} dir="ltr" data-no-translate>{formatPrice(value, currency, locale)}</span>;
+  const priceParts = formatPriceParts(value, currency, locale);
+  return (
+    <span className={`localized-price${className ? ` ${className}` : ''}`} dir="ltr" data-no-translate>
+      {priceParts.before}
+      {priceParts.fraction && (
+        <span className="localized-price-decimal">{priceParts.separator}{priceParts.fraction}</span>
+      )}
+      {priceParts.after}
+    </span>
+  );
 }

@@ -57,12 +57,11 @@ export default function ProductCard({ product, priority = false }: { product: Pr
         />
       </Link>
       <div className="product-card-body">
-        <div className="product-card-brand">{isDevelopmentSample ? <LocaleText>GELİŞTİRME ÖRNEĞİ</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</div>
         <Link href={productHref} className="product-card-name"><LocaleText>{product.name}</LocaleText></Link>
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>{isDevelopmentSample ? 'Resmi fiyat' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <><LocalizedPrice value={displayPrice.toNumber()} currency="EUR" />{(isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit) !== 'adet' && <> / <span data-no-translate>{isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit}</span></>}</> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
+            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <><LocalizedPrice value={displayPrice.toNumber()} currency="EUR" />{(isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit) !== 'adet' && <> <span className="product-card-price-unit">/ <span data-no-translate>{isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit}</span></span></>}</> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
             {confirmedPrice && estimates && (
               <p className="product-card-estimate"><LocaleText>Tahmini fiyat</LocaleText>: <LocalizedPrice value={estimates.amount.toNumber()} currency="EUR" />{estimates.displayUnit && estimates.displayUnit !== 'adet' && <> / <span data-no-translate>{estimates.displayUnit}</span></>}</p>
             )}
@@ -74,6 +73,9 @@ export default function ProductCard({ product, priority = false }: { product: Pr
             </span>
           )}
         </div>
+        {product.brand?.name && !isDevelopmentSample && (
+          <div className="product-card-brand" data-no-translate>{product.brand.name}</div>
+        )}
         {isDevelopmentSample ? (
           <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>

@@ -8,7 +8,7 @@ const countryCapitals: Record<string, string> = {
   RO: 'Bükreş',
   SA: 'Riyad',
   SY: 'Halep',
-  TR: 'Türkiye',
+  TR: 'İstanbul',
   US: 'Florida',
 };
 
