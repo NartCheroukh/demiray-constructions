@@ -8,7 +8,7 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
-import { getElectricToolCardBrands } from '@/lib/product-card-brands';
+import { getElectricToolCardBrands, getFlooringCardBrands } from '@/lib/product-card-brands';
 
 type ProductCardData = Prisma.ProductGetPayload<{
   include: {
@@ -43,6 +43,7 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
   const displayUnit = (isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit).toLocaleLowerCase('tr-TR');
   const productHref = getProductHref(product.slug);
   const electricToolBrands = electricToolCategoryIds ? getElectricToolCardBrands(product, electricToolCategoryIds) : [];
+  const flooringBrands = getFlooringCardBrands(product);
 
   return (
     <article className="product-card">
@@ -64,6 +65,11 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
         {electricToolBrands.length > 0 && (
           <div className="product-card-tool-brands" data-no-translate>
             {electricToolBrands.map((brand) => <span key={brand}>{brand}</span>)}
+          </div>
+        )}
+        {flooringBrands.length > 0 && (
+          <div className="product-card-tool-brands" data-no-translate>
+            {flooringBrands.map((brand) => <span key={brand}>{brand}</span>)}
           </div>
         )}
         <div className="product-card-price-row">
