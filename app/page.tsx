@@ -9,7 +9,7 @@ import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import { getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
-import heroScene from '@/public/images/home/hero-construction.webp';
+import heroScene from '@/public/images/home/hero-demiray.webp';
 import LiquidGlass from '@/components/store/liquid-glass';
 import HomeScrollReveal from '@/components/store/home-scroll-reveal';
 import GoldDust from '@/components/gold-dust';
@@ -56,18 +56,22 @@ function ContactCardLabel({ label, countryCode }: { label: string; countryCode: 
   const matchingCountryName = countryNames.find((name) =>
     label.toLocaleLowerCase('tr-TR').endsWith(name.toLocaleLowerCase('tr-TR')),
   );
-  const countryLabel = matchingCountryName ?? (
+  const fallbackCountryLabel =
     countryCode && /^telefon\s*\/\s*whatsapp\s*\/\s*/i.test(label)
       ? label.slice(label.lastIndexOf('/') + 1).trim()
-      : undefined
-  );
+      : undefined;
+  const sourceCountryLabel = matchingCountryName ?? fallbackCountryLabel;
+  if (!sourceCountryLabel) return <span className="contact-card-label">{label}</span>;
 
-  if (!countryLabel) return <span className="contact-card-label">{label}</span>;
+  const countryLabel = countryCode === 'US' ? 'USA' : sourceCountryLabel;
+  const labelPrefix = countryCode === 'US' && fallbackCountryLabel
+    ? label.slice(0, label.lastIndexOf('/') + 1)
+    : label.slice(0, -sourceCountryLabel.length);
 
   return (
     <span className="contact-card-label">
-      <LocaleText>{label.slice(0, -countryLabel.length)}</LocaleText>
-      <span className="contact-card-country">{label.slice(-countryLabel.length)}</span>
+      <LocaleText>{labelPrefix}</LocaleText>
+      <span className="contact-card-country">{countryLabel}</span>
     </span>
   );
 }
