@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import ProductCard from '../components/store/product-card';
+import SiteLocaleProvider from '../components/store/site-locale-provider';
+import { getFlooringCardBrands } from './product-card-brands';
+
+const product: ComponentProps<typeof ProductCard>['product'] = {
+  id: 'layout-test',
+  name: 'Layout validation product',
+  slug: 'layout-validation-product',
+  sku: 'LAYOUT-001',
+  unit: 'adet',
+  stockUnit: 'adet',
+  stockQuantity: 10,
+  categoryId: null,
+  isActive: true,
+  currencyCode: 'EUR',
+  pricingMode: 'FIXED',
+  regularPrice: 10,
+  salePrice: null,
+  eurSalePrice: null,
+  eurPriceEstimate: null,
+  eurPriceEstimateMetadata: null,
+  sortOrder: 0,
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+  brand: null,
+  images: [],
+  variants: [],
+};
+
+function renderCard(value: typeof product) {
+  const props: ComponentProps<typeof SiteLocaleProvider> = {
+    initialLocale: 'tr',
+    initialTranslations: {},
+    activeLocales: ['tr'],
+    children: createElement(ProductCard, { product: value, detailsInsteadOfCart: true }),
+  };
+  return renderToStaticMarkup(createElement(SiteLocaleProvider, props));
+}
+
+test('renders the complete assigned brand directly below the product name and before pricing', () => {
+  const name = 'Layout validation product with a long name '.repeat(5).trim();
+  const brand = 'Long assigned brand with no truncation '.repeat(6).trim();
+  const html = renderCard({ ...product, name, brand: { name: brand, logo: null, isActive: true } });
+  const namePosition = html.indexOf('class="product-card-name"');
+  const brandPosition = html.indexOf('class="product-card-brands"');
+  const pricePosition = html.indexOf('class="product-card-price-row"');
+  assert.ok(namePosition >= 0 && brandPosition > namePosition && pricePosition > brandPosition);
+  assert.ok(html.includes(brand));
+  assert.equal(html.split(brand).length - 1, 1);
+  assert.ok(html.includes('long name layout validation product'));
+});
+
+test('keeps all eligible supplemental brands in the summary and retains pricing and actions without a brand', () => {
+  const ceramic = { ...product, name: 'Seramik Kaplama' };
+  const brandedHtml = renderCard(ceramic);
+  for (const brand of getFlooringCardBrands(ceramic)) {
+    assert.ok(brandedHtml.indexOf(brand) < brandedHtml.indexOf('class="product-card-price-row"'));
+    assert.ok(brandedHtml.includes(brand));
+  }
+  const unbrandedHtml = renderCard(product);
+  assert.ok(!unbrandedHtml.includes('class="product-card-brands"'));
+  assert.ok(unbrandedHtml.includes('class="product-card-summary"'));
+  assert.ok(unbrandedHtml.includes('class="product-card-price-row"'));
+  assert.ok(unbrandedHtml.includes('class="product-card-action"'));
+});

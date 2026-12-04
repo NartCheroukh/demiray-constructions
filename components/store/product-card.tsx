@@ -94,27 +94,31 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
         />
       </Link>
       <div className="product-card-body">
-        <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
+        <div className="product-card-summary">
+          <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
+          {cardBrands.length > 0 && (
+            <div className="product-card-brands" data-no-translate>
+              {cardBrands.map((brand) => (
+                <span className="product-card-brand" key={brand.name}>
+                  {brand.logo && <ResilientImage src={brand.logo} alt="" width={72} height={28} className="product-card-brand-logo" fallbackSrc="/product-image-placeholder-dark.svg" />}
+                  <span>{brand.name}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>Fiyat</LocaleText> / <span data-no-translate>{displayUnit}</span></span>
             <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <LocalizedPrice value={displayPrice.toNumber()} currency="EUR" /> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
-            {isEstimateOnly && <p className="product-card-estimate-note"><LocaleText>Bilgilendirme amaçlı; satın alma kapalı.</LocaleText></p>}
           </div>
           <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
             <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
           </span>
         </div>
-        {cardBrands.length > 0 && (
-          <div className="product-card-brands" data-no-translate>
-            {cardBrands.map((brand) => (
-              <span className="product-card-brand" key={brand.name}>
-                {brand.logo && <ResilientImage src={brand.logo} alt="" width={72} height={28} className="product-card-brand-logo" fallbackSrc="/product-image-placeholder-dark.svg" />}
-                <span>{brand.name}</span>
-              </span>
-            ))}
-          </div>
-        )}
+        <p className="product-card-estimate-note" aria-hidden={isEstimateOnly ? undefined : true}>
+          {isEstimateOnly && <LocaleText>Bilgilendirme amaçlı; satın alma kapalı.</LocaleText>}
+        </p>
         {isDevelopmentSample || detailsInsteadOfCart ? (
           <Link href={productHref} className="product-card-action">
             <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>

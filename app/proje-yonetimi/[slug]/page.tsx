@@ -12,6 +12,7 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
   const page = (await getProjectPages()).find((item) => item.slug === params.slug);
   if (!page) notFound();
   const uploadLimits = getProjectUploadLimits();
+  const images = page.slug === 'maliyet-yonetimi' ? page.images.slice(0, 1) : page.images;
 
   return (
     <article className="project-page container-shell">
@@ -24,7 +25,7 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
       </header>
       <div className="project-page-content"><LocaleText>{page.intro}</LocaleText></div>
       <div className="project-page-images">
-        {page.images.map((image, index) => (
+        {images.map((image, index) => (
           <figure className="project-page-image" key={index}>
             {image.url
               ? <Image src={image.url} alt={`${page.title} - ${index + 1}`} fill unoptimized sizes="(max-width: 760px) 100vw, 50vw" />
@@ -38,7 +39,7 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
       </section>
       <div className="project-page-content project-page-additional"><LocaleText>{page.additionalContent1}</LocaleText></div>
       <div className="project-page-content project-page-additional"><LocaleText>{page.additionalContent2}</LocaleText></div>
-      <ProjectReviews categorySlug={page.slug} />
+      {page.slug !== 'maliyet-yonetimi' && <ProjectReviews categorySlug={page.slug} />}
       <section className="project-inquiry-section">
         <h2><LocaleText>İletişime Geçin</LocaleText></h2>
         <ProjectInquiryForm categorySlug={page.slug} limits={uploadLimits} />
