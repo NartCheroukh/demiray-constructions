@@ -1,10 +1,16 @@
 import { prisma } from '@/lib/prisma';
+import { createHash } from 'node:crypto';
 import { hashTranslationSource } from '@/lib/deepl';
-import type { Locale, TranslationMap } from '@/lib/i18n';
+import { getBuiltinTranslations, type Locale, type TranslationMap } from '@/lib/i18n';
 
 const cache = new Map<Locale, { expiresAt: number; values: TranslationMap }>();
 const inflight = new Map<Locale, Promise<TranslationMap>>();
 const generations = new Map<Locale, number>();
+const mergedCache = new WeakMap<TranslationMap, { values: TranslationMap; version: string }>();
+// Cross-instance staleness bound for published translation edits; same-instance
+// writes still invalidate immediately via invalidateStoredTranslations.
+const storedTranslationsTtlMs = 30_000;
+const emptyTranslations: TranslationMap = {};
 
 export function invalidateStoredTranslations(locale: Locale) {
   cache.delete(locale);
@@ -31,7 +37,7 @@ export async function getStoredTranslations(locale: Locale): Promise<Translation
         .map(({ source, value }) => [source, value]),
     );
     if ((generations.get(locale) ?? 0) === generation) {
-      cache.set(locale, { values, expiresAt: Date.now() + 5_000 });
+      cache.set(locale, { values, expiresAt: Date.now() + storedTranslationsTtlMs });
     }
     return values;
   })();
@@ -43,4 +49,23 @@ export async function getStoredTranslations(locale: Locale): Promise<Translation
   } finally {
     if (inflight.get(locale) === request) inflight.delete(locale);
   }
+}
+
+// Full translation map served to the storefront: builtin dictionary entries
+// overridden by stored (admin/DeepL) values. The version string changes whenever
+// the stored map is rebuilt with different content, so responses can be ETagged
+// without weakening invalidation.
+export async function getSiteTranslationsWithVersion(locale: Locale): Promise<{ values: TranslationMap; version: string }> {
+  const stored = locale === 'tr' ? emptyTranslations : await getStoredTranslations(locale);
+  const cached = mergedCache.get(stored);
+  if (cached) return cached;
+  const values = { ...getBuiltinTranslations(locale), ...stored };
+  const version = createHash('sha1')
+    .update(locale)
+    .update('\0')
+    .update(JSON.stringify(values))
+    .digest('base64url');
+  const entry = { values, version };
+  mergedCache.set(stored, entry);
+  return entry;
 }

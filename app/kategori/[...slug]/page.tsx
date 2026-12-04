@@ -1,6 +1,6 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import CatalogPage from '@/app/urunler/page';
-import { prisma } from '@/lib/prisma';
+import { getActiveCategoryRecords } from '@/lib/categories-server';
 import {
   buildCategoryTree,
   decodeSlugSegment,
@@ -37,10 +37,7 @@ export default async function CategoryRoute(
     permanentRedirect(`/kategori/is-guvenligi-ekipmanlari${queryString ? `?${queryString}` : ''}`);
   }
 
-  const categories = await prisma.category.findMany({
-    where: { isActive: true },
-    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-  });
+  const categories = await getActiveCategoryRecords();
   const categoryTree = buildCategoryTree(categories);
 
   const requestedSlugs = params.slug.map(decodeSlugSegment);

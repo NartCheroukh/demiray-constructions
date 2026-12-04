@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
-import { supportedLocales } from '@/lib/i18n';
+import { supportedLocales } from '@/lib/i18n-core';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import LiquidGlass from '@/components/store/liquid-glass';
 

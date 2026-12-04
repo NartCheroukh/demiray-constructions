@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import ProductCard from '@/components/store/product-card';
+import ProductCard, { productCardSelect } from '@/components/store/product-card';
 import { updateCustomerProfile, saveCustomerAddress, deleteCustomerAddress, removeFavorite, changeCustomerPassword } from '@/app/hesabim/actions';
 import { requireCustomer } from '@/lib/customer-access';
 import { prisma } from '@/lib/prisma';
@@ -36,16 +36,11 @@ export default async function CustomerAccountSection(props: { params: Promise<{ 
   if (params.section === 'favoriler') {
     const wishlist = await prisma.wishlist.findUnique({
       where: { userId: user.id },
-      include: {
+      select: {
         items: {
-          include: {
-            product: {
-              include: {
-                brand: true,
-                images: true,
-                variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
-              },
-            },
+          select: {
+            id: true,
+            product: { select: productCardSelect },
           },
         },
       },

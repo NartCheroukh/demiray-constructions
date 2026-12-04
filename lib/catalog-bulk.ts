@@ -6,14 +6,46 @@ import { hasBlockingPriceIssue, importSku, ISSUE, normalizeSku } from './catalog
 import { createIdentityIndex, hasApprovedManualPrice, loadMatchApprovals, resolveApprovedIdentity, type IdentityIndex } from './catalog-identity';
 
 type Db = PrismaClient | Prisma.TransactionClient;
+type CatalogVersionRow = {
+  rowId: string;
+  rowVersion: string;
+  productId: string | null;
+  productVersion: string | null;
+  variantId: string | null;
+  variantVersion: string | null;
+};
+type SkuApplyResult = { assigned: number; failure: string | null };
+type SkuSuggestionBatchResult = { assigned: number; remaining: number; failure: string | null };
+type EurApplyStepResult = { applied: number; remaining: number; batchId: string | null; failure: string | null };
+
+export function mapCatalogVersionRows(rows: CatalogVersionRow[]) {
+  const products = new Map<string, string>();
+  const variants = new Map<string, string>();
+  for (const row of rows) {
+    if (row.productId && row.productVersion) products.set(row.productId, row.productVersion);
+    if (row.variantId && row.variantVersion) variants.set(row.variantId, row.variantVersion);
+  }
+  return {
+    products,
+    variants,
+    rows: new Map(rows.map((row) => [row.rowId, row.rowVersion])),
+  };
+}
 
 export async function catalogVersions(db: Db, importId: string) {
-  const [products, variants, rows] = await Promise.all([
-    db.$queryRaw<Array<{ id: string; version: string }>>`SELECT id, xmin::text AS version FROM "Product"`,
-    db.$queryRaw<Array<{ id: string; version: string }>>`SELECT id, xmin::text AS version FROM "ProductVariant"`,
-    db.$queryRaw<Array<{ id: string; version: string }>>`SELECT id, xmin::text AS version FROM "CatalogImportRow" WHERE "importId" = ${importId}`,
-  ]);
-  return { products: new Map(products.map((row) => [row.id, row.version])), variants: new Map(variants.map((row) => [row.id, row.version])), rows: new Map(rows.map((row) => [row.id, row.version])) };
+  const rows = await db.$queryRaw<CatalogVersionRow[]>`
+    SELECT
+      importRow.id AS "rowId",
+      importRow.xmin::text AS "rowVersion",
+      product.id AS "productId",
+      product.xmin::text AS "productVersion",
+      variant.id AS "variantId",
+      variant.xmin::text AS "variantVersion"
+    FROM "CatalogImportRow" AS importRow
+    LEFT JOIN "Product" AS product ON product.id = importRow."matchProductId"
+    LEFT JOIN "ProductVariant" AS variant ON variant.id = importRow."matchVariantId"
+    WHERE importRow."importId" = ${importId}`;
+  return mapCatalogVersionRows(rows);
 }
 
 // Each call does a bounded amount of work so it fits serverless time limits; the UI repeats calls until nothing remains.
@@ -43,7 +75,7 @@ async function approvedChangeVersions(tx: Prisma.TransactionClient, change: Appr
   return versions;
 }
 
-export async function applyApprovedSku(client: PrismaClient, actorId: string, importId: string, change: ApprovedSkuChange, runId: string) {
+export async function applyApprovedSku(client: PrismaClient, actorId: string, importId: string, change: ApprovedSkuChange, runId: string): Promise<SkuApplyResult> {
   try {
     return await client.$transaction(async (tx) => {
       const [rows, products, versions] = await Promise.all([
@@ -60,32 +92,32 @@ export async function applyApprovedSku(client: PrismaClient, actorId: string, im
       const variant = change.variantId ? product?.variants.find((item) => item.id === change.variantId) : null;
       if (!row || !product || (change.variantId && !variant) || row.status !== 'PENDING' ||
         versions.row !== change.rowVersion || versions.product !== change.productVersion ||
-        (variant && versions.variant !== change.variantVersion)) return { assigned: 0, failure: null as string | null };
+        (variant && versions.variant !== change.variantVersion)) return { assigned: 0, failure: null };
       const currentSku = variant ? variant.sku : product.sku;
       const currentEur = (variant ? variant.eurSalePrice : product.eurSalePrice)?.toFixed(2) ?? '';
       if ((currentSku ?? '') !== change.oldSku || currentEur !== change.oldEur ||
         importSku(row.sku) !== change.newSku || row.normalizedSku !== normalizeSku(change.newSku) ||
         !change.newSku || (change.verifyPrice && row.eurPrice?.toFixed(2) !== change.newEur) ||
         !hasVerifiedWorkbookSource(row.source) || (Array.isArray(row.issues) && row.issues.includes(ISSUE.invalidSku))) {
-        return { assigned: 0, failure: null as string | null };
+        return { assigned: 0, failure: null };
       }
       if (rows.some((other) => other.id !== row.id && other.status === 'PENDING' && other.normalizedSku === row.normalizedSku)) {
-        return { assigned: 0, failure: null as string | null };
+        return { assigned: 0, failure: null };
       }
       const competingRows = rows.filter((other) => other.id !== row.id && other.status === 'PENDING' &&
         other.matchProductId === change.productId && other.matchVariantId === change.variantId);
       const approvals = await loadMatchApprovals(tx, [row.id, ...competingRows.map((item) => item.id)]);
       const identities = createIdentityIndex(products);
       const identity = resolveApprovedIdentity(row, identities, approvals.get(row.id));
-      if (!identity || identity.productId !== change.productId || identity.variantId !== change.variantId) return { assigned: 0, failure: null as string | null };
+      if (!identity || identity.productId !== change.productId || identity.variantId !== change.variantId) return { assigned: 0, failure: null };
       if (competingRows.some((other) => {
         const match = resolveApprovedIdentity(other, identities, approvals.get(other.id));
         return match?.productId === change.productId && match.variantId === change.variantId;
-      })) return { assigned: 0, failure: null as string | null };
+      })) return { assigned: 0, failure: null };
       const key = normalizeSku(change.newSku);
       if (products.some((item) => (item.id !== product.id || Boolean(variant)) && normalizeSku(item.sku) === key ||
         item.variants.some((other) => other.id !== variant?.id && other.sku && normalizeSku(other.sku) === key))) {
-        return { assigned: 0, failure: null as string | null };
+        return { assigned: 0, failure: null };
       }
       const claim = await tx.catalogImportRow.updateMany({ where: { id: row.id, updatedAt: row.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)) } });
       if (claim.count !== 1) throw new Error('Excel kaydı başka bir işlemle değiştirildi.');
@@ -114,7 +146,7 @@ export async function applyApprovedSku(client: PrismaClient, actorId: string, im
         metadata: JSON.stringify({ importId, rowId: row.id, productId: product.id, variantId: variant?.id ?? null,
           oldSku: currentSku, newSku: change.newSku, version, rowVersion, via: 'approved_identity', runId }),
       } });
-      return { assigned: 1, failure: null as string | null };
+      return { assigned: 1, failure: null };
     }, SKU_TRANSACTION);
   } catch (error) {
     return { assigned: 0, failure: error instanceof Error ? error.message : 'SKU ataması tamamlanamadı.' };
@@ -139,7 +171,7 @@ export async function previewSafeSkuSuggestions(client: Db, importId: string) {
  * Assigns up to `limit` safe suggestions in one transaction using a handful of set-based statements. Suggestions are
  * re-evaluated against the current catalog inside the transaction, so anything that stopped being safe is skipped.
  */
-export async function applySafeSkuSuggestions(client: PrismaClient, actorId: string, importId: string, limit = SKU_STEP_SIZE, options: { allowed?: Set<string>; expectedSku?: Map<string, string>; expectedNewSku?: Map<string, string>; expectedEur?: Map<string, string>; expectedNewEur?: Map<string, string>; expectedProduct?: Map<string, string>; expectedProductVersion?: Map<string, string>; expectedRowVersion?: Map<string, string>; runId?: string } = {}) {
+export async function applySafeSkuSuggestions(client: PrismaClient, actorId: string, importId: string, limit = SKU_STEP_SIZE, options: { allowed?: Set<string>; expectedSku?: Map<string, string>; expectedNewSku?: Map<string, string>; expectedEur?: Map<string, string>; expectedNewEur?: Map<string, string>; expectedProduct?: Map<string, string>; expectedProductVersion?: Map<string, string>; expectedRowVersion?: Map<string, string>; runId?: string } = {}): Promise<SkuSuggestionBatchResult> {
   try {
     return await client.$transaction(async (tx) => {
       const fresh = await loadSuggestionData(tx, importId);
@@ -160,7 +192,7 @@ export async function applySafeSkuSuggestions(client: PrismaClient, actorId: str
           (!options.expectedNewEur || options.expectedNewEur.get(item.rowId) === (row.eurPrice?.toFixed(2) ?? '')));
       });
       const batch = all.slice(0, limit);
-      if (!batch.length) return { assigned: 0, remaining: 0, failure: null as string | null };
+      if (!batch.length) return { assigned: 0, remaining: 0, failure: null };
       const claimed = await tx.$executeRaw`
         UPDATE "CatalogImportRow" AS r SET "matchProductId" = v.product_id, "updatedAt" = CURRENT_TIMESTAMP
         FROM (VALUES ${Prisma.join(batch.map((item) => Prisma.sql`(${item.rowId}::text, ${item.productId}::text)`))}) AS v(row_id, product_id)
@@ -183,7 +215,7 @@ export async function applySafeSkuSuggestions(client: PrismaClient, actorId: str
         userId: actorId, action: 'catalog_sku_assigned', entity: 'Product', entityId: item.productId,
         metadata: JSON.stringify({ importId, rowId: item.rowId, productId: item.productId, variantId: null, oldSku: item.oldSku, newSku: item.newSku, version: versionById.get(item.productId), rowVersion: rowVersionById.get(item.rowId), via: 'safe_suggestion', runId: options.runId ?? null }),
       })) });
-      return { assigned: batch.length, remaining: all.length - batch.length, failure: null as string | null };
+      return { assigned: batch.length, remaining: all.length - batch.length, failure: null };
     }, SKU_TRANSACTION);
   } catch (error) {
     return { assigned: 0, remaining: -1, failure: error instanceof Error ? error.message : 'SKU ataması tamamlanamadı.' };
@@ -296,16 +328,16 @@ const toInput = (item: ReadyEurRow): EurPriceInput => ({
 });
 
 /** Applies the next bounded group of ready rows; `remaining` is what is still ready afterwards (-1 after a failure). */
-export async function applyReadyEurPrices(client: PrismaClient, actorId: string, importId: string, limit = EUR_STEP_SIZE, options: { allowed?: Set<string>; expectedEur?: Map<string, string>; expectedNewEur?: Map<string, string>; expectedProduct?: Map<string, string>; expectedVariant?: Map<string, string>; expectedNewSku?: Map<string, string>; expectedProductVersion?: Map<string, string>; expectedVariantVersion?: Map<string, string>; expectedRowVersion?: Map<string, string>; runId?: string } = {}) {
+export async function applyReadyEurPrices(client: PrismaClient, actorId: string, importId: string, limit = EUR_STEP_SIZE, options: { allowed?: Set<string>; expectedEur?: Map<string, string>; expectedNewEur?: Map<string, string>; expectedProduct?: Map<string, string>; expectedVariant?: Map<string, string>; expectedNewSku?: Map<string, string>; expectedProductVersion?: Map<string, string>; expectedVariantVersion?: Map<string, string>; expectedRowVersion?: Map<string, string>; runId?: string } = {}): Promise<EurApplyStepResult> {
   const selected = await selectReadyEurRows(client, importId);
   const versions = options.expectedProductVersion ? await catalogVersions(client, importId) : null;
   // Only approved rows, and only while the stored EUR price is still the one the preview showed ('' = none).
   const ready = selected.ready.filter((item) => (!options.allowed || options.allowed.has(item.rowId)) && (!options.expectedEur || options.expectedEur.get(item.rowId) === (item.expectedPrice ?? '')) && (!options.expectedNewEur || options.expectedNewEur.get(item.rowId) === item.price) && (!options.expectedProduct || options.expectedProduct.get(item.rowId) === item.productId) && (!options.expectedVariant || options.expectedVariant.get(item.rowId) === (item.variantId ?? '')) && (!options.expectedNewSku || options.expectedNewSku.get(item.rowId) === item.sku) && (!options.expectedRowVersion || options.expectedRowVersion.get(item.rowId) === versions?.rows.get(item.rowId)) && (!options.expectedProductVersion || options.expectedProductVersion.get(item.rowId) === versions?.products.get(item.productId)) && (!item.variantId || !options.expectedVariantVersion || options.expectedVariantVersion.get(item.rowId) === versions?.variants.get(item.variantId)));
   const step = takeStep(ready, limit);
-  if (!step.length) return { applied: 0, remaining: 0, batchId: null as string | null, failure: null as string | null };
+  if (!step.length) return { applied: 0, remaining: 0, batchId: null, failure: null };
   try {
     const result = await applyEurPrices(client, actorId, step.map((item) => ({ ...toInput(item), expectedProductVersion: options.expectedProductVersion?.get(item.rowId), expectedVariantVersion: item.variantId ? options.expectedVariantVersion?.get(item.rowId) : undefined, expectedRowVersion: options.expectedRowVersion?.get(item.rowId) })), 'EXCEL', { importId, ...(options.runId ? { runId: options.runId } : {}) });
-    return { applied: result.updated, remaining: ready.length - step.length, batchId: result.batchId, failure: null as string | null };
+    return { applied: result.updated, remaining: ready.length - step.length, batchId: result.batchId, failure: null };
   } catch (error) {
     return { applied: 0, remaining: -1, batchId: null as string | null, failure: error instanceof Error ? error.message : 'EUR fiyatları uygulanamadı.' };
   }

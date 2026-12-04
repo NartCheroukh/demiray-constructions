@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 
@@ -100,8 +101,9 @@ function readJsonSetting<T>(value: string, schema: z.ZodType<T>, key: string): T
   return result.data;
 }
 
-export async function getSiteContactSettings(options?: { useDefaultAddress?: boolean }): Promise<SiteContactSettings> {
-  const settings = await prisma.siteSetting.findMany({
+// Deduplicated per request: header, footer and pages all read the same rows.
+const readContactSettingRows = cache(() =>
+  prisma.siteSetting.findMany({
     where: {
       key: {
         in: [
@@ -122,7 +124,12 @@ export async function getSiteContactSettings(options?: { useDefaultAddress?: boo
         ],
       },
     },
-  });
+    select: { key: true, value: true },
+  }),
+);
+
+export async function getSiteContactSettings(options?: { useDefaultAddress?: boolean }): Promise<SiteContactSettings> {
+  const settings = await readContactSettingRows();
   return resolveSiteContactSettings(settings, options);
 }
 

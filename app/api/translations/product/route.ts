@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getBuiltinTranslations, isLocale, type TranslationMap } from '@/lib/i18n';
+import { hashTranslationSource } from '@/lib/deepl';
 import { prisma } from '@/lib/prisma';
 import { translateTextWithDeepLService } from '@/lib/translation-service';
 
@@ -28,17 +29,23 @@ export async function POST(request: Request) {
   if (locale === 'tr') return NextResponse.json({ translations: {}, incomplete: false });
 
   try {
-    const product = await prisma.product.findFirst({
-      where: { slug, isActive: true },
-      select: {
-        name: true, description: true, shortDescription: true, customsShippingNote: true, sku: true, variantType: true,
-        brand: { select: { name: true } },
-        category: { select: { name: true } },
-        attributes: { select: { key: true } },
-        variants: { where: { isActive: true }, select: { name: true, sku: true } },
-      },
-    });
+    const [product, localeSetting] = await Promise.all([
+      prisma.product.findFirst({
+        where: { slug, isActive: true },
+        select: {
+          name: true, description: true, shortDescription: true, customsShippingNote: true, sku: true, variantType: true,
+          brand: { select: { name: true } },
+          category: { select: { name: true } },
+          attributes: { select: { key: true } },
+          variants: { where: { isActive: true }, select: { name: true, sku: true } },
+        },
+      }),
+      prisma.siteLocale.findUnique({ where: { code: locale }, select: { isActive: true } }),
+    ]);
     if (!product) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    if (!localeSetting?.isActive) {
+      return NextResponse.json({ error: 'Bu dil şu anda etkin değil.' }, { status: 404 });
+    }
     const { name: productName, sku } = product;
     const builtin = getBuiltinTranslations(locale);
     const variantSources = [product.variantType, ...product.variants
@@ -54,6 +61,13 @@ export async function POST(request: Request) {
       ...variantSources,
     ].filter((source): source is string => Boolean(source?.trim()))));
     const preserve = [product.sku, product.brand?.name].filter((value): value is string => Boolean(value && value.length <= 200));
+    // One batched read resolves every already-translated source; only missing or
+    // retry-worthy sources go through the per-source translation service.
+    const cachedRows = await prisma.siteTranslation.findMany({
+      where: { locale, source: { in: sources } },
+      select: { source: true, value: true, sourceHash: true, isManual: true, provider: true },
+    });
+    const cachedBySource = new Map(cachedRows.map((row) => [row.source, row]));
     const translations: TranslationMap = {};
     let incomplete = false;
     let nextSource = 0;
@@ -66,6 +80,23 @@ export async function POST(request: Request) {
         }
         const nameIsSku = source === productName && source.trim() === sku.trim()
           && /\s/u.test(source) && !/\d/u.test(source);
+        const cached = cachedBySource.get(source);
+        if (cached) {
+          const hashMatches = cached.sourceHash === hashTranslationSource(source);
+          if (cached.isManual) {
+            if (hashMatches && cached.value.trim()) translations[source] = cached.value;
+            else {
+              incomplete = true;
+              console.warn('Product translation unavailable: manuel çevirinin kaynak sürümü geçerli değil.');
+            }
+            continue;
+          }
+          const needsProductNameRetry = nameIsSku && cached.provider === 'DEEPL' && cached.value === source;
+          if (hashMatches && cached.value.trim() && !needsProductNameRetry) {
+            translations[source] = cached.value;
+            continue;
+          }
+        }
         const termsToPreserve = nameIsSku ? preserve.filter((term) => term !== sku) : preserve;
         const result = await translateTextWithDeepLService(
           { source, locale, preserve: termsToPreserve },

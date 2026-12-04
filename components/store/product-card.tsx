@@ -8,15 +8,42 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
-import { getElectricToolCardBrands, getFlooringCardBrands } from '@/lib/product-card-brands';
+import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, shouldHideProductBrand } from '@/lib/product-card-brands';
 
-type ProductCardData = Prisma.ProductGetPayload<{
-  include: {
-    brand: true;
-    images: true;
-    variants: { where: { isActive: true }; select: { id: true; eurSalePrice: true; price: true; salePrice: true; eurPriceEstimate: true; eurPriceEstimateMetadata: true } };
-  };
-}>;
+type ProductCardData = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
+
+// Shared minimal shape for every storefront product-card query: only the fields
+// the card and its pricing/brand helpers read, and only the primary image.
+export const productCardSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  sku: true,
+  unit: true,
+  stockUnit: true,
+  stockQuantity: true,
+  categoryId: true,
+  isActive: true,
+  currencyCode: true,
+  pricingMode: true,
+  regularPrice: true,
+  salePrice: true,
+  eurSalePrice: true,
+  eurPriceEstimate: true,
+  eurPriceEstimateMetadata: true,
+  sortOrder: true,
+  createdAt: true,
+  brand: { select: { name: true, logo: true, isActive: true } },
+  images: {
+    orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
+    take: 1,
+    select: { url: true, altText: true, isPrimary: true },
+  },
+  variants: {
+    where: { isActive: true },
+    select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true },
+  },
+} satisfies Prisma.ProductSelect;
 
 export default function ProductCard({ product, priority = false, detailsInsteadOfCart = false, electricToolCategoryIds }: { product: ProductCardData; priority?: boolean; detailsInsteadOfCart?: boolean; electricToolCategoryIds?: ReadonlySet<string> }) {
   const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
@@ -44,6 +71,12 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
   const productHref = getProductHref(product.slug);
   const electricToolBrands = electricToolCategoryIds ? getElectricToolCardBrands(product, electricToolCategoryIds) : [];
   const flooringBrands = getFlooringCardBrands(product);
+  const assignedBrand = getProductDisplayBrand(product);
+  const cardBrands = shouldHideProductBrand(product)
+    ? []
+    : assignedBrand
+      ? [assignedBrand]
+      : (electricToolBrands.length ? electricToolBrands : flooringBrands).map((name) => ({ name, logo: null }));
 
   return (
     <article className="product-card">
@@ -62,16 +95,6 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
       </Link>
       <div className="product-card-body">
         <Link href={productHref} className="product-card-name"><LocaleText productName>{product.name}</LocaleText></Link>
-        {electricToolBrands.length > 0 && (
-          <div className="product-card-tool-brands" data-no-translate>
-            {electricToolBrands.map((brand) => <span key={brand}>{brand}</span>)}
-          </div>
-        )}
-        {flooringBrands.length > 0 && (
-          <div className="product-card-tool-brands" data-no-translate>
-            {flooringBrands.map((brand) => <span key={brand}>{brand}</span>)}
-          </div>
-        )}
         <div className="product-card-price-row">
           <div>
             <span className="product-card-price-label"><LocaleText>Fiyat</LocaleText> / <span data-no-translate>{displayUnit}</span></span>
@@ -82,8 +105,15 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
             <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
           </span>
         </div>
-        {product.brand?.name && !isDevelopmentSample && (
-          <div className="product-card-brand" data-no-translate>{product.brand.name}</div>
+        {cardBrands.length > 0 && (
+          <div className="product-card-brands" data-no-translate>
+            {cardBrands.map((brand) => (
+              <span className="product-card-brand" key={brand.name}>
+                {brand.logo && <ResilientImage src={brand.logo} alt="" width={72} height={28} className="product-card-brand-logo" fallbackSrc="/product-image-placeholder-dark.svg" />}
+                <span>{brand.name}</span>
+              </span>
+            ))}
+          </div>
         )}
         {isDevelopmentSample || detailsInsteadOfCart ? (
           <Link href={productHref} className="product-card-action">

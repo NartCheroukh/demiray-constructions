@@ -1,16 +1,19 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { prisma } from '@/lib/prisma';
+import { getActiveCategoryRecords } from '@/lib/categories-server';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import { getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
 
 export default async function Footer() {
-  const [categories, settings] = await Promise.all([
-    prisma.category.findMany({ where: { isActive: true, parentId: null, showInNavigation: true }, orderBy: { sortOrder: 'asc' }, take: 5 }),
+  const [categoryRecords, settings] = await Promise.all([
+    getActiveCategoryRecords(),
     getSiteContactSettings(),
   ]);
+  const categories = categoryRecords
+    .filter((category) => category.parentId === null && category.showInNavigation)
+    .slice(0, 5);
 
   return (
     <footer className="site-footer">

@@ -1,6 +1,6 @@
 # DEMİRAY E-Commerce Platform
 
-Production-oriented e-commerce and admin platform for DEMİRAY.
+Storefront and administration platform for Demiray's construction-material catalog and commercial workflows.
 
 ## Stack
 
@@ -12,20 +12,40 @@ Production-oriented e-commerce and admin platform for DEMİRAY.
 - Auth.js / NextAuth
 - Zod
 - Recharts
+- Netlify Functions and Blobs for deployment and media storage
+- DeepL for optional, quota-limited storefront translations
 
 ## Quick start
 
-1. Install dependencies: `npm install`
-2. Copy `.env.example` to `.env` and update values.
-3. Start PostgreSQL and create database.
-4. Run `npx prisma generate`
-5. Run `npx prisma migrate deploy`
-6. Run `npm run db:seed`
+Use Node.js 22 as specified by `.nvmrc`. The following database commands are for a newly created local development database only. Never point them at production or a database containing data you cannot safely change.
+
+1. Install dependencies: `npm ci`
+2. Copy `.env.example` to `.env`; keep `DATABASE_URL` and `DIRECT_URL` pointed at the local development database.
+3. Start PostgreSQL and create the local database.
+4. Generate Prisma Client: `npx prisma generate`
+5. Apply the checked-in migrations to that local database: `npx prisma migrate deploy`
+6. Optionally seed the local development database: `npm run db:seed`
 7. Start the loopback-only dev server: `npm run dev` (binds to `127.0.0.1`).
 
 ## Project notes
 
-This is a foundation for a real e-commerce deployment, with storefront, catalog, auth, admin routes, quotes, carts, and analytics structure ready for extension.
+The application includes a storefront, authenticated administration, catalog and pricing workflows, quote and project inquiry handling, translations, and proforma document generation. The cart does not create orders: there is currently no storefront checkout or payment integration. Existing orders are managed through administrative workflows. Deployment requires environment-specific review, a verified database target, and an approved migration and recovery process; this README does not certify production readiness.
+
+## Engineering documentation
+
+- [Architecture and system diagrams](./docs/architecture.md)
+- [Local development and validation](./docs/development.md)
+- [Database safety and schema](./docs/database.md)
+- [Business rules](./docs/business-rules.md)
+- [Deployment](./docs/deployment.md)
+- [Integrations](./docs/integrations.md)
+- [Testing](./docs/testing.md)
+- [Known technical debt and audit findings](./docs/technical-debt.md)
+- [Engineering review and validation report](./docs/engineering-review.md)
+- [Contribution guidance](./CONTRIBUTING.md)
+- [Security policy](./SECURITY.md)
+- [Proforma document reference](./docs/proforma-invoice-reference.md)
+- [DeepL translation setup](./docs/deepl-translation.md)
 
 ## SKU rollout
 
@@ -73,21 +93,19 @@ npx tsx prisma/price-snapshot.ts --compare before.csv --out report.csv
 
 The comparison lists every product and variant with its SKU, TRY and EUR values before and after, and exits with code 2 if a TRY price, name, category, stock, active flag, currency, image count or record count changed or an EUR price was removed. Admins can also download the current state from the overview tab (`/api/admin/catalog-report`). The overview shows how many active products still have no EUR price; the storefront shows "Fiyat İçin Teklif Al" for them, so that number should be zero (or intentional) before going live.
 
-Database tests accept either a dedicated local PostgreSQL database ending in `_test`, or an explicitly verified Neon test branch and a separate empty `_test` database. A loopback connection that forwards to Neon is rejected. For Neon, every test checks the project, test branch, production branch, branch flags, direct read-write endpoint, TLS hostname verification, database identity and empty database before writing. Do not use the test branch's existing `neondb`: it contains a production data copy.
+Database tests require a dedicated empty `_test` database. The test runner reads only `.env.test`, requires separate `CATALOG_TEST_DATABASE_URL` (application/pooler endpoint) and `CATALOG_TEST_DIRECT_URL` (direct endpoint), verifies both independently against the actual database identity, and passes a minimal explicit environment to each child process. Workspace `DATABASE_URL` or `DIRECT_URL` values that conflict with the test pair cause immediate failure. For Neon, both endpoints must resolve to the configured non-production branch and database through Neon API metadata and SQL identity checks; a loopback forwarder to Neon is rejected. Do not use the test branch's existing `neondb`: it contains a production data copy.
 
-To configure Neon testing:
+To configure isolated testing safely:
 
-1. In Neon Console, verify the project and both branch IDs/names in the ignored `.env.test` file. The previously used test branch may have changed; stop if it is now default, protected, production or otherwise not disposable. Confirm the production branch independently.
-2. Select the **test branch** explicitly and create a new empty database whose name ends in `_test`, with an owner authorized to create its schema. Do not reset a branch or use an existing database with data. Obtain its **direct**, not pooled, connection string. For the Prisma 5 engine use `sslmode=require&sslaccept=strict` and, if present, only `schema=public`; remove other connection parameters. Never paste credentials into chat.
-3. Locally fill `CATALOG_TEST_DATABASE_URL`, `CATALOG_TEST_NEON_DATABASE_NAME` and `NEON_API_KEY` in `.env.test`. The database name must match the connection URL exactly. Use a temporary, project-scoped API key when available; the verifier uses only Neon API GET requests. Verify the Excel path. Keep the file private and revoke the API key after use. Shell variables override values from Node's `--env-file`; do not set conflicting variables.
-4. With Node 20.12+ and installed project dependencies, run `npm run test:catalog:prepare` **once for a new empty database**. It verifies the Neon branch and an empty schema before `prisma db push --skip-generate`; it never resets or migrates an existing database. It cannot be used for production or a pre-existing schema.
-5. Run `npm run test:catalog:integration`. It refuses missing credentials or fixture, checks every table is empty, and runs tests serially. The tests create and delete synthetic records and use the real Excel fixture in the test database; they do not prove the authenticated browser workflow.
+1. In Neon Console, verify the project, the non-production test branch, and the production branch IDs/names. Stop if the test branch is default, protected, production, or not disposable.
+2. Select the test branch explicitly and create a **new empty `_test` database**. Do not reset a branch or reuse the stale database. Obtain both its pooled and direct connection strings, for the same database and branch; use `sslmode=require&sslaccept=strict` and only `schema=public` if present.
+3. Keep the existing ignored `.env.test` unchanged until the owner authorizes a replacement target. In a private local editor, configure `CATALOG_TEST_DATABASE_URL`, `CATALOG_TEST_DIRECT_URL`, and `CATALOG_TEST_NEON_DATABASE_NAME`, plus the Neon project/branch identifiers and a temporary project-scoped `NEON_API_KEY`. The application URL may use the pooler; the direct URL must not. Never copy secrets to chat or logs. Do not define `DATABASE_URL` or `DIRECT_URL` in `.env.test`; do not launch the command with conflicting inherited values.
+4. With Node 22 and installed dependencies, run `npm run test:catalog:prepare` **once for the new empty database**. It verifies both endpoints and the empty schema before invoking Prisma. It applies the first migrations, inserts only reviewed temporary prerequisites for the historical safety-category migration, applies the complete unmodified history using an explicit child environment, then verifies and removes only exact migration fixtures. It refuses existing, stale, partially migrated, or otherwise unverified databases; it does not use `db push` or reset.
+5. Run `npm run test:catalog:integration`. It verifies both endpoint identities, the full migration ledger, current schema, and empty application tables before launching the serial test process. Tests use synthetic records and the configured Excel fixture in the isolated database. To include the 520-row rollback scenario, set `CATALOG_STRESS_ROLLBACK=1` in the invoking shell; the guarded runner forwards only that exact opt-in.
 
-The local-only alternative remains:
+For an isolated local PostgreSQL database, set both test URLs to local connections for the same empty `_test` database and configure its exact name in `CATALOG_TEST_NEON_DATABASE_NAME`. The same guard checks that each connection is loopback-only, reaches the expected database, and is not a forwarded Neon connection. Do not invoke the raw `tsx --test` command for database integration files; use the guarded package scripts.
 
-```
-CATALOG_TEST_DATABASE_URL=postgresql://user@127.0.0.1:5432/example_test npx tsx --test --test-concurrency=1 lib/*.integration.test.ts
-```
+The current ignored `.env.test` points at a stale schema and does not contain `CATALOG_TEST_DIRECT_URL`; both guarded package commands therefore fail before any database connection or child process. Obtain owner authorization for a newly created disposable database and update only the local ignored file using the procedure above.
 
 ### EUR schema rollout
 
@@ -111,4 +129,4 @@ Do not use `prisma migrate reset` or `prisma db push` to resolve drift on a data
 
 The overview can export a formula-safe XLSX catalog containing product and variant names, SKUs, EUR prices and active status; CSV reports remain available for previews, run results and full snapshots.
 
-Run all unit tests with `npm test` (database tests are skipped without `CATALOG_TEST_DATABASE_URL`; they must run serially). Run parser and XLS export tests with `npx tsx --test lib/catalog-workbook.test.ts lib/catalog-xlsx-export.test.ts`.
+Run unit tests with `npm test` (database integration tests run only through the guarded scripts and require both configured test URLs). Run parser and XLS export tests with `npx tsx --test lib/catalog-workbook.test.ts lib/catalog-xlsx-export.test.ts`.

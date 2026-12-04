@@ -554,7 +554,22 @@ test('approved run: plan, conflicts, concurrency, connection loss, idempotency, 
     const pv = await make(`Varyant ${s}`, `PV ${s}`);
     const v1 = await client.productVariant.create({ data: { productId: pv.id, name: 'Mavi', sku: `VR-${s}-1`, price: 5 } });
     const v2 = await client.productVariant.create({ data: { productId: pv.id, name: 'Kirmizi', sku: `VR-${s}-2` } });
-    await client.productVariant.create({ data: { productId: pb.id, name: 'Ortak', sku: `SHARED-${s}` } });
+    // Model a legacy duplicate that the current global-SKU triggers correctly prevent.
+    await client.$transaction(async (tx) => {
+      await tx.$executeRaw`ALTER TABLE "Product" DISABLE TRIGGER "Product_global_sku_unique"`;
+      await tx.$executeRaw`ALTER TABLE "ProductVariant" DISABLE TRIGGER "ProductVariant_global_sku_unique"`;
+      try {
+        await tx.productVariant.create({ data: { productId: pb.id, name: 'Ortak', sku: `SHARED-${s}` } });
+      } finally {
+        await tx.$executeRaw`ALTER TABLE "ProductVariant" ENABLE TRIGGER "ProductVariant_global_sku_unique"`;
+        await tx.$executeRaw`ALTER TABLE "Product" ENABLE TRIGGER "Product_global_sku_unique"`;
+      }
+    });
+    const skuTriggerStates = await client.$queryRaw<Array<{ enabled: string }>>`
+      SELECT tgenabled AS enabled FROM pg_trigger
+      WHERE tgname IN ('Product_global_sku_unique', 'ProductVariant_global_sku_unique')`;
+    assert.equal(skuTriggerStates.length, 2);
+    assert.ok(skuTriggerStates.every((trigger) => trigger.enabled === 'O'));
 
     const cat: [string, string] = [`Ana ${s}`, `Alt ${s}`];
     const file = await buildFile([

@@ -1,5 +1,5 @@
-import { prisma } from '@/lib/prisma';
 import { buildCategoryTree, type CategoryNode } from '@/lib/categories';
+import { getActiveCategoryRecords } from '@/lib/categories-server';
 import HeaderNavigation from '@/components/store/header-navigation';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
@@ -10,11 +10,7 @@ import { Headset, Mail, MapPin } from 'lucide-react';
 
 export default async function Header() {
   const [categories, session, settings] = await Promise.all([
-    prisma.category.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, slug: true, parentId: true, sortOrder: true, showInNavigation: true },
-    }),
+    getActiveCategoryRecords(),
     getServerSession(authOptions),
     getSiteContactSettings({ useDefaultAddress: false }),
   ]);

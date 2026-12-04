@@ -2,13 +2,15 @@
 
 import { useEffect } from 'react';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
-import type { TranslationMap } from '@/lib/i18n';
+import type { TranslationMap } from '@/lib/i18n-core';
 
 export default function ProductTranslationLoader({ slug }: { slug: string }) {
-  const { locale, loadingTranslations, mergeTranslations } = useSiteLocale();
+  const { locale, mergeTranslations } = useSiteLocale();
 
   useEffect(() => {
-    if (locale === 'tr' || loadingTranslations) return;
+    // Runs in parallel with the main locale map fetch; mergeTranslations guards
+    // against applying results after another locale change.
+    if (locale === 'tr') return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -28,7 +30,7 @@ export default function ProductTranslationLoader({ slug }: { slug: string }) {
     }
     void load();
     return () => controller.abort();
-  }, [slug, locale, loadingTranslations, mergeTranslations]);
+  }, [slug, locale, mergeTranslations]);
 
   return null;
 }
