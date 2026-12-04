@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { getBuiltinTranslations, getLocaleDirection, type Locale, type TranslationMap } from '@/lib/i18n';
+import { getLocaleDirection, type Locale, type TranslationMap } from '@/lib/i18n-core';
 
 type LocaleContextValue = {
   locale: Locale;
@@ -82,6 +82,13 @@ function readTranslationMap(value: unknown): TranslationMap {
   return Object.fromEntries(entries) as TranslationMap;
 }
 
+function sameTranslations(left: TranslationMap, right: TranslationMap) {
+  if (left === right) return true;
+  const leftKeys = Object.keys(left);
+  if (leftKeys.length !== Object.keys(right).length) return false;
+  return leftKeys.every((key) => left[key] === right[key]);
+}
+
 export function useSiteLocale() {
   const context = useContext(LocaleContext);
   if (!context) throw new Error('useSiteLocale, SiteLocaleProvider içinde kullanılmalıdır.');
@@ -111,10 +118,9 @@ export default function SiteLocaleProvider({
   const [error, setError] = useState<string | null>(null);
   const [loadingTranslations, setLoadingTranslations] = useState(false);
   localeRef.current = locale;
-  const translations = useMemo(
-    () => ({ ...getBuiltinTranslations(locale), ...overrides }),
-    [locale, overrides],
-  );
+  // The server supplies fully merged (builtin + stored) maps, so the client no
+  // longer bundles the per-locale dictionaries.
+  const translations = overrides;
   const translate = useMemo(() => makeTranslator(translations), [translations]);
 
   const changeLocale = useCallback(async (nextLocale: Locale) => {
@@ -132,9 +138,9 @@ export default function SiteLocaleProvider({
     try {
       let nextTranslations: TranslationMap = {};
       if (nextLocale !== 'tr') {
-        const response = await fetch(`/api/translations?locale=${encodeURIComponent(nextLocale)}`, {
-          cache: 'no-store',
-        });
+        // Default fetch caching lets the browser revalidate with the ETag the
+        // API returns, so unchanged maps come back as a cheap 304.
+        const response = await fetch(`/api/translations?locale=${encodeURIComponent(nextLocale)}`);
         if (!response.ok) throw new Error('Çeviriler yüklenemedi. Lütfen tekrar deneyin.');
         nextTranslations = readTranslationMap(await response.json());
       }
@@ -147,7 +153,9 @@ export default function SiteLocaleProvider({
           );
           const merged = { ...nextTranslations, ...additions };
           localeCache.current[nextLocale] = merged;
-          return merged;
+          // Avoid replacing an identical map: a new object identity would force a
+          // translator rebuild and a full DOM re-scan for no visible change.
+          return sameTranslations(current, merged) ? current : merged;
         });
       }
     } catch (cause) {
@@ -232,6 +240,8 @@ export default function SiteLocaleProvider({
     if (localeRef.current === targetLocale) {
       setOverrides((current) => {
         if (localeRef.current !== targetLocale) return current;
+        // Skip no-op merges so repeat loader responses do not trigger DOM re-scans.
+        if (Object.entries(additions).every(([source, value]) => current[source] === value)) return current;
         const merged = { ...current, ...additions };
         localeCache.current[targetLocale] = merged;
         return merged;

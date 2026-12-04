@@ -1,23 +1,8 @@
 import { getStorefrontMissingTranslations } from './storefront-missing-translations';
+import { supportedLocales, type Locale, type TranslationMap } from './i18n-core';
 
-export const supportedLocales = [
-  { code: 'tr', name: 'Türkçe' },
-  { code: 'en', name: 'English' },
-  { code: 'ar', name: 'العربية' },
-  { code: 'bs', name: 'Bosanski' },
-  { code: 'hr', name: 'Hrvatski' },
-  { code: 'sr', name: 'Српски' },
-  { code: 'ro', name: 'Română' },
-  { code: 'de', name: 'Deutsch' },
-  { code: 'fr', name: 'Français' },
-] as const;
-
-export type Locale = (typeof supportedLocales)[number]['code'];
-export type TranslationMap = Record<string, string>;
-
-export function getLocaleDirection(locale: Locale) {
-  return locale === 'ar' ? 'rtl' : 'ltr';
-}
+export { supportedLocales, getLocaleDirection, isLocale } from './i18n-core';
+export type { Locale, TranslationMap } from './i18n-core';
 
 const commonTranslations: Partial<Record<Locale, TranslationMap>> = {
   en: {
@@ -2576,10 +2561,6 @@ const homeServiceTranslations: Partial<Record<Locale, TranslationMap>> = {
     'Teslimat ayrıntılarını sizinle birlikte belirleyelim.': 'Définissons ensemble les modalités de livraison.',
   },
 };
-
-export function isLocale(value: string | null | undefined): value is Locale {
-  return supportedLocales.some((locale) => locale.code === value);
-}
 
 export function getBuiltinTranslations(locale: Locale): TranslationMap {
   const translations = {

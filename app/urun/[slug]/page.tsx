@@ -5,10 +5,11 @@ import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
 import ProductPurchase from '@/components/store/product-purchase';
 import { ProductGallery, ProductVariantProvider, SelectedProductSku } from '@/components/store/product-variant-experience';
-import ProductCard from '@/components/store/product-card';
+import ProductCard, { productCardSelect } from '@/components/store/product-card';
 import ProductFavoriteButton from '@/components/store/product-favorite-button';
 import QuoteRequestForm from '@/components/store/quote-request-form';
 import { buildCategoryTree, decodeSlugSegment, findCategoryPathById, getCategoryHref } from '@/lib/categories';
+import { getActiveCategoryRecords } from '@/lib/categories-server';
 import { getPhoneHref, getWhatsAppHref } from '@/lib/contact-links';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import { authOptions } from '@/lib/auth';
@@ -16,6 +17,7 @@ import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
+import { getProductDisplayBrand } from '@/lib/product-card-brands';
 
 export default async function ProductPage(
   props: {
@@ -43,14 +45,10 @@ export default async function ProductPage(
   const [relatedProducts, categoryRecords, session, contactSettings] = await Promise.all([
     prisma.product.findMany({
       where: { isActive: true, id: { not: product.id }, categoryId: product.categoryId ?? undefined },
-      include: {
-        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
-        brand: true,
-        variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
-      },
+      select: productCardSelect,
       take: 3,
     }),
-    prisma.category.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }),
+    getActiveCategoryRecords(),
     getServerSession(authOptions),
     getSiteContactSettings(),
   ]);
@@ -60,6 +58,7 @@ export default async function ProductPage(
   const customerId = session?.user?.role === 'CUSTOMER' ? session.user.id : null;
   const favorite = customerId ? await prisma.wishlistItem.findFirst({ where: { productId: product.id, wishlist: { userId: customerId } }, select: { id: true } }) : null;
   const isDevelopmentSample = product.sku.startsWith('DEV-');
+  const displayBrand = getProductDisplayBrand(product);
   const variants = product.variants.map((variant) => ({
     id: variant.id,
     name: variant.name,
@@ -108,7 +107,7 @@ export default async function ProductPage(
           <section className="product-information">
           <p className="detail-category"><LocaleText>{product.category?.name ?? 'İnşaat Malzemeleri'}</LocaleText></p>
           <h1><LocaleText productName>{product.name}</LocaleText></h1>
-          <p className="detail-brand"><LocaleText>Marka:</LocaleText> <strong>{isDevelopmentSample ? <LocaleText>Bilgi bekleniyor</LocaleText> : <span data-no-translate>{product.brand?.name ?? 'DEMİRAYTEDARİK.COM'}</span>}</strong><span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
+          <p className="detail-brand">{displayBrand && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrand.name}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
           {!isDevelopmentSample && !hasAvailablePrice ? (
             <>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { validateTestDatabaseUrl, verifyNeonTestMetadata } from './catalog-test-database';
+import { canonicalNeonEndpointHost, validateTestDatabaseUrl, verifyNeonTestMetadata } from './catalog-test-database';
 
 test('requires a dedicated test database and a verified direct Neon connection', () => {
   assert.equal(validateTestDatabaseUrl('postgresql://test@127.0.0.1/catalog_test').local, true);
@@ -9,6 +9,7 @@ test('requires a dedicated test database and a verified direct Neon connection',
   assert.throws(() => validateTestDatabaseUrl('postgresql://test@host.neon.tech/catalog_test?sslmode=verify-full'));
   assert.throws(() => validateTestDatabaseUrl('postgresql://test@host.neon.tech/catalog_test?sslmode=require&sslaccept=strict&options=x'));
   assert.equal(validateTestDatabaseUrl('postgresql://test@host.neon.tech/catalog_test?sslmode=require&sslaccept=strict').local, false);
+  assert.equal(canonicalNeonEndpointHost('ep-example-pooler.us-east-2.aws.neon.tech'), 'ep-example.us-east-2.aws.neon.tech');
 });
 
 test('rejects production, protected, misidentified and mismatched Neon branches', () => {
@@ -23,6 +24,6 @@ test('rejects production, protected, misidentified and mismatched Neon branches'
   assert.throws(() => verify({ ...testBranch, protected: true }));
   assert.throws(() => verify({ ...testBranch, name: 'production' }));
   assert.throws(() => verify(testBranch, 'production.neon.tech'));
-  assert.throws(() => verify(testBranch, 'test.neon.tech', { ...production, id: 'br-other' }));
+  assert.throws(() => verify(testBranch, 'test.neon.tech', { ...production, id: 'br-other' }), /Neon test dalı, production dalı veya doğrudan endpoint kimliği doğrulanamadı/);
   assert.throws(() => verifyNeonTestMetadata(project, 'br-test', 'catalog-check', 'br-test', 'production', 'test.neon.tech', testBranch, production, endpoints));
 });

@@ -17,11 +17,21 @@ function isUniqueConstraintError(error: unknown) {
 }
 
 export function errorMetadata(error: unknown) {
-  const cause = error as Error & { statusCode?: number; traceId?: string };
+  const record = typeof error === 'object' && error !== null ? error : null;
+  const statusCode = record && 'statusCode' in record && typeof record.statusCode === 'number' && Number.isFinite(record.statusCode)
+    ? record.statusCode : null;
+  const traceId = record && 'traceId' in record && typeof record.traceId === 'string' ? record.traceId : null;
+  const message = error instanceof Error
+    ? error.message
+    : typeof error === 'string'
+      ? error
+      : record && 'message' in record && typeof record.message === 'string'
+        ? record.message
+        : '';
   return {
-    statusCode: cause.statusCode ?? null,
-    message: cause.message || 'DeepL isteği başarısız oldu.',
-    traceId: cause.traceId ?? null,
+    statusCode,
+    message: message || 'DeepL isteği başarısız oldu.',
+    traceId,
   };
 }
 

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, BrickWall, Building2, ClipboardList, Clock3, DraftingCompass, FileText, HandCoins, HardHat, Headset, House, Layers3, Mail, MapPin, MessageCircle, PackageCheck, Phone, ShieldCheck, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
-import ProductCard from '@/components/store/product-card';
+import ProductCard, { productCardSelect } from '@/components/store/product-card';
+import { getActiveCategoryRecords } from '@/lib/categories-server';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import CountryOutline from '@/components/store/country-outline';
 import { orderUnorderedLast } from '@/lib/product-order';
@@ -77,23 +78,17 @@ function ContactCardLabel({ label, countryCode }: { label: string; countryCode: 
 }
 
 export default async function HomePage() {
-  const [categories, rankedProducts, productCount, categoryCount, contactSettings] = await Promise.all([
-    prisma.category.findMany({
-      where: { isActive: true, parentId: null, showInNavigation: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-    }),
+  const [categoryRecords, rankedProducts, productCount, contactSettings] = await Promise.all([
+    getActiveCategoryRecords(),
     prisma.product.findMany({
       where: { isActive: true, isFeatured: true },
-      include: {
-        brand: true,
-        images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
-        variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
-      },
+      select: productCardSelect,
     }),
     prisma.product.count({ where: { isActive: true } }),
-    prisma.category.count({ where: { isActive: true, parentId: null, showInNavigation: true } }),
     getSiteContactSettings(),
   ]);
+  const categories = categoryRecords.filter((category) => category.parentId === null && category.showInNavigation);
+  const categoryCount = categories.length;
   const products = orderUnorderedLast(rankedProducts);
   const categoryPositions = new Map(categoryOrder.map((slug, index) => [slug, index]));
   const cardCategories = [...categories].sort((a, b) =>

@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
-import ProductCard from '@/components/store/product-card';
+import ProductCard, { productCardSelect } from '@/components/store/product-card';
 import { orderUnorderedLast } from '@/lib/product-order';
 import { buildCategoryTree, findCategoryPathById, getCategoryAndDescendantIds, getCategoryHref, type CategoryNode } from '@/lib/categories';
+import { getActiveCategoryRecords } from '@/lib/categories-server';
 import LocaleText from '@/components/store/locale-text';
 import CatalogArchitecturalBackground from '@/components/store/catalog-architectural-background';
 import { confirmedRebarPrice } from '@/lib/sale-currency';
@@ -104,11 +105,12 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
   const sortMode = searchParams.siralama === 'yeni' || searchParams.siralama === 'isim'
     ? searchParams.siralama
     : 'onerilen';
-  const [categoryRecords, selectedBrand, brands] = await Promise.all([
-    prisma.category.findMany({ where: { isActive: true, showInNavigation: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+  const [activeCategoryRecords, selectedBrand, brands] = await Promise.all([
+    getActiveCategoryRecords(),
     searchParams.marka ? prisma.brand.findUnique({ where: { slug: searchParams.marka } }) : Promise.resolve(null),
     prisma.brand.findMany({ where: { isActive: true, products: { some: { isActive: true } } }, orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true } }),
   ]);
+  const categoryRecords = activeCategoryRecords.filter((category) => category.showInNavigation);
   const categoryTree = buildCategoryTree(categoryRecords).filter((category) => category.children.length > 0);
   const fineConstructionCategory = categoryTree.find((category) => category.slug === 'ince-iscilik-malzemesi');
   const detailsOnlyCategoryIds = new Set(fineConstructionCategory ? getCategoryAndDescendantIds(fineConstructionCategory) : []);
@@ -183,20 +185,9 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
       ],
     } : {}),
   };
-  const [ranked, resultCount] = await Promise.all([
-    prisma.product.findMany({ where, select: { id: true, sortOrder: true, createdAt: true } }),
-    prisma.product.count({ where }),
-  ]);
-  const orderedIds = orderUnorderedLast(ranked).map((item) => item.id);
-  const loaded = await prisma.product.findMany({
-    where: { id: { in: orderedIds } },
-    include: {
-      brand: true,
-      images: { orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }] },
-      variants: { where: { isActive: true }, select: { id: true, eurSalePrice: true, price: true, salePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true } },
-    },
-  });
-  const products = orderedIds.flatMap((id) => loaded.filter((product) => product.id === id));
+  const loaded = await prisma.product.findMany({ where, select: productCardSelect });
+  const products = orderUnorderedLast(loaded);
+  const resultCount = products.length;
   if (sortMode === 'yeni') products.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
   if (sortMode === 'isim') products.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
   const title = selectedCategory?.name ?? (query ? 'Arama Sonuçları' : 'Ürünler');
