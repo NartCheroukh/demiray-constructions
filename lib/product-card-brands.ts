@@ -4,6 +4,11 @@ const electricToolBrands = ['Catpower', 'Bosch', 'Osaka'] as const;
 const excludedElectricToolSkus = new Set(['ELAL-010', 'ELAL-020', 'ELAL-030']);
 const ceramicBrands = ['Kütahya Seramik', 'VitrA Seramik', 'Yurtbay Seramik'] as const;
 const hiddenBrandSkus = new Set(['ZK-020', 'ZK-030', 'ZK-040', 'ZK-100', 'ZK-110', 'ZK-120']);
+const hiddenCeramicAccessoryIds: Readonly<Record<string, string>> = {
+  'ZK-050': 'cmv6h5e8e000jxx5sig7t376s',
+  'ZK-060': 'cmv6h15x40006rrm8zzpw2bk0',
+  'ZK-070': 'cmv6h46y60006tcqs7l79ezkb',
+};
 
 const requestedBrands = {
   welding: ['Askaynak', 'Magmaweld'],
@@ -18,6 +23,10 @@ const requestedProductBrands: Readonly<Record<string, { id: string; brands: read
   'CU-020': { id: 'cmvo5ypin0006zt37kf6xwwts', brands: requestedBrands.welding },
   'CU-030': { id: 'cmvo5z8y0000jzt372ms19mxv', brands: requestedBrands.welding },
   'CU-040': { id: 'cmwi7dhxw0002121ce1smfk6g', brands: requestedBrands.welding },
+  'CU-110': { id: 'cmvo61030001mzt37bjy69bwu', brands: requestedBrands.welding },
+  'CU-120': { id: 'cmvo60m1f0019zt37kc61mrtx', brands: requestedBrands.welding },
+  'CU-210': { id: 'cmw1130ow000frh0mhisjt5xn', brands: requestedBrands.welding },
+  'CU-220': { id: 'cmvyyo9nj0006pyh2gpeq4swj', brands: requestedBrands.welding },
   'ZK-080': { id: 'cmv0usktq0006cpybbpy6a04l', brands: requestedBrands.flooring },
   'ZK-090': { id: 'cmw7kvsch000nswvdtc4dj5wh', brands: requestedBrands.flooring },
   'ZK-100': { id: 'cmv6dh4hy000d14ldkktyjd64', brands: requestedBrands.engineeredFlooring },
@@ -42,15 +51,16 @@ export function getRequestedProductBrands(product: { id: string; sku: string }):
   return entry?.id === product.id ? entry.brands : [];
 }
 
-export function shouldHideProductBrand(product: { name: string; sku: string }): boolean {
+export function shouldHideProductBrand(product: { id?: string; name: string; sku: string }): boolean {
   if (product.sku.startsWith('DEV-') || hiddenBrandSkus.has(product.sku)) return true;
+  if (product.id && hiddenCeramicAccessoryIds[product.sku] === product.id) return true;
   const name = slugify(product.name);
   return (name.includes('seramik') && ['yapistir', 'tarak', 'tarag', 'tokmak'].some((term) => name.includes(term))) ||
     (name.includes('parke') && ['lamine', 'silte', 'kesim-hizar'].some((term) => name.includes(term)));
 }
 
 export function getProductDisplayBrand<T extends { name: string; isActive: boolean }>(
-  product: { name: string; sku: string; brand?: T | null },
+  product: { id?: string; name: string; sku: string; brand?: T | null },
 ): T | null {
   return !shouldHideProductBrand(product) && product.brand?.isActive ? product.brand : null;
 }
@@ -66,7 +76,7 @@ export function getElectricToolCardBrands(
   return electricToolBrands;
 }
 
-export function getFlooringCardBrands(product: { name: string; sku: string }): readonly string[] {
+export function getFlooringCardBrands(product: { id?: string; name: string; sku: string }): readonly string[] {
   if (shouldHideProductBrand(product)) return [];
 
   const name = product.name.toLocaleLowerCase('tr-TR');

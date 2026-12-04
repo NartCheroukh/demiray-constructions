@@ -10,6 +10,10 @@ test('shows customer-approved brands only for the verified SKU and product ID pa
     ['CU-020', 'cmvo5ypin0006zt37kf6xwwts', ['Askaynak', 'Magmaweld']],
     ['CU-030', 'cmvo5z8y0000jzt372ms19mxv', ['Askaynak', 'Magmaweld']],
     ['CU-040', 'cmwi7dhxw0002121ce1smfk6g', ['Askaynak', 'Magmaweld']],
+    ['CU-110', 'cmvo61030001mzt37bjy69bwu', ['Askaynak', 'Magmaweld']],
+    ['CU-120', 'cmvo60m1f0019zt37kc61mrtx', ['Askaynak', 'Magmaweld']],
+    ['CU-210', 'cmw1130ow000frh0mhisjt5xn', ['Askaynak', 'Magmaweld']],
+    ['CU-220', 'cmvyyo9nj0006pyh2gpeq4swj', ['Askaynak', 'Magmaweld']],
     ['ZK-080', 'cmv0usktq0006cpybbpy6a04l', ['Çamsan Parke', 'Peli Parke']],
     ['ZK-090', 'cmw7kvsch000nswvdtc4dj5wh', ['Çamsan Parke', 'Peli Parke']],
     ['ZK-100', 'cmv6dh4hy000d14ldkktyjd64', ['Şerifoğlu']],
@@ -33,9 +37,10 @@ test('shows customer-approved brands only for the verified SKU and product ID pa
     assert.deepEqual(getRequestedProductBrands({ sku, id: 'different-id' }), [], sku);
     assert.deepEqual(getRequestedProductBrands({ sku: 'different-sku', id }), [], sku);
   }
-  for (const sku of ['ZK-110', 'ZK-120', 'CU-110', 'BW-150', 'BW-160']) {
+  for (const sku of ['ZK-110', 'ZK-120', 'BW-150', 'BW-160']) {
     assert.deepEqual(getRequestedProductBrands({ sku, id: 'unrelated' }), []);
   }
+  assert.deepEqual(getRequestedProductBrands({ sku: 'CU-130', id: 'cmw6ra7z3000612sgwi3hzgxs' }), []);
 });
 
 test('shows each electric tool brand in eligible categories', () => {
@@ -81,6 +86,20 @@ test('hides both supplemental labels and assigned brands on excluded products, i
   }
   for (const sku of ['ZK-020', 'ZK-030', 'ZK-040', 'ZK-100', 'ZK-110', 'ZK-120', 'DEV-001']) {
     assert.equal(getProductDisplayBrand({ name: 'Renamed product', sku, brand: { name: 'Other brand', isActive: true } }), null);
+  }
+});
+
+test('hides ceramic accessory brands only for the verified products', () => {
+  for (const [sku, id, name] of [
+    ['ZK-050', 'cmv6h5e8e000jxx5sig7t376s', 'Seramik Artı'],
+    ['ZK-060', 'cmv6h15x40006rrm8zzpw2bk0', 'Seramik Kesici'],
+    ['ZK-070', 'cmv6h46y60006tcqs7l79ezkb', 'Seramik Takoz & klips'],
+  ]) {
+    const product = { sku, id, name, brand: { name: 'Existing brand', isActive: true } };
+    assert.deepEqual(getFlooringCardBrands(product), []);
+    assert.equal(getProductDisplayBrand(product), null);
+    assert.deepEqual(getFlooringCardBrands({ ...product, id: 'different-id' }), ['Kütahya Seramik', 'VitrA Seramik', 'Yurtbay Seramik']);
+    assert.equal(getProductDisplayBrand({ ...product, id: 'different-id' }), product.brand);
   }
 });
 
