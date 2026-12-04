@@ -5,6 +5,43 @@ const excludedElectricToolSkus = new Set(['ELAL-010', 'ELAL-020', 'ELAL-030']);
 const ceramicBrands = ['Kütahya Seramik', 'VitrA Seramik', 'Yurtbay Seramik'] as const;
 const hiddenBrandSkus = new Set(['ZK-020', 'ZK-030', 'ZK-040', 'ZK-100', 'ZK-110', 'ZK-120']);
 
+const requestedBrands = {
+  welding: ['Askaynak', 'Magmaweld'],
+  flooring: ['Çamsan Parke', 'Peli Parke'],
+  engineeredFlooring: ['Şerifoğlu'],
+  bathroom: ['VitrA', 'E.C.A.'],
+  cabinet: ['ORKA'],
+} as const;
+
+const requestedProductBrands: Readonly<Record<string, { id: string; brands: readonly string[] }>> = {
+  'CU-010': { id: 'cmvo5yawv000abcu8x9qe0cz1', brands: requestedBrands.welding },
+  'CU-020': { id: 'cmvo5ypin0006zt37kf6xwwts', brands: requestedBrands.welding },
+  'CU-030': { id: 'cmvo5z8y0000jzt372ms19mxv', brands: requestedBrands.welding },
+  'CU-040': { id: 'cmwi7dhxw0002121ce1smfk6g', brands: requestedBrands.welding },
+  'ZK-080': { id: 'cmv0usktq0006cpybbpy6a04l', brands: requestedBrands.flooring },
+  'ZK-090': { id: 'cmw7kvsch000nswvdtc4dj5wh', brands: requestedBrands.flooring },
+  'ZK-100': { id: 'cmv6dh4hy000d14ldkktyjd64', brands: requestedBrands.engineeredFlooring },
+  'BW-010': { id: 'cmv0wfg0f0006wdsvwcnqt1i8', brands: requestedBrands.bathroom },
+  'BW-020': { id: 'cmv0v40mn000z4k4g02yg3p1k', brands: requestedBrands.bathroom },
+  'BW-030': { id: 'cmv0v2go8000m4k4gjfeg17k0', brands: requestedBrands.bathroom },
+  'BW-041': { id: 'cmwl4pa1z0003xzw4d8fa5nz4', brands: requestedBrands.bathroom },
+  'BW-050': { id: 'cmv0uyykg0006m25achpgbu1w', brands: requestedBrands.bathroom },
+  'BW-060': { id: 'cmv0v0fix0019cpyb4a5gwc4h', brands: requestedBrands.bathroom },
+  'BW-070': { id: 'cmv0uzocq000b4k4grxf2n53i', brands: requestedBrands.bathroom },
+  'Lavabo sıvı sabunluk': { id: 'cmv8g8o5b000j4xtflmtcm38x', brands: requestedBrands.bathroom },
+  'BW-080': { id: 'cmv8g7l0200064kkhma8xkinw', brands: requestedBrands.bathroom },
+  'BW-090': { id: 'cmv8gdnh50006jizk5jux4k1r', brands: requestedBrands.bathroom },
+  'BW-100': { id: 'cmv8gfoow000jjizk0kyki0md', brands: requestedBrands.bathroom },
+  'BW-120': { id: 'cmv8g5s8n00064xtfw3lrlovp', brands: requestedBrands.bathroom },
+  'BW-130': { id: 'cmv8fzp2y000f6z8lz59hefhy', brands: requestedBrands.bathroom },
+  'BW-140': { id: 'cmv8fygk30006efnwplsz1cb2', brands: requestedBrands.cabinet },
+};
+
+export function getRequestedProductBrands(product: { id: string; sku: string }): readonly string[] {
+  const entry = requestedProductBrands[product.sku];
+  return entry?.id === product.id ? entry.brands : [];
+}
+
 export function shouldHideProductBrand(product: { name: string; sku: string }): boolean {
   if (product.sku.startsWith('DEV-') || hiddenBrandSkus.has(product.sku)) return true;
   const name = slugify(product.name);

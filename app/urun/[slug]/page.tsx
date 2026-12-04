@@ -17,7 +17,7 @@ import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
-import { getProductDisplayBrand } from '@/lib/product-card-brands';
+import { getProductDisplayBrand, getRequestedProductBrands } from '@/lib/product-card-brands';
 
 export default async function ProductPage(
   props: {
@@ -59,6 +59,8 @@ export default async function ProductPage(
   const favorite = customerId ? await prisma.wishlistItem.findFirst({ where: { productId: product.id, wishlist: { userId: customerId } }, select: { id: true } }) : null;
   const isDevelopmentSample = product.sku.startsWith('DEV-');
   const displayBrand = getProductDisplayBrand(product);
+  const requestedBrands = getRequestedProductBrands(product);
+  const displayBrandNames = requestedBrands.length ? requestedBrands : displayBrand ? [displayBrand.name] : [];
   const variants = product.variants.map((variant) => ({
     id: variant.id,
     name: variant.name,
@@ -107,7 +109,7 @@ export default async function ProductPage(
           <section className="product-information">
           <p className="detail-category"><LocaleText>{product.category?.name ?? 'İnşaat Malzemeleri'}</LocaleText></p>
           <h1><LocaleText productName>{product.name}</LocaleText></h1>
-          <p className="detail-brand">{displayBrand && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrand.name}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
+          <p className="detail-brand">{displayBrandNames.length > 0 && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrandNames.join(' / ')}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
           {!isDevelopmentSample && !hasAvailablePrice ? (
             <>

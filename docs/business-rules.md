@@ -13,11 +13,11 @@ This document records invariants that must remain explicit in application code a
 
 ## Storefront brand display
 
-- Ceramic adhesive, adhesive trowels, ceramic mallets, parquet underlay, parquet cutting saws, and engineered (`Lamine parke`) flooring products do not display brand names or logos, even if an incorrect brand relation exists. The rule uses canonical product names and verified SKU identities, not translated display text.
-- Laminate (`Laminat` / `Laminant`) and SPC flooring may display an active brand already related to the product. Do not infer a brand from the product name or insert unverified Camsan/Peli labels.
-- Product cards prefer an assigned active brand over supplementary labels. Brand names and logos are excluded from translation. Products without displayable brands have no empty brand element; the detail page does not substitute the storefront name for a missing brand.
+- Ceramic adhesive, adhesive trowels, ceramic mallets, parquet underlay and parquet cutting saws do not display brand names or logos, even if an incorrect brand relation exists. The rule uses canonical product names and verified SKU identities, not translated display text.
+- The customer-approved welding, flooring and bathroom brand labels are presentation metadata matched by both product ID and SKU. They take precedence over a single assigned brand on those products, without changing database brand records or relations. Other engineered flooring remains excluded unless explicitly identified.
+- Other product cards prefer an assigned active brand over supplementary labels. Brand names and logos are excluded from translation. Products without displayable brands have no empty brand element; the detail page does not substitute the storefront name for a missing brand.
 - Every shared product card places eligible brands immediately below its name, in a left-aligned vertical list. Names wrap without truncation; the flexible summary and reserved pricing/note area keep grid cards and their price, stock, and action positions aligned without changing brand assignments.
-- A `Lamine` category is not interchangeable with a `Lamine parke` product. The read-only catalog audit on 2026-12-04 found no separate Lamine category or Serifoglu brand record; the relevant products belong to Zemin Kaplama. Creating a category/brand or assigning a relationship requires owner clarification and explicit production-write approval.
+- A `Lamine` category is not interchangeable with a `Lamine parke` product. The customer-approved Şerifoğlu label applies to the identified Lamine parke product, not an inferred category or a new database brand.
 - Brand visibility changes never mutate catalog prices, stock, SKUs, variants, or order snapshots. Existing supplementary ceramic/electric-tool labels are presentation metadata, not persisted brand assignments.
 
 ## Cart, orders, and snapshots

@@ -1,8 +1,42 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, shouldHideProductBrand } from './product-card-brands';
+import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand } from './product-card-brands';
 
 const categories = new Set(['electric-tools', 'electric-tools-child']);
+
+test('shows customer-approved brands only for the verified SKU and product ID pairs', () => {
+  const cases: Array<[string, string, string[]]> = [
+    ['CU-010', 'cmvo5yawv000abcu8x9qe0cz1', ['Askaynak', 'Magmaweld']],
+    ['CU-020', 'cmvo5ypin0006zt37kf6xwwts', ['Askaynak', 'Magmaweld']],
+    ['CU-030', 'cmvo5z8y0000jzt372ms19mxv', ['Askaynak', 'Magmaweld']],
+    ['CU-040', 'cmwi7dhxw0002121ce1smfk6g', ['Askaynak', 'Magmaweld']],
+    ['ZK-080', 'cmv0usktq0006cpybbpy6a04l', ['Çamsan Parke', 'Peli Parke']],
+    ['ZK-090', 'cmw7kvsch000nswvdtc4dj5wh', ['Çamsan Parke', 'Peli Parke']],
+    ['ZK-100', 'cmv6dh4hy000d14ldkktyjd64', ['Şerifoğlu']],
+    ['BW-010', 'cmv0wfg0f0006wdsvwcnqt1i8', ['VitrA', 'E.C.A.']],
+    ['BW-020', 'cmv0v40mn000z4k4g02yg3p1k', ['VitrA', 'E.C.A.']],
+    ['BW-030', 'cmv0v2go8000m4k4gjfeg17k0', ['VitrA', 'E.C.A.']],
+    ['BW-041', 'cmwl4pa1z0003xzw4d8fa5nz4', ['VitrA', 'E.C.A.']],
+    ['BW-050', 'cmv0uyykg0006m25achpgbu1w', ['VitrA', 'E.C.A.']],
+    ['BW-060', 'cmv0v0fix0019cpyb4a5gwc4h', ['VitrA', 'E.C.A.']],
+    ['BW-070', 'cmv0uzocq000b4k4grxf2n53i', ['VitrA', 'E.C.A.']],
+    ['Lavabo sıvı sabunluk', 'cmv8g8o5b000j4xtflmtcm38x', ['VitrA', 'E.C.A.']],
+    ['BW-080', 'cmv8g7l0200064kkhma8xkinw', ['VitrA', 'E.C.A.']],
+    ['BW-090', 'cmv8gdnh50006jizk5jux4k1r', ['VitrA', 'E.C.A.']],
+    ['BW-100', 'cmv8gfoow000jjizk0kyki0md', ['VitrA', 'E.C.A.']],
+    ['BW-120', 'cmv8g5s8n00064xtfw3lrlovp', ['VitrA', 'E.C.A.']],
+    ['BW-130', 'cmv8fzp2y000f6z8lz59hefhy', ['VitrA', 'E.C.A.']],
+    ['BW-140', 'cmv8fygk30006efnwplsz1cb2', ['ORKA']],
+  ];
+  for (const [sku, id, brands] of cases) {
+    assert.deepEqual(getRequestedProductBrands({ sku, id }), brands, sku);
+    assert.deepEqual(getRequestedProductBrands({ sku, id: 'different-id' }), [], sku);
+    assert.deepEqual(getRequestedProductBrands({ sku: 'different-sku', id }), [], sku);
+  }
+  for (const sku of ['ZK-110', 'ZK-120', 'CU-110', 'BW-150', 'BW-160']) {
+    assert.deepEqual(getRequestedProductBrands({ sku, id: 'unrelated' }), []);
+  }
+});
 
 test('shows each electric tool brand in eligible categories', () => {
   assert.deepEqual(getElectricToolCardBrands({ categoryId: 'electric-tools', sku: 'ELAL-040' }, categories), ['Catpower', 'Bosch', 'Osaka']);

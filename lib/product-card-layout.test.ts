@@ -66,3 +66,19 @@ test('keeps all eligible supplemental brands in the summary and retains pricing 
   assert.ok(unbrandedHtml.includes('class="product-card-price-row"'));
   assert.ok(unbrandedHtml.includes('class="product-card-action"'));
 });
+
+test('renders approved multi-brand and engineered flooring labels before pricing', () => {
+  const bathroom = renderCard({
+    ...product,
+    id: 'cmv0wfg0f0006wdsvwcnqt1i8',
+    sku: 'BW-010',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  });
+  assert.ok(bathroom.indexOf('VitrA') < bathroom.indexOf('E.C.A.'));
+  assert.ok(bathroom.indexOf('E.C.A.') < bathroom.indexOf('class="product-card-price-row"'));
+  assert.ok(!bathroom.includes('Existing brand'));
+  assert.match(bathroom, /class="product-card-brands" data-no-translate/);
+
+  const engineered = renderCard({ ...product, id: 'cmv6dh4hy000d14ldkktyjd64', sku: 'ZK-100', name: 'Lamine parke' });
+  assert.ok(engineered.includes('Şerifoğlu'));
+});
