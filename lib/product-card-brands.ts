@@ -46,6 +46,38 @@ const requestedProductBrands: Readonly<Record<string, { id: string; brands: read
   'BW-140': { id: 'cmv8fygk30006efnwplsz1cb2', brands: requestedBrands.cabinet },
 };
 
+export function withRequestedBrands<T extends { name: string }>(productName: string, brands: readonly T[]): Array<T | { name: string; logo: null }> {
+  const words = slugify(productName).split('-');
+  const has = (word: string) => words.includes(word);
+  const startsWith = (word: string) => words.some((item) => item.startsWith(word));
+  const requested: string[] = [];
+
+  if (words.some((word) => /^kapi(?:lar|lari|si|nin|ya|yi)?$/.test(word))) requested.push('Variodoor', 'Düzcedoor');
+  if (startsWith('alcipan')) requested.push('Knauf', 'ABS');
+  if (has('hea') || (has('kare') && has('kutu') && startsWith('profil'))) requested.push('KARABÜK');
+  if (has('duz') && startsWith('tornavida')) requested.push('İzeltaş');
+  if (has('sigorta') && startsWith('kutu')) requested.push('Siemens', 'Viko');
+  if (has('ic') && has('cephe') && startsWith('boya')) requested.push('Jotun', 'Filli Boya');
+  if (has('pvc') && startsWith('dograma') && startsWith('cam')) requested.push('VİNSA');
+
+  const result: Array<T | { name: string; logo: null }> = [];
+  const seen = new Set<string>();
+  const add = (brand: T | { name: string; logo: null }) => {
+    const key = brand.name.trim().toLocaleLowerCase('tr-TR');
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(brand);
+    }
+  };
+  for (const name of requested) {
+    const existing = brands.find((brand) => brand.name.trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+    add(existing ?? { name, logo: null });
+  }
+  brands.forEach(add);
+  add({ name: 'DEMİRAY', logo: null });
+  return result;
+}
+
 export function getRequestedProductBrands(product: { id: string; sku: string }): readonly string[] {
   const entry = requestedProductBrands[product.sku];
   return entry?.id === product.id ? entry.brands : [];

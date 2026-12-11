@@ -8,7 +8,7 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
-import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand } from '@/lib/product-card-brands';
+import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from '@/lib/product-card-brands';
 
 type ProductCardData = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
 
@@ -73,13 +73,14 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
   const flooringBrands = getFlooringCardBrands(product);
   const assignedBrand = getProductDisplayBrand(product);
   const requestedBrands = getRequestedProductBrands(product);
-  const cardBrands = requestedBrands.length
+  const baseCardBrands: { name: string; logo: string | null }[] = requestedBrands.length
     ? requestedBrands.map((name) => ({ name, logo: null }))
     : shouldHideProductBrand(product)
     ? []
     : assignedBrand
       ? [assignedBrand]
       : (electricToolBrands.length ? electricToolBrands : flooringBrands).map((name) => ({ name, logo: null }));
+  const cardBrands = withRequestedBrands(product.name, baseCardBrands);
 
   return (
     <article className="product-card">

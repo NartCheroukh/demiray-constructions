@@ -1,8 +1,33 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand } from './product-card-brands';
+import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
 
 const categories = new Set(['electric-tools', 'electric-tools-child']);
+
+test('adds requested brands in order while preserving and deduplicating existing brands', () => {
+  assert.deepEqual(withRequestedBrands('İç Cephe Duvar Boyası', [{ name: 'Filli Boya' }]).map((brand) => brand.name), [
+    'Jotun', 'Filli Boya', 'DEMİRAY',
+  ]);
+});
+
+test('matches specified product names without applying brands to unrelated names', () => {
+  const cases: Array<[string, string[]]> = [
+    ['Çelik Kapı', ['Variodoor', 'Düzcedoor']],
+    ['Kapıları', ['Variodoor', 'Düzcedoor']],
+    ['Suya Dayanıklı Alçıpan Levha', ['Knauf', 'ABS']],
+    ['HEA Profil', ['KARABÜK']],
+    ['Kare Kutu Profil', ['KARABÜK']],
+    ['Düz Tornavida', ['İzeltaş']],
+    ['Sigorta Kutusu', ['Siemens', 'Viko']],
+    ['PVC Doğrama Camlar', ['VİNSA']],
+  ];
+  for (const [name, expected] of cases) {
+    assert.deepEqual(withRequestedBrands(name, []).map((brand) => brand.name), [...expected, 'DEMİRAY'], name);
+  }
+  for (const name of ['Kapitone Kumaş', 'Yıldız Tornavida', 'Dış Cephe Boyası', 'Kutu Profil']) {
+    assert.deepEqual(withRequestedBrands(name, [{ name: 'Demiray' }]).map((brand) => brand.name), ['Demiray'], name);
+  }
+});
 
 test('shows customer-approved brands only for the verified SKU and product ID pairs', () => {
   const cases: Array<[string, string, string[]]> = [

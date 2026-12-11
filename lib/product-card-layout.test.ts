@@ -53,7 +53,7 @@ test('renders the complete assigned brand directly below the product name and be
   assert.ok(html.includes('long name layout validation product'));
 });
 
-test('keeps all eligible supplemental brands in the summary and retains pricing and actions without a brand', () => {
+test('keeps supplemental brands and shows DEMİRAY on products without an assigned brand', () => {
   const ceramic = { ...product, name: 'Seramik Kaplama' };
   const brandedHtml = renderCard(ceramic);
   for (const brand of getFlooringCardBrands(ceramic)) {
@@ -61,7 +61,7 @@ test('keeps all eligible supplemental brands in the summary and retains pricing 
     assert.ok(brandedHtml.includes(brand));
   }
   const unbrandedHtml = renderCard(product);
-  assert.ok(!unbrandedHtml.includes('class="product-card-brands"'));
+  assert.ok(unbrandedHtml.includes('DEMİRAY'));
   assert.ok(unbrandedHtml.includes('class="product-card-summary"'));
   assert.ok(unbrandedHtml.includes('class="product-card-price-row"'));
   assert.ok(unbrandedHtml.includes('class="product-card-action"'));
@@ -81,4 +81,12 @@ test('renders approved multi-brand and engineered flooring labels before pricing
 
   const engineered = renderCard({ ...product, id: 'cmv6dh4hy000d14ldkktyjd64', sku: 'ZK-100', name: 'Lamine parke' });
   assert.ok(engineered.includes('Şerifoğlu'));
+});
+
+test('renders name-matched brands in the requested order on the product card', () => {
+  const html = renderCard({ ...product, name: 'İç Cephe Duvar Boyası' });
+  assert.ok(html.indexOf('Jotun') > html.indexOf('class="product-card-brands"'));
+  assert.ok(html.indexOf('Jotun') < html.indexOf('Filli Boya'));
+  assert.ok(html.indexOf('Filli Boya') < html.indexOf('DEMİRAY'));
+  assert.ok(html.indexOf('DEMİRAY') < html.indexOf('class="product-card-price-row"'));
 });
