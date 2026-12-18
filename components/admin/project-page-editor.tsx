@@ -4,14 +4,21 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type ChangeEvent } from 'react';
 import { ImagePlus } from 'lucide-react';
+import { z } from 'zod';
 import { saveProjectPage } from '@/app/admin/proje-yonetimi/actions';
 import type { ProjectPageData, ProjectPageSlug } from '@/lib/project-pages';
+import { removedProjectImage } from '@/lib/project-page-images';
+import { youtubeEmbedUrl } from '@/lib/project-page-video';
 
 const labels: Record<ProjectPageSlug, string> = {
   'mimari-tasarim': 'Mimari Tasarım',
   'ic-mimari-tasarim': 'İç Mimari Tasarım',
   'maliyet-yonetimi': 'Maliyet Yönetimi',
 };
+const uploadResponseSchema = z.object({
+  asset: z.object({ id: z.string().min(1), url: z.string().min(1) }).optional(),
+  error: z.string().optional(),
+});
 type Draft = Omit<ProjectPageData, 'slug'>;
 type Drafts = Record<ProjectPageSlug, Draft>;
 
@@ -25,6 +32,8 @@ function toDraft(page: ProjectPageData): Draft {
     drawingContent: page.drawingContent,
     additionalContent1: page.additionalContent1,
     additionalContent2: page.additionalContent2,
+    videoUrl: page.videoUrl,
+    videoEnabled: page.videoEnabled,
     images: page.images.map((image) => ({ ...image })),
   };
 }
@@ -54,7 +63,7 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
   }
 
   function cancelChanges() {
-    setDrafts((current) => ({ ...current, [selected]: toDraft({ ...current[selected], slug: selected }) }));
+    setDrafts((current) => ({ ...current, [selected]: toDraft({ ...saved[selected], slug: selected }) }));
     setMessage('Kaydedilmemiş değişiklikler iptal edildi.');
   }
 
@@ -74,11 +83,14 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
       data.set('file', file);
       data.set('altText', `${labels[selected]} ${index + 1}`);
       const response = await fetch('/api/admin/media', { method: 'POST', body: data });
-      const result = await response.json() as { asset?: { id: string; url: string }; error?: string };
+      const parsed = uploadResponseSchema.safeParse(await response.json());
+      if (!parsed.success) throw new Error('Görsel yükleme yanıtı doğrulanamadı.');
+      const result = parsed.data;
       if (!response.ok || !result.asset) throw new Error(result.error ?? 'Görsel yüklenemedi.');
+      const asset = result.asset;
       updateDraft((current) => ({
         ...current,
-        images: current.images.map((image, slot) => slot === index ? result.asset! : image),
+        images: current.images.map((image, slot) => slot === index ? asset : image),
       }));
       setMessage('Görsel yüklendi. Kalıcılaştırmak için değişiklikleri kaydedin.');
     } catch (error) {
@@ -98,6 +110,10 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
       formData.set(field, draft[field]);
     }
     formData.set('requestHeadingGoldLine', String(draft.requestHeadingGoldLine));
+    if (selected === 'maliyet-yonetimi') {
+      formData.set('videoUrl', draft.videoUrl);
+      formData.set('videoEnabled', String(draft.videoEnabled));
+    }
     draft.images.forEach((image, index) => formData.set(`image${index + 1}`, image.id ?? ''));
     try {
       const result = await saveProjectPage(formData);
@@ -107,8 +123,8 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
       }
       setSaved((current) => ({ ...current, [selected]: { ...draft, images: draft.images.map((image) => ({ ...image })) } }));
       setMessage(result.success ?? 'Değişiklikler kaydedildi.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Değişiklikler kaydedilemedi.');
+    } catch {
+      setMessage('Değişiklikler kaydedilemedi.');
     } finally {
       setSaving(false);
     }
@@ -158,10 +174,25 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
         </label>
       </div>
 
+      {selected === 'maliyet-yonetimi' && (
+        <div className="project-editor-group">
+          <h3>Maliyet planı videosu</h3>
+          <label>YouTube video bağlantısı
+            <input type="url" maxLength={2048} value={draft.videoUrl} placeholder="https://www.youtube.com/watch?v=..." onChange={(event) => updateDraft((current) => ({ ...current, videoUrl: event.target.value }))} />
+          </label>
+          {draft.videoUrl && !youtubeEmbedUrl(draft.videoUrl.trim()) && <p role="alert">Geçerli bir YouTube video bağlantısı girin.</p>}
+          <label className="project-video-toggle">
+            <input type="checkbox" checked={draft.videoEnabled} onChange={(event) => updateDraft((current) => ({ ...current, videoEnabled: event.target.checked }))} />
+            Videoyu sayfada göster
+          </label>
+          <p>Video varsayılan olarak kapalıdır. Bağlantıyı ekleyip etkinleştirdikten sonra değişiklikleri kaydedin.</p>
+        </div>
+      )}
+
       <div className="project-editor-group">
         <h3>Proje görselleri</h3>
-        <div className="project-page-editor-images">
-          {draft.images.map((image, index) => (
+        <div className={selected === 'maliyet-yonetimi' ? 'project-page-editor-images is-cost-plan' : 'project-page-editor-images'}>
+          {(selected === 'maliyet-yonetimi' ? draft.images.slice(0, 1) : draft.images).map((image, index) => (
             <div className="project-page-editor-slot" key={index}>
               <span>Görsel {index + 1}</span>
               <div className="project-page-editor-preview">
@@ -169,9 +200,9 @@ export default function ProjectPageEditor({ pages }: { pages: ProjectPageData[] 
               </div>
               <label className="admin-action-button project-image-upload">
                 <ImagePlus size={14} /> {uploading === index ? 'Yükleniyor...' : image.url ? 'Görseli değiştir' : 'Görsel yükle'}
-                <input className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading !== null} onChange={(event) => void uploadImage(index, event)} />
+                <input className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading !== null || saving} onChange={(event) => void uploadImage(index, event)} />
               </label>
-              {image.id && <button className="project-page-remove-image" type="button" onClick={() => updateDraft((current) => ({ ...current, images: current.images.map((item, slot) => slot === index ? { id: null, url: null } : item) }))}>Görseli kaldır</button>}
+              {(image.id !== removedProjectImage && (image.id || image.url)) && <button className="project-page-remove-image" type="button" disabled={saving || uploading !== null} onClick={() => updateDraft((current) => ({ ...current, images: current.images.map((item, slot) => slot === index ? { id: selected === 'maliyet-yonetimi' ? removedProjectImage : null, url: null } : item) }))}>Görseli kaldır</button>}
             </div>
           ))}
         </div>

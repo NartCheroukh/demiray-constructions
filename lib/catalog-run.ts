@@ -5,6 +5,7 @@ import { applyApprovedSkuBatch } from './catalog-batch';
 import { revertCatalogBatch, type RollbackItem } from './catalog-rollback-batch';
 import { ACTIONABLE, ACTION_LABELS, buildImportPlan, type PlanAction, type PlanRow } from './catalog-plan';
 import { normalizeSku } from './catalog-workbook';
+import { applyCatalogBrands } from './catalog-brands';
 
 const STARTED = 'catalog_import_run_started';
 const READY = 'catalog_import_run_ready';
@@ -12,11 +13,11 @@ const FINISHED = 'catalog_import_run_finished';
 const ROLLED_BACK = 'catalog_import_run_rollback';
 const ERROR = 'catalog_import_run_error';
 
-type Slim = { id: string; n: number; sku: string; name: string; a: PlanAction; rc: string; r: string; d: string; so: string; sn: string; eo: string; en: string; t: string; p?: string; v?: string; pv?: string; vv?: string; rv?: string; mt?: string; ms?: number | null; mr?: string };
+type Slim = { id: string; n: number; sku: string; name: string; a: PlanAction; rc: string; r: string; d: string; so: string; sn: string; eo: string; en: string; bo: string; bn: string; t: string; p?: string; v?: string; pv?: string; vv?: string; rv?: string; mt?: string; ms?: number | null; mr?: string };
 export type Outcome = 'Uygulandı' | 'Değişmedi' | 'Atlandı' | 'Çakışma / inceleme' | 'Eşleşme bulunamadı';
 export type RunResultRow = Slim & { outcome: Outcome; now: string };
 
-const slim = (row: PlanRow): Slim => ({ id: row.rowId, n: row.rowNumber, sku: row.sku, name: row.name, a: row.action, rc: row.reasonCode, r: row.reason, d: row.detail, so: row.skuOld, sn: row.skuNew, eo: row.eurOld, en: row.eurNew, t: row.target, p: row.productId, v: row.variantId, pv: row.productVersion, vv: row.variantVersion, rv: row.rowVersion, mt: row.matchType, ms: row.matchScore, mr: row.matchReasons });
+const slim = (row: PlanRow): Slim => ({ id: row.rowId, n: row.rowNumber, sku: row.sku, name: row.name, a: row.action, rc: row.reasonCode, r: row.reason, d: row.detail, so: row.skuOld, sn: row.skuNew, eo: row.eurOld, en: row.eurNew, bo: row.brandOld, bn: row.brandNew, t: row.target, p: row.productId, v: row.variantId, pv: row.productVersion, vv: row.variantVersion, rv: row.rowVersion, mt: row.matchType, ms: row.matchScore, mr: row.matchReasons });
 
 export function importPlanFingerprint(plan: PlanRow[]) {
   return createHash('sha256').update(JSON.stringify(plan)).digest('hex');
@@ -45,7 +46,7 @@ async function loadRun(client: PrismaClient, runId: string) {
   const logs = await client.auditLog.findMany({ where: { action: { in: [STARTED, READY, FINISHED, ROLLED_BACK] }, metadata: { contains: runId } }, orderBy: { createdAt: 'asc' } });
   const parse = (action: string) => logs.filter((log) => log.action === action).map((log) => ({ log, data: JSON.parse(log.metadata ?? '{}') })).filter((item) => item.data.runId === runId);
   const started = parse(STARTED)[0];
-  return { started: started?.data as { runId: string; importId: string; rows: Slim[] } | undefined, startedAt: started?.log.createdAt, ready: parse(READY).length > 0, finished: parse(FINISHED)[0]?.data as { results: RunResultRow[]; counts: Record<string, number>; errors: string[] } | undefined, rollbacks: parse(ROLLED_BACK).map((item) => item.data) };
+  return { started: started?.data as { runId: string; importId: string; mode?: ImportMode; rows: Slim[] } | undefined, startedAt: started?.log.createdAt, ready: parse(READY).length > 0, finished: parse(FINISHED)[0]?.data as { results: RunResultRow[]; counts: Record<string, number>; errors: string[] } | undefined, rollbacks: parse(ROLLED_BACK).map((item) => item.data) };
 }
 
 export async function activeImportRun(client: PrismaClient, importId: string) {
@@ -157,6 +158,12 @@ export async function runImportStep(client: PrismaClient, actorId: string, runId
     const sku = await applyApprovedSkuBatch(client, actorId, started.importId, changes, runId);
     if (sku.failure) return fail(sku.failure);
     if (sku.assigned) return { ok: true, done: sku.assigned, finished: false, message: `${sku.assigned} SKU ve ilgili EUR fiyatları uygulandı.` };
+  }
+  if (started.mode !== 'price') {
+    const brandRows = started.rows.filter((row) => row.p).map((row) => row.id);
+    const brands = await applyCatalogBrands(client, actorId, started.importId, runId, brandRows);
+    if (brands.failure) return fail(brands.failure);
+    if (brands.assigned) return { ok: true, done: brands.assigned, finished: false, message: `${brands.assigned} ürün markası uygulandı.` };
   }
   const eurAllowed = priceRows;
   const eur = await applyReadyEurPrices(client, actorId, started.importId, undefined, { allowed: eurAllowed, expectedEur, expectedNewEur, expectedProduct, expectedVariant, expectedNewSku, expectedProductVersion, expectedVariantVersion, expectedRowVersion, runId });

@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { removedProjectImage, resolveProjectPageImage } from '@/lib/project-page-images';
 
 export const projectPageSlugs = ['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi'] as const;
 export type ProjectPageSlug = (typeof projectPageSlugs)[number];
@@ -14,7 +15,9 @@ export type ProjectPageField =
   | 'drawingHeading'
   | 'drawingContent'
   | 'additionalContent1'
-  | 'additionalContent2';
+  | 'additionalContent2'
+  | 'videoUrl'
+  | 'videoEnabled';
 
 export function projectPageSettingKey(slug: ProjectPageSlug, field: ProjectPageField) {
   return `project_page_${slug.replaceAll('-', '_')}_${field}`;
@@ -36,6 +39,8 @@ export type ProjectPageData = {
   drawingContent: string;
   additionalContent1: string;
   additionalContent2: string;
+  videoUrl: string;
+  videoEnabled: boolean;
   images: Array<{ id: string | null; url: string | null }>;
 };
 
@@ -44,14 +49,15 @@ export async function getProjectPages(): Promise<ProjectPageData[]> {
     where: { key: { in: projectPageSlugs.flatMap((slug) => [
       projectPageSettingKey(slug, 'title'),
       projectPageSettingKey(slug, 'content'),
-      ...(['image1', 'image2', 'image3', 'intro', 'requestHeading', 'requestHeadingGoldLine', 'drawingHeading', 'drawingContent', 'additionalContent1', 'additionalContent2'] as const)
+      ...(['image1', 'image2', 'image3', 'intro', 'requestHeading', 'requestHeadingGoldLine', 'drawingHeading', 'drawingContent', 'additionalContent1', 'additionalContent2', 'videoUrl', 'videoEnabled'] as const)
         .map((field) => projectPageSettingKey(slug, field)),
     ]) } },
+    select: { key: true, value: true },
   });
   const values = new Map(settings.map((setting) => [setting.key, setting.value]));
   const imageIds = projectPageImageSettingKeys
     .map((key) => values.get(key))
-    .filter((id): id is string => Boolean(id));
+    .filter((id): id is string => Boolean(id) && id !== removedProjectImage);
   const assets = imageIds.length
     ? await prisma.mediaAsset.findMany({ where: { id: { in: imageIds } }, select: { id: true, url: true } })
     : [];
@@ -82,7 +88,9 @@ export async function getProjectPages(): Promise<ProjectPageData[]> {
       drawingContent: values.get(projectPageSettingKey(slug, 'drawingContent')) ?? values.get(projectPageSettingKey(slug, 'content')) ?? '',
       additionalContent1: values.get(projectPageSettingKey(slug, 'additionalContent1')) ?? '',
       additionalContent2: values.get(projectPageSettingKey(slug, 'additionalContent2')) ?? '',
-      images: imageIds.map((id) => ({ id, url: id ? assetsById.get(id) ?? null : null })),
+      videoUrl: values.get(projectPageSettingKey(slug, 'videoUrl')) ?? '',
+      videoEnabled: values.get(projectPageSettingKey(slug, 'videoEnabled')) === 'true',
+      images: imageIds.map((id, index) => resolveProjectPageImage(slug, index, id, id ? assetsById.get(id) ?? null : null)),
     };
   });
 }

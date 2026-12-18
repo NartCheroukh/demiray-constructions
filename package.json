@@ -12,6 +12,7 @@
     "test:catalog:prepare": "tsx prisma/catalog-test-command.ts prepare",
     "test:catalog:integration": "tsx prisma/catalog-test-command.ts integration",
     "test:proforma": "tsx --test lib/proforma.test.ts",
+    "catalog:apply-brands": "tsx prisma/apply-catalog-brands.ts",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
     "prisma:studio": "prisma studio",

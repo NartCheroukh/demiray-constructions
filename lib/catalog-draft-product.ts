@@ -3,6 +3,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { slugify } from './utils';
 import { excelSourceMatchesPrice, hasVerifiedWorkbookSource, workbookUnitMatches } from './eur-pricing';
 import { hasBlockingPriceIssue, importSku, normalizeName, normalizeSku } from './catalog-workbook';
+import { ensureCatalogBrands, getWorkbookBrandNames } from './catalog-brands';
 
 export class CatalogDraftProductError extends Error {}
 
@@ -103,11 +104,14 @@ export async function createCatalogDraftProduct(client: PrismaClient, actorId: s
       if (slugOwner(slug)) slug = `${baseSlug}-${(slugify(productSku) || randomUUID().slice(0, 8)).slice(0, 32)}`;
       if (slugOwner(slug)) slug = `${baseSlug}-${randomUUID().slice(0, 8)}`;
       const pricingMode = productPrice || rowPrice ? 'FIXED' : 'QUOTE_ONLY';
+      const sourceBrand = getWorkbookBrandNames(row.source);
+      const brand = sourceBrand ? await ensureCatalogBrands(tx, sourceBrand) : null;
       const product = await tx.product.create({
         data: {
           name,
           slug,
           sku: productSku,
+          brandId: brand?.primaryId ?? undefined,
           regularPrice: productPrice?.toNumber() ?? 0,
           eurSalePrice: productPrice,
           currencyCode: 'EUR',

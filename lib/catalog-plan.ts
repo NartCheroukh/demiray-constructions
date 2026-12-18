@@ -4,6 +4,7 @@ import { HELD_REASON_LABELS, suggestSkuAssignments } from './catalog-suggestions
 import { PRICE_BLOCKING_ISSUES, ISSUE, categoriesCompatible, importSku, normalizeName, normalizeSku } from './catalog-workbook';
 import { hasVerifiedWorkbookSource } from './eur-pricing';
 import { createIdentityIndex, hasApprovedManualPrice, resolveApprovedIdentity } from './catalog-identity';
+import { getWorkbookBrandNames, splitCatalogBrandNames } from './catalog-brands';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -30,6 +31,8 @@ export type PlanRow = {
   skuProposed: string;
   eurOld: string;
   eurNew: string;
+  brandOld: string;
+  brandNew: string;
   productVersion: string;
   variantVersion: string;
   rowVersion: string;
@@ -109,7 +112,7 @@ export async function buildImportPlan(db: Db, importId: string) {
     const metadata = marker && typeof marker === 'object' && !Array.isArray(marker) ? marker : null;
     const base: PlanRow = {
       rowId: row.id, rowNumber: row.rowNumber, sheet: typeof metadata?.sheet === 'string' ? metadata.sheet : '', excelRow: typeof metadata?.excelRow === 'number' ? metadata.excelRow : row.rowNumber, sku: row.sku, name: row.name, category: [row.generalName, row.categoryLabel].filter(Boolean).join(' / '),
-      action: 'unchanged', reasonCode: '', reason: '', detail: '', conflicts: [], target: '', productId: '', variantId: '', skuOld: '', skuNew: '', skuProposed: importSku(row.sku), eurOld: '', eurNew: row.eurPrice?.toFixed(2) ?? '', productVersion: '', variantVersion: '', rowVersion: versions.rows.get(row.id) ?? '',
+      action: 'unchanged', reasonCode: '', reason: '', detail: '', conflicts: [], target: '', productId: '', variantId: '', skuOld: '', skuNew: '', skuProposed: importSku(row.sku),       eurOld: '', eurNew: row.eurPrice?.toFixed(2) ?? '', brandOld: '', brandNew: splitCatalogBrandNames(getWorkbookBrandNames(row.source))[0] ?? '', productVersion: '', variantVersion: '', rowVersion: versions.rows.get(row.id) ?? '',
       matchType: identity?.matchType ?? '', matchScore: identity?.score ?? null, matchReasons: identity?.reason ?? '', canApplySku: false, canApplyPrice: false,
       issues: Array.isArray(row.issues) ? row.issues.filter((issue): issue is string => typeof issue === 'string') : [],
     };
@@ -122,7 +125,8 @@ export async function buildImportPlan(db: Db, importId: string) {
       const target = variant ? `Varyant: ${stored.name} · ${variant.name}` : `Ürün: ${stored.name}`;
       const currentSku = variant ? variant.sku : stored.sku;
       const eurOld = (variant ? variant.eurSalePrice : stored.eurSalePrice)?.toFixed(2) ?? '';
-      const info = { target, productId: stored.id, variantId: variant?.id ?? '', skuOld: currentSku ?? '', skuNew: currentSku ?? '', eurOld };
+      const sourceBrand = splitCatalogBrandNames(getWorkbookBrandNames(row.source))[0] ?? '';
+      const info = { target, productId: stored.id, variantId: variant?.id ?? '', skuOld: currentSku ?? '', skuNew: currentSku ?? '', eurOld, brandOld: stored.brand?.name ?? '', brandNew: sourceBrand };
       if (!identity) return result('review', 'no_match', 'Ürün kimliği güvenilir biçimde doğrulanamadı.', info);
       const next = readyById.get(row.id);
       const manualPrice = hasApprovedManualPrice(row, approvals.get(row.id));

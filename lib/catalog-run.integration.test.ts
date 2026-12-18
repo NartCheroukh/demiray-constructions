@@ -18,7 +18,7 @@ test('limits an approved combined change to the selected fields', () => {
   const row: PlanRow = {
     rowId: 'row', rowNumber: 1, sheet: 'Fiyat', excelRow: 1, sku: 'NEW', name: 'Ürün', category: '',
     action: 'sku_and_price', reasonCode: '', reason: '', detail: '', conflicts: [], target: '', productId: 'p', variantId: '',
-    skuOld: 'OLD', skuNew: 'NEW', skuProposed: 'NEW', eurOld: '10.00', eurNew: '20.00',
+    skuOld: 'OLD', skuNew: 'NEW', skuProposed: 'NEW', eurOld: '10.00', eurNew: '20.00', brandOld: 'Eski Marka', brandNew: 'Yeni Marka',
     productVersion: '1', variantVersion: '', rowVersion: '1', matchType: 'exact', matchScore: 100, matchReasons: '',
     canApplySku: true, canApplyPrice: true, issues: [],
   };

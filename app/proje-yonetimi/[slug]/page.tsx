@@ -5,6 +5,7 @@ import ProjectInquiryForm from '@/components/store/project-inquiry-form';
 import ProjectReviews from '@/components/store/project-reviews';
 import { getProjectUploadLimits } from '@/lib/project-submission';
 import LocaleText from '@/components/store/locale-text';
+import { costPlanVideoEmbedUrl } from '@/lib/project-page-video';
 
 export default async function ProjectPage(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
@@ -13,6 +14,7 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
   if (!page) notFound();
   const uploadLimits = getProjectUploadLimits();
   const images = page.slug === 'maliyet-yonetimi' ? page.images.slice(0, 1) : page.images;
+  const videoUrl = page.slug === 'maliyet-yonetimi' ? costPlanVideoEmbedUrl(page.videoEnabled, page.videoUrl) : null;
 
   return (
     <article className="project-page container-shell">
@@ -24,7 +26,7 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
         </h1>
       </header>
       <div className="project-page-content"><LocaleText>{page.intro}</LocaleText></div>
-      <div className="project-page-images">
+      <div className={page.slug === 'maliyet-yonetimi' ? `project-page-images is-cost-plan${videoUrl ? ' has-video' : ''}` : 'project-page-images'}>
         {images.map((image, index) => (
           <figure className="project-page-image" key={index}>
             {image.url
@@ -32,6 +34,17 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
               : <figcaption className="project-page-image-placeholder"><LocaleText>Görsel henüz eklenmedi</LocaleText> {index + 1}</figcaption>}
           </figure>
         ))}
+        {videoUrl && (
+          <iframe
+            className="project-page-video"
+            src={videoUrl}
+            title="Maliyet yönetimi videosu"
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        )}
       </div>
       <section className="project-page-section">
         <h2><LocaleText>{page.drawingHeading}</LocaleText></h2>

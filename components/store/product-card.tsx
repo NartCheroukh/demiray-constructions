@@ -8,7 +8,7 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
-import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from '@/lib/product-card-brands';
+import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from '@/lib/product-card-brands';
 
 type ProductCardData = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
 
@@ -105,7 +105,7 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
               {cardBrands.map((brand) => (
                 <span className="product-card-brand" key={brand.name}>
                   {brand.logo && <ResilientImage src={brand.logo} alt="" width={72} height={28} className="product-card-brand-logo" fallbackSrc="/product-image-placeholder-dark.svg" />}
-                  <span>{brand.name}</span>
+                  <span>{formatBrandName(brand.name)}</span>
                 </span>
               ))}
             </div>

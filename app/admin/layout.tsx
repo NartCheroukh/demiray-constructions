@@ -1,8 +1,6 @@
 import Link from 'next/link';
 import { Boxes, FileText, FileSpreadsheet, Image, LayoutDashboard, Package, ShoppingBag, Users, Tags, ScrollText, ListOrdered, PanelsTopLeft, MessageSquare, Star, Settings, Languages, ReceiptText } from 'lucide-react';
-import { getServerSession } from 'next-auth';
-import { redirect } from 'next/navigation';
-import { authOptions } from '@/lib/auth';
+import { requireAdmin } from '@/lib/admin-access';
 import SignOutButton from '@/components/admin/sign-out-button';
 
 const navItems = [
@@ -25,11 +23,8 @@ const navItems = [
   { label: 'Audit Log', href: '/admin/audit-log', icon: ScrollText },
 ];
 
-const adminRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
-
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user || !adminRoles.has(session.user.role)) redirect('/admin-login');
+  const user = await requireAdmin();
 
   return (
     <div className="admin-shell">
@@ -47,7 +42,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               </Link>
             ))}
         </nav>
-        <div className="admin-sidebar-footer"><span>{session.user.name ?? session.user.email}</span><SignOutButton /></div>
+        <div className="admin-sidebar-footer"><span>{user.name ?? user.email}</span><SignOutButton /></div>
       </aside>
       <main className="admin-main">{children}</main>
     </div>

@@ -8,6 +8,7 @@ import { getActiveCategoryRecords } from '@/lib/categories-server';
 import LocaleText from '@/components/store/locale-text';
 import CatalogArchitecturalBackground from '@/components/store/catalog-architectural-background';
 import { confirmedRebarPrice } from '@/lib/sale-currency';
+import { formatBrandName } from '@/lib/product-card-brands';
 
 export type CatalogSearchParams = {
   q?: string;
@@ -76,7 +77,7 @@ function CatalogFilters({
           <summary><LocaleText>Marka</LocaleText></summary>
           <select name="marka" defaultValue={selectedBrand} aria-label="Marka">
             <option value=""><LocaleText>Tüm Markalar</LocaleText></option>
-            {brands.map((brand) => <option value={brand.slug} key={brand.id} data-no-translate>{brand.name}</option>)}
+            {brands.map((brand) => <option value={brand.slug} key={brand.id} data-no-translate>{formatBrandName(brand.name)}</option>)}
           </select>
         </details>
         <details className="catalog-filter-section" open={Boolean(searchParams.min || searchParams.max)}>

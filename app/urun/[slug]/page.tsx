@@ -17,7 +17,7 @@ import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
-import { getProductDisplayBrand, getRequestedProductBrands, withRequestedBrands } from '@/lib/product-card-brands';
+import { formatBrandName, getProductDisplayBrand, getRequestedProductBrands, withRequestedBrands } from '@/lib/product-card-brands';
 
 export default async function ProductPage(
   props: {
@@ -62,7 +62,7 @@ export default async function ProductPage(
   const requestedBrands = getRequestedProductBrands(product);
   const displayBrandNames = withRequestedBrands(product.name,
     (requestedBrands.length ? requestedBrands : displayBrand ? [displayBrand.name] : []).map((name) => ({ name })),
-  ).map((brand) => brand.name);
+  ).map((brand) => formatBrandName(brand.name));
   const variants = product.variants.map((variant) => ({
     id: variant.id,
     name: variant.name,

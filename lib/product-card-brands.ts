@@ -46,6 +46,10 @@ const requestedProductBrands: Readonly<Record<string, { id: string; brands: read
   'BW-140': { id: 'cmv8fygk30006efnwplsz1cb2', brands: requestedBrands.cabinet },
 };
 
+export function formatBrandName(name: string): string {
+  return name.toLocaleLowerCase('tr-TR');
+}
+
 export function withRequestedBrands<T extends { name: string }>(productName: string, brands: readonly T[]): Array<T | { name: string; logo: null }> {
   const words = slugify(productName).split('-');
   const has = (word: string) => words.includes(word);

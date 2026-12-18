@@ -562,7 +562,7 @@ body { overflow-x: hidden; }
 .related-products { padding-top: 58px; }
 
 .site-footer { padding: 54px 0 23px; border-top: 1px solid rgba(210, 174, 70, 0.16); background: linear-gradient(180deg, #080807, #050505 65%); }
-.footer-columns { display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 45px; padding-bottom: 42px; }
+.footer-columns { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 45px; padding-bottom: 42px; }
 .footer-brand { width: fit-content; padding: 0; border: 0; }
 .footer-brand .brand-mark { width: 34px; height: 34px; }
 .footer-brand-column p { max-width: 230px; margin: 16px 0 0; color: #77766f; font-size: 9px; line-height: 1.8; }
@@ -571,9 +571,6 @@ body { overflow-x: hidden; }
 .footer-column li,
 .footer-column a { color: #83827b; font-size: 9px; line-height: 1.6; }
 .footer-column a:hover { color: var(--primary-strong); }
-.footer-contact ul { gap: 12px; }
-.footer-contact li { display: flex; align-items: flex-start; gap: 9px; }
-.footer-contact li > svg { flex: 0 0 auto; margin-top: 1px; color: var(--primary); }
 .footer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding-top: 15px; border-top: 1px solid rgba(210, 174, 70, 0.14); color: #4f4e49; font-size: 7px; letter-spacing: 0.08em; }
 .footer-keywords { color: #89702d; font-size: 7px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; }
 
@@ -1835,6 +1832,32 @@ body { overflow-x: hidden; }
 .project-page-editor-preview img {
   object-fit: cover;
 }
+.project-page-images.is-cost-plan {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 600px;
+  margin-left: max(0px, calc(50% - 440px));
+  margin-right: auto;
+}
+.project-page-images.is-cost-plan.has-video {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: none;
+  margin-left: 0;
+  align-items: center;
+}
+.project-page-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: #11110f;
+}
+.project-page-images.is-cost-plan .project-page-image,
+.project-page-editor-images.is-cost-plan .project-page-editor-preview {
+  aspect-ratio: 1;
+}
+.project-page-images.is-cost-plan img,
+.project-page-editor-images.is-cost-plan img {
+  object-fit: contain;
+}
 .project-page-image-placeholder {
   display: grid;
   width: 100%;
@@ -1935,6 +1958,14 @@ body { overflow-x: hidden; }
   background: #080808;
   color: #e7e6e1;
   font: inherit;
+}
+.project-page-editor .project-editor-group .project-video-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-page-editor .project-editor-group .project-video-toggle input {
+  width: auto;
 }
 .project-page-editor .project-editor-group textarea {
   min-height: 90px;
@@ -2279,7 +2310,8 @@ body { overflow-x: hidden; }
 
 @media (max-width: 760px) {
   .project-page-images,
-  .project-page-editor-images {
+  .project-page-editor-images,
+  .project-page-images.is-cost-plan.has-video {
     grid-template-columns: 1fr;
   }
   .project-page-image {

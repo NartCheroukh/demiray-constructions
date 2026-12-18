@@ -48,8 +48,8 @@ test('renders the complete assigned brand directly below the product name and be
   const brandPosition = html.indexOf('class="product-card-brands"');
   const pricePosition = html.indexOf('class="product-card-price-row"');
   assert.ok(namePosition >= 0 && brandPosition > namePosition && pricePosition > brandPosition);
-  assert.ok(html.includes(brand));
-  assert.equal(html.split(brand).length - 1, 1);
+  assert.ok(html.includes(brand.toLocaleLowerCase('tr-TR')));
+  assert.equal(html.split(brand.toLocaleLowerCase('tr-TR')).length - 1, 1);
   assert.ok(html.includes('long name layout validation product'));
 });
 
@@ -57,11 +57,12 @@ test('keeps supplemental brands and shows DEMİRAY on products without an assign
   const ceramic = { ...product, name: 'Seramik Kaplama' };
   const brandedHtml = renderCard(ceramic);
   for (const brand of getFlooringCardBrands(ceramic)) {
-    assert.ok(brandedHtml.indexOf(brand) < brandedHtml.indexOf('class="product-card-price-row"'));
-    assert.ok(brandedHtml.includes(brand));
+    const displayedBrand = brand.toLocaleLowerCase('tr-TR');
+    assert.ok(brandedHtml.indexOf(displayedBrand) < brandedHtml.indexOf('class="product-card-price-row"'));
+    assert.ok(brandedHtml.includes(displayedBrand));
   }
   const unbrandedHtml = renderCard(product);
-  assert.ok(unbrandedHtml.includes('DEMİRAY'));
+  assert.ok(unbrandedHtml.includes('demiray'));
   assert.ok(unbrandedHtml.includes('class="product-card-summary"'));
   assert.ok(unbrandedHtml.includes('class="product-card-price-row"'));
   assert.ok(unbrandedHtml.includes('class="product-card-action"'));
@@ -74,19 +75,19 @@ test('renders approved multi-brand and engineered flooring labels before pricing
     sku: 'BW-010',
     brand: { name: 'Existing brand', logo: null, isActive: true },
   });
-  assert.ok(bathroom.indexOf('VitrA') < bathroom.indexOf('E.C.A.'));
-  assert.ok(bathroom.indexOf('E.C.A.') < bathroom.indexOf('class="product-card-price-row"'));
+  assert.ok(bathroom.indexOf('vitra') < bathroom.indexOf('e.c.a.'));
+  assert.ok(bathroom.indexOf('e.c.a.') < bathroom.indexOf('class="product-card-price-row"'));
   assert.ok(!bathroom.includes('Existing brand'));
   assert.match(bathroom, /class="product-card-brands" data-no-translate/);
 
   const engineered = renderCard({ ...product, id: 'cmv6dh4hy000d14ldkktyjd64', sku: 'ZK-100', name: 'Lamine parke' });
-  assert.ok(engineered.includes('Şerifoğlu'));
+  assert.ok(engineered.includes('şerifoğlu'));
 });
 
 test('renders name-matched brands in the requested order on the product card', () => {
   const html = renderCard({ ...product, name: 'İç Cephe Duvar Boyası' });
-  assert.ok(html.indexOf('Jotun') > html.indexOf('class="product-card-brands"'));
-  assert.ok(html.indexOf('Jotun') < html.indexOf('Filli Boya'));
-  assert.ok(html.indexOf('Filli Boya') < html.indexOf('DEMİRAY'));
-  assert.ok(html.indexOf('DEMİRAY') < html.indexOf('class="product-card-price-row"'));
+  assert.ok(html.indexOf('jotun') > html.indexOf('class="product-card-brands"'));
+  assert.ok(html.indexOf('jotun') < html.indexOf('filli boya'));
+  assert.ok(html.indexOf('filli boya') < html.indexOf('demiray'));
+  assert.ok(html.indexOf('demiray') < html.indexOf('class="product-card-price-row"'));
 });

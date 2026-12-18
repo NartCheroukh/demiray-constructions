@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
+import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
 
 const categories = new Set(['electric-tools', 'electric-tools-child']);
+
+test('formats brand labels in lowercase using Turkish casing', () => {
+  assert.equal(formatBrandName('DEMİRAY'), 'demiray');
+  assert.equal(formatBrandName('İZELTAŞ'), 'izeltaş');
+  assert.equal(formatBrandName('KARABÜK'), 'karabük');
+});
 
 test('adds requested brands in order while preserving and deduplicating existing brands', () => {
   assert.deepEqual(withRequestedBrands('İç Cephe Duvar Boyası', [{ name: 'Filli Boya' }]).map((brand) => brand.name), [

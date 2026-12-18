@@ -35,7 +35,7 @@ export default async function AdminDashboardPage() {
     prisma.product.findMany({ where: { isActive: true }, select: { id: true, name: true, slug: true, stockQuantity: true, lowStockThreshold: true } }),
     prisma.order.findMany({ where: { createdAt: { gte: week }, status: { in: [...paidStatuses] } }, select: { total: true, createdAt: true } }),
     prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 6, include: { user: { select: { name: true, email: true } } } }),
-    prisma.quoteRequest.findMany({ orderBy: { createdAt: 'desc' }, take: 4, select: { id: true, name: true, surname: true, company: true, productName: true, requestedQty: true, createdAt: true } }),
+    prisma.quoteRequest.findMany({ where: { status: 'YENI' }, orderBy: { createdAt: 'desc' }, take: 4, select: { id: true, name: true, surname: true, company: true, productName: true, requestedQty: true, createdAt: true } }),
   ]);
   const criticalStockProducts = stockProducts.filter((product) => product.stockQuantity <= product.lowStockThreshold);
   const dailySales = Array.from({ length: 7 }, (_, index) => {

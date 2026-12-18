@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useState, useTransition } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 
@@ -54,7 +55,7 @@ export default function OrderList({ parentId, items, saveLabel, onSave }: {
           >
             <span className="admin-order-grip" aria-hidden="true"><GripVertical size={14} /></span>
             <span className="admin-order-number">{index + 1}</span>
-            {item.thumb !== undefined && (item.thumb ? <img className="admin-order-thumb" src={item.thumb} alt="" width={40} height={40} draggable={false} /> : <span className="admin-order-thumb" />)}
+            {item.thumb !== undefined && (item.thumb ? <Image className="admin-order-thumb" src={item.thumb} alt="" width={40} height={40} draggable={false} /> : <span className="admin-order-thumb" />)}
             <span className="admin-order-name"><strong>{item.name}</strong>{item.meta && <small>{item.meta}</small>}</span>
             {item.badge && <span className={item.inactive ? 'admin-product-status' : 'admin-product-status is-active'}>{item.badge}</span>}
             <span className="admin-order-buttons">
