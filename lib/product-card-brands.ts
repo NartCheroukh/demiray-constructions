@@ -201,6 +201,15 @@ export function getElectricToolCardBrands(
   return electricToolBrands;
 }
 
+export function getManualToolCardBrands(
+  product: { categoryId: string | null },
+  manualToolCategoryIds: ReadonlySet<string>,
+): readonly string[] {
+  return product.categoryId && manualToolCategoryIds.has(product.categoryId)
+    ? ['İzeltaş', 'Nippy']
+    : [];
+}
+
 export function getFlooringCardBrands(product: { id?: string; name: string; sku: string }): readonly string[] {
   if (shouldHideProductBrand(product)) return [];
 

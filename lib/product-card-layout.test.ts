@@ -30,12 +30,12 @@ const product: ComponentProps<typeof ProductCard>['product'] = {
   variants: [],
 };
 
-function renderCard(value: typeof product) {
+function renderCard(value: typeof product, manualToolCategoryIds?: ReadonlySet<string>) {
   const props: ComponentProps<typeof SiteLocaleProvider> = {
     initialLocale: 'tr',
     initialTranslations: {},
     activeLocales: ['tr'],
-    children: createElement(ProductCard, { product: value, detailsInsteadOfCart: true }),
+    children: createElement(ProductCard, { product: value, manualToolCategoryIds }),
   };
   return renderToStaticMarkup(createElement(SiteLocaleProvider, props));
 }
@@ -90,4 +90,24 @@ test('renders name-matched brands in the requested order on the product card', (
   assert.ok(html.indexOf('jotun') < html.indexOf('filli boya'));
   assert.ok(html.indexOf('filli boya') < html.indexOf('demiray'));
   assert.ok(html.indexOf('demiray') < html.indexOf('class="product-card-price-row"'));
+});
+
+test('routes stocked catalog products to product details instead of adding them directly to cart', () => {
+  const html = renderCard({ ...product, stockQuantity: 5, regularPrice: 10 });
+  assert.match(html, /<a class="product-card-action" href="\/urun\/layout-validation-product">/);
+  assert.match(html, /Ürün Detayı/);
+  assert.doesNotMatch(html, /Sepete Ekle|Stokta Yok|Teklif İste/);
+});
+
+test('shows only İzeltaş and Nippy on hand-tool product cards', () => {
+  const html = renderCard({
+    ...product,
+    categoryId: 'manual-tools',
+    sku: 'EAL-010',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  }, new Set(['manual-tools']));
+  assert.ok(html.includes('izeltaş'));
+  assert.ok(html.includes('nippy'));
+  assert.ok(!html.includes('demiray'));
+  assert.ok(!html.includes('Existing brand'));
 });

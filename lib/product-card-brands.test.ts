@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, getSkuRequestedBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
+import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getManualToolCardBrands, getProductDisplayBrand, getRequestedProductBrands, getSkuRequestedBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
 
 const categories = new Set(['electric-tools', 'electric-tools-child']);
 
@@ -104,6 +104,14 @@ test('shows customer-approved brands only for the verified SKU and product ID pa
 test('shows each electric tool brand in eligible categories', () => {
   assert.deepEqual(getElectricToolCardBrands({ categoryId: 'electric-tools', sku: 'ELAL-040' }, categories), ['Catpower', 'Bosch', 'Osaka']);
   assert.deepEqual(getElectricToolCardBrands({ categoryId: 'electric-tools-child', sku: 'ELAL-050' }, categories), ['Catpower', 'Bosch', 'Osaka']);
+});
+
+test('shows İzeltaş and Nippy only for hand-tool categories', () => {
+  const manualToolCategories = new Set(['manual-tools', 'manual-tools-child']);
+  assert.deepEqual(getManualToolCardBrands({ categoryId: 'manual-tools' }, manualToolCategories), ['İzeltaş', 'Nippy']);
+  assert.deepEqual(getManualToolCardBrands({ categoryId: 'manual-tools-child' }, manualToolCategories), ['İzeltaş', 'Nippy']);
+  assert.deepEqual(getManualToolCardBrands({ categoryId: 'electric-tools' }, manualToolCategories), []);
+  assert.deepEqual(getManualToolCardBrands({ categoryId: null }, manualToolCategories), []);
 });
 
 test('excludes the three specified products and unrelated or sample products', () => {

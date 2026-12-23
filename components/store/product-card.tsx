@@ -1,14 +1,12 @@
 import Link from 'next/link';
-import { ArrowRight, ShoppingCart } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type { Prisma } from '@prisma/client';
 import LocaleText from '@/components/store/locale-text';
 import ResilientImage from '@/components/store/resilient-image';
-import ProductCardAddButton from '@/components/store/product-card-add-button';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
-import { isStockUnitCompatible } from '@/lib/sale-unit';
 import { getProductHref } from '@/lib/product-links';
-import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from '@/lib/product-card-brands';
+import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getManualToolCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from '@/lib/product-card-brands';
 
 type ProductCardData = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
 
@@ -45,7 +43,7 @@ export const productCardSelect = {
   },
 } satisfies Prisma.ProductSelect;
 
-export default function ProductCard({ product, priority = false, detailsInsteadOfCart = false, electricToolCategoryIds }: { product: ProductCardData; priority?: boolean; detailsInsteadOfCart?: boolean; electricToolCategoryIds?: ReadonlySet<string> }) {
+export default function ProductCard({ product, priority = false, electricToolCategoryIds, manualToolCategoryIds }: { product: ProductCardData; priority?: boolean; electricToolCategoryIds?: ReadonlySet<string>; manualToolCategoryIds?: ReadonlySet<string> }) {
   const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
   const isDevelopmentSample = product.sku.startsWith('DEV-');
   const variantPrices = product.variants.flatMap((variant) => {
@@ -65,22 +63,26 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
       ? variantEstimates.reduce<typeof variantEstimates[number] | null>((lowest, current) => !lowest || current.amount.lt(lowest.amount) ? current : lowest, null)
       : getEurPriceEstimate(product);
   const displayPrice = confirmedPrice ?? estimates?.amount ?? null;
-  const isQuoteOnly = !isDevelopmentSample && !confirmedPrice && !estimates;
   const isEstimateOnly = !isDevelopmentSample && !confirmedPrice && Boolean(estimates);
   const displayUnit = (isEstimateOnly ? estimates?.displayUnit ?? product.unit : product.unit).toLocaleLowerCase('tr-TR');
   const productHref = getProductHref(product.slug);
   const electricToolBrands = electricToolCategoryIds ? getElectricToolCardBrands(product, electricToolCategoryIds) : [];
+  const manualToolBrands = manualToolCategoryIds ? getManualToolCardBrands(product, manualToolCategoryIds) : [];
   const flooringBrands = getFlooringCardBrands(product);
   const assignedBrand = getProductDisplayBrand(product);
   const requestedBrands = getRequestedProductBrands(product);
-  const baseCardBrands: { name: string; logo: string | null }[] = requestedBrands.length
-    ? requestedBrands.map((name) => ({ name, logo: null }))
+  const baseCardBrands: { name: string; logo: string | null }[] = manualToolBrands.length
+    ? manualToolBrands.map((name) => ({ name, logo: null }))
+    : requestedBrands.length
+      ? requestedBrands.map((name) => ({ name, logo: null }))
     : shouldHideProductBrand(product)
     ? []
     : assignedBrand
       ? [assignedBrand]
       : (electricToolBrands.length ? electricToolBrands : flooringBrands).map((name) => ({ name, logo: null }));
-  const cardBrands = withRequestedBrands(product.name, baseCardBrands, product.sku);
+  const cardBrands = manualToolBrands.length
+    ? baseCardBrands
+    : withRequestedBrands(product.name, baseCardBrands, product.sku);
 
   return (
     <article className="product-card">
@@ -123,33 +125,9 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
         <p className="product-card-estimate-note" aria-hidden={isEstimateOnly ? undefined : true}>
           {isEstimateOnly && <LocaleText>Bilgilendirme amaçlı; satın alma kapalı.</LocaleText>}
         </p>
-        {isDevelopmentSample || detailsInsteadOfCart ? (
-          <Link href={productHref} className="product-card-action">
-            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
-          </Link>
-        ) : isQuoteOnly ? (
-          <Link href={`${productHref}#teklif-iste`} className="product-card-action">
-            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Teklif İste</LocaleText>
-          </Link>
-        ) : product.variants.length > 0 ? (
-          <Link href={productHref} className="product-card-action">
-            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Seçenekleri Gör</LocaleText>
-          </Link>
-        ) : isEstimateOnly ? (
-          <Link href={productHref} className="product-card-action">
-            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
-          </Link>
-        ) : !isStockUnitCompatible(product.unit, product.stockUnit) ? (
-          <Link href={productHref} className="product-card-action">
-            <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
-          </Link>
-        ) : product.stockQuantity > 0 ? (
-          <ProductCardAddButton productId={product.id} />
-        ) : (
-          <button className="product-card-action" type="button" disabled>
-            <ShoppingCart size={15} strokeWidth={1.6} /><LocaleText>Stokta Yok</LocaleText>
-          </button>
-        )}
+        <Link href={productHref} className="product-card-action">
+          <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
+        </Link>
       </div>
     </article>
   );

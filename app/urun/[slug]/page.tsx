@@ -69,14 +69,20 @@ export default async function ProductPage(
   const categoryPath = product.categoryId
     ? findCategoryPathById(buildCategoryTree(categoryRecords), product.categoryId)
     : null;
+  const isManualToolCategory = Boolean(categoryPath?.some((category) => category.slug === 'el-aletleri'));
+  const manualToolCategoryIds = isManualToolCategory && product.categoryId
+    ? new Set([product.categoryId])
+    : new Set<string>();
   const customerId = session?.user?.role === 'CUSTOMER' ? session.user.id : null;
   const favorite = customerId ? await prisma.wishlistItem.findFirst({ where: { productId: product.id, wishlist: { userId: customerId } }, select: { id: true } }) : null;
   const isDevelopmentSample = product.sku.startsWith('DEV-');
   const displayBrand = getProductDisplayBrand(product);
   const requestedBrands = getRequestedProductBrands(product);
-  const displayBrandNames = withRequestedBrands(product.name,
-    (requestedBrands.length ? requestedBrands : displayBrand ? [displayBrand.name] : []).map((name) => ({ name })),
-  ).map((brand) => formatBrandName(brand.name));
+  const displayBrandNames = isManualToolCategory
+    ? ['İzeltaş', 'Nippy'].map(formatBrandName)
+    : withRequestedBrands(product.name,
+      (requestedBrands.length ? requestedBrands : displayBrand ? [displayBrand.name] : []).map((name) => ({ name })),
+    ).map((brand) => formatBrandName(brand.name));
   const variants = product.variants.map((variant) => ({
     id: variant.id,
     name: variant.name,
@@ -184,7 +190,7 @@ export default async function ProductPage(
             <Link href="/urunler" className="section-link"><LocaleText>Tümünü Gör</LocaleText> <ArrowRight size={13} /></Link>
           </div>
           <div className="product-grid">
-            {relatedProducts.map((item) => <ProductCard key={item.id} product={item} />)}
+            {relatedProducts.map((item) => <ProductCard key={item.id} product={item} manualToolCategoryIds={manualToolCategoryIds} />)}
           </div>
         </section>
       )}
