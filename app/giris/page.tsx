@@ -5,6 +5,8 @@ import CustomerLoginForm from '@/components/store/customer-login-form';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
+export const metadata = { title: 'Giriş Yap', robots: { index: false, follow: false } };
+
 export default async function CustomerLoginPage(
   props: { searchParams: Promise<{ callbackUrl?: string; error?: string; registered?: string }> }
 ) {
@@ -24,7 +26,7 @@ export default async function CustomerLoginPage(
         {searchParams.error === 'unauthorized' && <p className="customer-form-error">Bu hesap yönetim paneline erişemez.</p>}
         <CustomerLoginForm callbackUrl={callbackUrl} />
         <p className="customer-auth-switch">Hesabınız yok mu? <Link href="/kayit">Kayıt Ol</Link></p>
-        <Link className="customer-admin-link" href="/admin-login">Yönetici girişi</Link>
+
       </section>
     </main>
   );

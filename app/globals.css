@@ -5591,3 +5591,38 @@ html[dir="rtl"] .account-menu-wrap > .account-menu { right: auto; left: 0; }
 }
 .catalog-tabs { margin: 0 0 18px; }
 .catalog-source-json { max-height: 360px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Storefront service navigation and quote requests */
+.service-overview { padding-block: clamp(48px, 8vw, 108px); }
+.service-overview h1 { margin: 0 0 32px; font-size: clamp(28px, 4vw, 54px); line-height: 1.12; }
+.service-overview > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 18px; }
+.service-overview > div a { display: grid; align-content: space-between; gap: 44px; padding: 26px; color: var(--primary); background: linear-gradient(142deg,#211e17,#0e0e0e); border: 1px solid #56472e; border-radius: 12px; }
+.service-overview > div a:is(:focus-visible,:hover) { border-color: var(--primary); }
+.service-overview > div span { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #faf6ed; font-size: 19px; font-weight: 600; }
+.site-footer .footer-column h2 { font-size: 12px; }
+.site-footer .footer-column a, .site-footer .footer-brand-column p, .site-footer .footer-bottom { font-size: 13px; line-height: 1.65; color: #c1bdb2; }
+.site-footer .footer-keywords { font-size: 10px; color: #d4af69; }
+.site-footer .footer-contact { display: inline-flex; padding-block: 12px; font-size: 14px; color: var(--primary); }
+.site-footer a:is(:focus-visible,:hover) { color: #ffe5a9; text-decoration: underline; text-underline-offset: 4px; }
+.cart-quote-panel { grid-column: 1 / -1; padding: clamp(16px, 3vw, 32px); border: 1px solid var(--gold-border); border-radius: 12px; background: #10100e; min-width: 0; }
+.cart-quote-panel h2 { font-size: 22px; margin: 0 0 18px; }
+.cart-quote-panel #teklif-iste { scroll-margin-top: 170px; }
+.cart-quote-panel :is(label, input, textarea, button), .customer-cart-summary > p:not(.eyebrow), .customer-cart-summary > div { font-size: 14px; color: #d8d5cd; }
+.cart-quote-panel .button-gold { color: #17140f; min-height: 44px; }
+.cart-quote-panel input, .cart-quote-panel textarea { font-size: 16px; width: 100%; min-width: 0; }
+.admin-quote-description { white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .cart-quote-panel .customer-account-form { grid-template-columns: minmax(0,1fr); }
+  .site-footer .footer-columns { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .site-footer .footer-column a { display: inline-block; padding-block: 5px; overflow-wrap: anywhere; }
+}
+
+#siparis { scroll-margin-top: 170px; }
+#siparis p { font-size: 15px; line-height: 1.6; }
+.order-search { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; font-size: 14px; }
+.order-search input { width: min(100%, 380px); padding: 12px; color: inherit; background: transparent; border: 1px solid var(--gold-border); border-radius: 8px; }
+.admin-managed-order { padding-block: 16px; overflow-wrap: anywhere; }
+.admin-managed-order details { font-size: 13px; white-space: pre-line; }
+.admin-managed-order summary { cursor: pointer; color: var(--primary-strong); }
+.admin-managed-order .admin-order-products span { white-space: normal; line-height: 1.6; color: #ccc8bc; }
+.admin-managed-order .admin-order-products { gap: 12px; }

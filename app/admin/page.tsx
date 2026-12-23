@@ -1,19 +1,15 @@
+import Link from 'next/link';
+import { CurrencyCode } from '@prisma/client';
+import { statusLabels, snapshot } from '@/lib/order-labels';
 import { prisma } from '@/lib/prisma';
 import { formatPrice } from '@/lib/utils';
 
 const paidStatuses = ['ODENDI', 'HAZIRLANIYOR', 'KARGOYA_VERILDI', 'TESLIM_EDILDI'] as const;
-const orderStatusLabels: Record<string, string> = {
-  BEKLIYOR: 'Bekliyor',
-  ODEME_BEKLENIYOR: 'Ödeme Bekleniyor',
-  ODENDI: 'Ödendi',
-  HAZIRLANIYOR: 'Hazırlanıyor',
-  KARGOYA_VERILDI: 'Kargoda',
-  TESLIM_EDILDI: 'Teslim Edildi',
-  IPTAL: 'İptal',
-  IADE: 'İade',
-};
 
-export default async function AdminDashboardPage() {
+export default async function AdminDashboardPage({ searchParams }: { searchParams: Promise<{ currency?: string }> }) {
+  const selected = (await searchParams).currency;
+  const currencyCode = Object.values(CurrencyCode).find(code => code === selected) ?? 'EUR';
+  const money = (value: number) => formatPrice(value, currencyCode);
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const month = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -24,16 +20,16 @@ export default async function AdminDashboardPage() {
     prisma.order.count(),
     prisma.user.count({ where: { role: 'CUSTOMER' } }),
     prisma.order.aggregate({
-      where: { status: { in: [...paidStatuses] } },
+      where: { currencyCode, status: { in: [...paidStatuses] } },
       _sum: { total: true },
     }),
-    prisma.order.aggregate({ where: { status: { in: [...paidStatuses] }, createdAt: { gte: today } }, _sum: { total: true } }),
-    prisma.order.aggregate({ where: { status: { in: [...paidStatuses] }, createdAt: { gte: month } }, _sum: { total: true } }),
-    prisma.order.count({ where: { status: { in: [...paidStatuses] } } }),
+    prisma.order.aggregate({ where: { currencyCode, status: { in: [...paidStatuses] }, createdAt: { gte: today } }, _sum: { total: true } }),
+    prisma.order.aggregate({ where: { currencyCode, status: { in: [...paidStatuses] }, createdAt: { gte: month } }, _sum: { total: true } }),
+    prisma.order.count({ where: { currencyCode, status: { in: [...paidStatuses] } } }),
     prisma.order.count({ where: { status: { in: ['BEKLIYOR', 'ODEME_BEKLENIYOR'] } } }),
     prisma.quoteRequest.count({ where: { status: 'YENI' } }),
     prisma.product.findMany({ where: { isActive: true }, select: { id: true, name: true, slug: true, stockQuantity: true, lowStockThreshold: true } }),
-    prisma.order.findMany({ where: { createdAt: { gte: week }, status: { in: [...paidStatuses] } }, select: { total: true, createdAt: true } }),
+    prisma.order.findMany({ where: { createdAt: { gte: week }, currencyCode, status: { in: [...paidStatuses] } }, select: { total: true, createdAt: true } }),
     prisma.order.findMany({ orderBy: { createdAt: 'desc' }, take: 6, include: { user: { select: { name: true, email: true } } } }),
     prisma.quoteRequest.findMany({ where: { status: 'YENI' }, orderBy: { createdAt: 'desc' }, take: 4, select: { id: true, name: true, surname: true, company: true, productName: true, requestedQty: true, createdAt: true } }),
   ]);
@@ -46,14 +42,14 @@ export default async function AdminDashboardPage() {
   });
   const maxDailySales = Math.max(...dailySales.map((day) => day.amount), 1);
   const metrics = [
-    { label: 'Bugünkü Satış', value: formatPrice(todayRevenue._sum.total ?? 0) },
-    { label: 'Bu Ay Satış', value: formatPrice(monthRevenue._sum.total ?? 0) },
-    { label: 'Toplam Ciro', value: formatPrice(revenue._sum.total ?? 0) },
+    { label: 'Bugünkü Satış', value: money(todayRevenue._sum.total ?? 0) },
+    { label: 'Bu Ay Satış', value: money(monthRevenue._sum.total ?? 0) },
+    { label: 'Toplam Ciro', value: money(revenue._sum.total ?? 0) },
     { label: 'Aktif Ürün', value: productCount.toLocaleString('tr-TR') },
     { label: 'Toplam Sipariş', value: orderCount.toLocaleString('tr-TR') },
     { label: 'Bekleyen Sipariş', value: pendingOrderCount.toLocaleString('tr-TR') },
     { label: 'Toplam Müşteri', value: customerCount.toLocaleString('tr-TR') },
-    { label: 'Ortalama Sipariş', value: formatPrice(paidOrderCount ? (revenue._sum.total ?? 0) / paidOrderCount : 0) },
+    { label: 'Ortalama Sipariş', value: money(paidOrderCount ? (revenue._sum.total ?? 0) / paidOrderCount : 0) },
     { label: 'Kritik Stok', value: criticalStockProducts.length.toLocaleString('tr-TR') },
     { label: 'Yeni Teklif', value: quoteCount.toLocaleString('tr-TR') },
   ];
@@ -64,6 +60,9 @@ export default async function AdminDashboardPage() {
         <div><p className="eyebrow"><span />DEMİRAYTEDARİK.COM</p><h1>Dashboard</h1></div>
         <span>{now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
       </header>
+      <nav className="order-search" aria-label="Satış para birimi">Satış tutarları
+        {Object.values(CurrencyCode).map(code => <Link key={code} href={'/admin?currency=' + code} aria-current={currencyCode === code ? 'page' : undefined}>{currencyCode === code ? <strong>✓ {code}</strong> : code}</Link>)}
+      </nav>
       <section className="admin-metrics" aria-label="İşletme özeti">
         {metrics.map((item) => (
           <article className="admin-metric" key={item.label}>
@@ -75,12 +74,12 @@ export default async function AdminDashboardPage() {
 
       <div className="admin-dashboard-grid">
         <section className="admin-panel">
-          <header className="admin-panel-heading"><div><h2>Günlük Satış</h2><p>Son 7 gün · ödenmiş siparişler</p></div><strong>{formatPrice(dailySales.reduce((sum, day) => sum + day.amount, 0))}</strong></header>
+          <header className="admin-panel-heading"><div><h2>Günlük Satış</h2><p>Son 7 gün · ödenmiş siparişler</p></div><strong>{money(dailySales.reduce((sum, day) => sum + day.amount, 0))}</strong></header>
           {weeklyOrders.length ? (
             <div className="sales-chart" role="img" aria-label="Son yedi günlük satış grafiği">
               {dailySales.map((day) => (
                 <div className="sales-chart-day" key={day.date.toISOString()}>
-                  <span className="sales-chart-value">{day.amount ? formatPrice(day.amount) : '—'}</span>
+                  <span className="sales-chart-value">{day.amount ? money(day.amount) : '—'}</span>
                   <span className="sales-chart-track"><span style={{ height: `${Math.max(day.amount ? 5 : 0, day.amount / maxDailySales * 100)}%` }} /></span>
                   <span className="sales-chart-label">{day.date.toLocaleDateString('tr-TR', { weekday: 'short' })}</span>
                 </div>
@@ -90,13 +89,13 @@ export default async function AdminDashboardPage() {
         </section>
 
         <section className="admin-panel">
-          <header className="admin-panel-heading"><div><h2>Son Siparişler</h2><p>En son oluşturulan kayıtlar</p></div></header>
+          <header className="admin-panel-heading"><div><h2><Link href="/admin/siparisler">Son Siparişler →</Link></h2><p>En son oluşturulan kayıtlar</p></div></header>
           {latestOrders.length ? (
             <div className="admin-order-list">
               {latestOrders.map((order) => (
                 <div className="admin-order-row" key={order.id}>
-                  <div><strong>#{order.orderNumber}</strong><span>{order.user?.name ?? order.user?.email ?? 'Misafir müşteri'}</span></div>
-                  <div><strong>{formatPrice(order.total)}</strong><span>{orderStatusLabels[order.status]}</span></div>
+                  <div><strong>#{order.orderNumber}</strong><span>{snapshot(order.customerSnapshotJson).name ?? order.user?.name ?? order.user?.email ?? 'Misafir müşteri'}</span></div>
+                  <div><strong>{formatPrice(order.total, order.currencyCode)}</strong><span>{statusLabels[order.status]}</span></div>
                 </div>
               ))}
             </div>

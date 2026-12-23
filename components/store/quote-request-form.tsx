@@ -1,15 +1,19 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { requestProductQuote } from '@/app/urun/actions';
+import { requestCartQuote, requestProductQuote } from '@/app/urun/actions';
 
 export default function QuoteRequestForm({
+  digest,
+  productId,
   productName,
   initialName,
   initialEmail,
   variantId,
   unit = 'adet',
 }: {
+  digest?: string;
+  productId?: string;
   productName: string;
   initialName?: string;
   initialEmail?: string;
@@ -32,20 +36,21 @@ export default function QuoteRequestForm({
       action={(formData) => {
         setMessage('');
         startTransition(async () => {
-          const result = await requestProductQuote(formData);
+          const result = await (digest ? requestCartQuote(formData) : requestProductQuote(formData));
           if (result.success) setSuccess(true);
           else setMessage(result.error ?? 'Teklif talebi gönderilemedi.');
         });
       }}
     >
-      <input type="hidden" name="productName" value={productName} />
+      {digest ? <input type="hidden" name="digest" value={digest} /> : <input type="hidden" name="productName" value={productName} />}
+      {productId && <input type="hidden" name="productId" value={productId} />}
       {variantId && <input type="hidden" name="variantId" value={variantId} />}
       <label>Ad<input name="name" defaultValue={firstName} required minLength={2} maxLength={80} /></label>
       <label>Soyad<input name="surname" defaultValue={lastName.join(' ')} required minLength={2} maxLength={80} /></label>
       <label>E-posta<input name="email" type="email" defaultValue={initialEmail} required maxLength={254} /></label>
       <label>Telefon<input name="phone" type="tel" required minLength={10} maxLength={24} /></label>
       <label>Firma Adı<span>(isteğe bağlı)</span><input name="company" maxLength={160} /></label>
-      <label>{unit === 'adet' ? 'Adet' : `Miktar (${unit})`}<input name="requestedQty" type="number" min={1} step={1} defaultValue={1} required /></label>
+      {!digest && <label>{unit === 'adet' ? 'Adet' : `Miktar (${unit})`}<input name="requestedQty" type="number" min={1} step={1} defaultValue={1} required /></label>}
       <label className="account-form-wide">Açıklama<span>(isteğe bağlı)</span><textarea name="description" maxLength={1000} rows={3} /></label>
       {message && <p className="customer-form-error" role="alert">{message}</p>}
       <button className="button-gold" type="submit" disabled={pending}>{pending ? 'Gönderiliyor...' : 'Teklif İste'}</button>

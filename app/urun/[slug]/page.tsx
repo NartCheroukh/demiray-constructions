@@ -19,6 +19,20 @@ import ProductTranslationLoader from '@/components/store/product-translation-loa
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { formatBrandName, getProductDisplayBrand, getRequestedProductBrands, withRequestedBrands } from '@/lib/product-card-brands';
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const slug = decodeSlugSegment((await params).slug);
+  const item = await prisma.product.findFirst({
+    where: { slug, isActive: true, sku: { not: { startsWith: 'DEV-' } } },
+    select: { name: true, seoTitle: true, seoDescription: true, shortDescription: true },
+  });
+  if (!item) return { robots: { index: false } };
+  return {
+    title: item.seoTitle?.trim() || item.name,
+    description: item.seoDescription?.trim() || item.shortDescription?.trim() || item.name + ' için ürün özelliklerini inceleyin ve teklif alın.',
+    alternates: { canonical: '/urun/' + encodeURIComponent(slug) },
+  };
+}
+
 export default async function ProductPage(
   props: {
     params: Promise<{ slug: string }>;
@@ -28,7 +42,7 @@ export default async function ProductPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   const product = await prisma.product.findFirst({
-    where: { slug: decodeSlugSegment(params.slug), isActive: true },
+    where: { slug: decodeSlugSegment(params.slug), isActive: true, sku: { not: { startsWith: 'DEV-' } } },
     include: {
       brand: true,
       category: true,
@@ -44,7 +58,7 @@ export default async function ProductPage(
 
   const [relatedProducts, categoryRecords, session, contactSettings] = await Promise.all([
     prisma.product.findMany({
-      where: { isActive: true, id: { not: product.id }, categoryId: product.categoryId ?? undefined },
+      where: { isActive: true, sku: { not: { startsWith: 'DEV-' } }, id: { not: product.id }, categoryId: product.categoryId ?? undefined },
       select: productCardSelect,
       take: 3,
     }),
@@ -93,11 +107,11 @@ export default async function ProductPage(
     <div className="container-shell product-page">
       <ProductTranslationLoader slug={product.slug} />
       <div className="breadcrumbs product-breadcrumbs">
-        <Link href="/"><LocaleText>Anasayfa</LocaleText></Link><span>/</span><Link href="/urunler"><LocaleText>Ürünler</LocaleText></Link><span>/</span>
+        <Link href="/"><LocaleText>Anasayfa</LocaleText></Link><span>/</span><Link href="/urunler"><LocaleText>Ürünler</LocaleText></Link>
         {categoryPath?.map((category, index) => (
           <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(categoryPath.slice(0, index + 1))}><LocaleText>{category.name}</LocaleText></Link></span>
         ))}
-        <strong><LocaleText productName>{product.name}</LocaleText></strong>
+        <span>/</span><strong><LocaleText productName>{product.name}</LocaleText></strong>
       </div>
 
       <ProductVariantProvider variants={variants} initialVariantId={initialVariantId}>
@@ -113,10 +127,10 @@ export default async function ProductPage(
           <h1><LocaleText productName>{product.name}</LocaleText></h1>
           <p className="detail-brand">{displayBrandNames.length > 0 && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrandNames.join(' / ')}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
-          {!isDevelopmentSample && !hasAvailablePrice ? (
+          {!isDevelopmentSample && !hasAvailablePrice && variants.length === 0 ? (
             <>
               <p className="development-product-notice">Fiyat için bizimle iletişime geçin.</p>
-              <QuoteRequestForm productName={product.name} unit={product.unit} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
+              <QuoteRequestForm productId={product.id} productName={product.name} unit={product.unit} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
             </>
           ) : (
             <ProductPurchase
@@ -140,10 +154,10 @@ export default async function ProductPage(
           {product.customsShippingNote && <p className="customs-shipping-note"><LocaleText>{product.customsShippingNote}</LocaleText></p>}
           <ProductFavoriteButton productId={product.id} isCustomer={Boolean(customerId)} initialFavorite={Boolean(favorite)} />
 
-          <div className="product-description">
+          {(product.description?.trim() || product.shortDescription?.trim()) && <div className="product-description">
             <p className="detail-section-label"><LocaleText>Açıklama</LocaleText></p>
-            <p className="detail-description-copy"><LocaleText>{product.description ?? product.shortDescription ?? 'Ürün açıklaması yakında eklenecektir.'}</LocaleText></p>
-          </div>
+            <p className="detail-description-copy"><LocaleText>{product.description?.trim() || product.shortDescription?.trim() || ''}</LocaleText></p>
+          </div>}
           {product.attributes.length > 0 && (
             <div className="product-specifications">
               <h2><LocaleText productName>{product.name}</LocaleText> <LocaleText>Özellikleri</LocaleText></h2>

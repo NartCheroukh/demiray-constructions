@@ -81,11 +81,11 @@ export default async function HomePage() {
   const [categoryRecords, rankedProducts, productCount, contactSettings] = await Promise.all([
     getActiveCategoryRecords(),
     prisma.product.findMany({
-      where: { isActive: true, isFeatured: true },
+      where: { isActive: true, isFeatured: true, sku: { not: { startsWith: 'DEV-' } } },
       select: productCardSelect,
     }),
-    prisma.product.count({ where: { isActive: true } }),
-    getSiteContactSettings(),
+    prisma.product.count({ where: { isActive: true, sku: { not: { startsWith: 'DEV-' } } } }),
+    getSiteContactSettings({ useDefaultAddress: false }),
   ]);
   const categories = categoryRecords.filter((category) => category.parentId === null && category.showInNavigation);
   const categoryCount = categories.length;
@@ -204,7 +204,7 @@ export default async function HomePage() {
             const Icon = categoryIcons[category.slug] ?? Layers3;
             const image = categoryImages[category.slug];
             return (
-              <Link className="home-category-card" key={category.id} href={`/kategori/${encodeURIComponent(category.slug)}`} prefetch={false} data-scroll-reveal>
+              <Link className="home-category-card" key={category.id} href={category.slug === 'proje-yonetimi' ? '/proje-yonetimi' : `/kategori/${encodeURIComponent(category.slug)}`} prefetch={false} data-scroll-reveal>
                 <span className="home-category-card-frame">
                   {image && (
                     <Image
@@ -266,7 +266,7 @@ export default async function HomePage() {
         <div className="container-shell category-rail">
           <span className="category-rail-label"><Layers3 size={13} /> <LocaleText>Malzeme grupları</LocaleText></span>
           {categories.slice(0, 6).map((category) => (
-            <Link key={category.id} href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}><LocaleText>{category.name}</LocaleText><ArrowRight size={11} /></Link>
+            <Link key={category.id} href={category.slug === 'proje-yonetimi' ? '/proje-yonetimi' : `/kategori/${encodeURIComponent(category.slug)}`}><LocaleText>{category.name}</LocaleText><ArrowRight size={11} /></Link>
           ))}
           {categories.length === 0 && <span className="muted-copy"><LocaleText>Kategoriler yakında eklenecek.</LocaleText></span>}
           <span className="category-rail-end"><PackageCheck size={13} /></span>

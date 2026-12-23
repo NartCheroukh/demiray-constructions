@@ -64,13 +64,7 @@ function CategoryBranch({
 }
 
 function getCategoryHref(path: CategoryNode[]) {
-  if (
-    path.length === 2 &&
-    path[0].slug === 'proje-yonetimi' &&
-    ['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi'].includes(path[1].slug)
-  ) {
-    return `/proje-yonetimi/${encodeURIComponent(path[1].slug)}`;
-  }
+  if (path[0]?.slug === 'proje-yonetimi') return '/' + path.map(c => encodeURIComponent(c.slug)).join('/');
   const slugs = path.map((category) => encodeURIComponent(category.slug));
   return `/kategori/${slugs.join('/')}`;
 }
@@ -298,7 +292,7 @@ export default function HeaderNavigation({
                   <LiquidGlass className={isOpen ? 'mega-menu is-open' : 'mega-menu'} id={`menu-${category.id}`} aria-hidden={!isOpen}>
                     <div className="mega-menu-title">
                       <Link href={categoryHref} onClick={closeMenus}>{translate(category.name)}</Link>
-                      <Link href="/urunler" onClick={closeMenus}>{translate('Tümünü gör')}</Link>
+                      <Link href={categoryHref} onClick={closeMenus}>{translate('Tümünü gör')}</Link>
                     </div>
                     <CategoryBranch
                       categories={category.children}

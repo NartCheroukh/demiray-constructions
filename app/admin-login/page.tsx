@@ -4,6 +4,8 @@ import AdminLoginForm from '@/components/admin/login-form';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
+export const metadata = { title: 'Yönetici Girişi', robots: { index: false, follow: false } };
+
 const adminRoles = new Set(['SUPER_ADMIN', 'ADMIN', 'EDITOR']);
 
 export default async function AdminLoginPage(props: { searchParams: Promise<{ callbackUrl?: string; error?: string }> }) {
