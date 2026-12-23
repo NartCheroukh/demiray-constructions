@@ -2,6 +2,28 @@ import type { Locale, TranslationMap } from './i18n-core';
 const languages = ['en','ar','bs','hr','sr','ro','de','fr'] as const;
 type Values = [string,string,string,string,string,string,string,string];
 const entries: Record<string,Values> = {
+  'Çimento': ['Cement','أسمنت','Cement','Cement','Цемент','Ciment','Zement','Ciment'],
+  'Seramik': ['Ceramic tiles','بلاط سيراميك','Keramičke pločice','Keramičke pločice','Керамичке плочице','Plăci ceramice','Keramikfliesen','Carrelage céramique'],
+  'Seramik yapıştırıcı': ['Tile adhesive','لاصق بلاط السيراميك','Ljepilo za pločice','Ljepilo za pločice','Лепак за плочице','Adeziv pentru plăci ceramice','Fliesenkleber','Colle pour carrelage'],
+  'Seramik derz': ['Tile grout','حشو فواصل البلاط','Masa za fugiranje pločica','Masa za fugiranje pločica','Маса за фуговање плочица','Chit de rosturi','Fliesenfugenmörtel','Joint de carrelage'],
+  'Profil bağlantı aparatları': ['Profile connectors','وصلات المقاطع المعدنية','Spojni elementi za profile','Spojni elementi za profile','Спојни елементи за профиле','Accesorii de îmbinare a profilelor','Profilverbinder','Accessoires de raccordement de profils'],
+  'Profil bağlantı aparatı': ['Profile connector','وصلة مقطع معدني','Spojni element za profil','Spojni element za profil','Спојни елемент за профил','Accesoriu de îmbinare a profilului','Profilverbinder','Raccord de profil'],
+  'Bina girişi elektrik panosu': ['Building entrance electrical panel','لوحة كهرباء مدخل المبنى','Električni ormar na ulazu u zgradu','Električni ormar na ulazu u zgradu','Електрични орман на улазу у зграду','Tablou electric la intrarea în clădire','Elektroverteiler am Gebäudeeingang','Tableau électrique d’entrée du bâtiment'],
+  'İş t-shirt': ['Work T-shirt','قميص عمل','Radna majica','Radna majica','Радна мајица','Tricou de lucru','Arbeits-T-Shirt','T-shirt de travail'],
+  'Çanta kaynak': ['Portable welding machine','جهاز لحام محمول','Prijenosni aparat za zavarivanje','Prijenosni aparat za zavarivanje','Преносни апарат за заваривање','Aparat de sudură portabil','Tragbares Schweißgerät','Poste à souder portable'],
+  'Kare kutu profil': ['Square hollow section','مقطع مربع مجوف','Kvadratni šuplji profil','Kvadratni šuplji profil','Квадратни шупљи профил','Profil tubular pătrat','Quadratisches Hohlprofil','Profilé creux carré'],
+  'Uyarı levhaları': ['Warning signs','لوحات تحذيرية','Znakovi upozorenja','Znakovi upozorenja','Знакови упозорења','Indicatoare de avertizare','Warnschilder','Panneaux d’avertissement'],
+  'Reflektörlü iş yeleği': ['High-visibility work vest','سترة عمل عاكسة','Reflektujući radni prsluk','Reflektirajući radni prsluk','Рефлектујући радни прслук','Vestă de lucru reflectorizantă','Warnweste','Gilet de travail réfléchissant'],
+  'Düz tornavida': ['Flat-head screwdriver','مفك براغي مسطح','Ravni odvijač','Ravni odvijač','Равни одвијач','Șurubelniță dreaptă','Schlitzschraubendreher','Tournevis plat'],
+  'Şantiye konteyner': ['Construction site container','حاوية موقع البناء','Gradilišni kontejner','Gradilišni kontejner','Градилишни контејнер','Container de șantier','Baustellencontainer','Conteneur de chantier'],
+  'Lake kapı': ['Lacquered door','باب مطلي باللاكيه','Lakirana vrata','Lakirana vrata','Лакирана врата','Ușă lăcuită','Lackierte Tür','Porte laquée'],
+  'Lake mutfak dolabı': ['Lacquered kitchen cabinet','خزانة مطبخ مطلية باللاكيه','Lakirani kuhinjski ormarić','Lakirani kuhinjski ormarić','Лакирани кухињски ормарић','Dulap de bucătărie lăcuit','Lackierter Küchenschrank','Meuble de cuisine laqué'],
+  'Alafranga tuvalet': ['Western-style toilet','مرحاض إفرنجي','WC šolja','WC školjka','WC шоља','Vas de toaletă','WC-Becken','Cuvette de WC'],
+  'Sigorta kutusu': ['Fuse box','علبة القواطع الكهربائية','Kutija s osiguračima','Kutija s osiguračima','Кутија са осигурачима','Cutie de siguranțe','Sicherungskasten','Boîte à fusibles'],
+  'İç cephe duvar boyası': ['Interior wall paint','طلاء الجدران الداخلية','Boja za unutrašnje zidove','Boja za unutarnje zidove','Боја за унутрашње зидове','Vopsea pentru pereți interiori','Innenwandfarbe','Peinture murale intérieure'],
+  'Matkap': ['Drill','مثقاب','Bušilica','Bušilica','Бушилица','Mașină de găurit','Bohrmaschine','Perceuse'],
+  'Daire içi elektirik alt yapı kablo malzemeleri': ['Interior electrical wiring materials','مواد كابلات التمديدات الكهربائية الداخلية','Materijal za unutrašnje električne instalacije','Materijal za unutarnje električne instalacije','Материјал за унутрашње електричне инсталације','Materiale pentru cablarea electrică interioară','Materialien für die Elektroinstallation in Wohnungen','Matériaux de câblage électrique intérieur'],
+
   'Sayfalar': ['Pages','الصفحات','Stranice','Stranice','Странице','Pagini','Seiten','Pages'],
   'Önceki sayfa': ['Previous page','الصفحة السابقة','Prethodna stranica','Prethodna stranica','Претходна страница','Pagina anterioară','Vorherige Seite','Page précédente'],
   'Sonraki sayfa': ['Next page','الصفحة التالية','Sljedeća stranica','Sljedeća stranica','Следећа страница','Pagina următoare','Nächste Seite','Page suivante'],

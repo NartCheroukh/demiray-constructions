@@ -45,7 +45,7 @@ export async function collectTranslationSources(){
   for(const category of categories)add(category.description);
   for(const product of products){
     const preserve=[product.sku,...(product.brand?[product.brand.name]:[])];
-    add(product.description,preserve);add(product.shortDescription,preserve);add(product.customsShippingNote,preserve);
+    add(product.description?.trim(),preserve);add(product.shortDescription?.trim(),preserve);add(product.customsShippingNote,preserve);
   }
   return Array.from(sources.values());
 }

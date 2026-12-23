@@ -174,7 +174,7 @@ export default async function ProductPage(
               <table>
                 <tbody>
                   {product.attributes.map((attribute) => (
-                    <tr key={attribute.id}><th><LocaleText>{attribute.key}</LocaleText></th><td data-no-translate>{attribute.value}</td></tr>
+                    <tr key={attribute.id}><th><LocaleText>{attribute.key}</LocaleText></th><td><LocaleText>{attribute.value}</LocaleText></td></tr>
                   ))}
                 </tbody>
               </table>
