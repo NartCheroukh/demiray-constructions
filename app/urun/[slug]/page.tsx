@@ -17,7 +17,7 @@ import { authOptions } from '@/lib/auth';
 import ProjectReviews from '@/components/store/project-reviews';
 import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
-import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
+import { getEurBaseDisplayPrice, getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { formatBrandName, getProductDisplayBrand, getRequestedProductBrands, withRequestedBrands } from '@/lib/product-card-brands';
 import { isCableQuoteOnly } from '@/lib/cable-options';
 
@@ -136,7 +136,7 @@ export default async function ProductPage(
           <p className="detail-brand">{displayBrandNames.length > 0 && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrandNames.join(' / ')}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
           {isCableQuoteOnly(product.sku) ? (
-            <CableQuote productId={product.id} productName={product.name} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
+            <CableQuote productId={product.id} productName={product.name} basePrice={getEurBaseDisplayPrice(product)?.toNumber() ?? null} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
           ) : !isDevelopmentSample && !hasAvailablePrice && variants.length === 0 ? (
             <>
               <p className="development-product-notice">Fiyat için bizimle iletişime geçin.</p>

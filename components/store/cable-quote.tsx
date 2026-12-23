@@ -3,12 +3,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import QuoteRequestForm from '@/components/store/quote-request-form';
+import LocalizedPrice from '@/components/store/localized-price';
 import { cableOptions, formatCableOption, getCableOption } from '@/lib/cable-options';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 
-export default function CableQuote({ productId, productName, initialName, initialEmail }: {
+export default function CableQuote({ productId, productName, basePrice, initialName, initialEmail }: {
   productId: string;
   productName: string;
+  basePrice: number | null;
   initialName?: string;
   initialEmail?: string;
 }) {
@@ -74,8 +76,8 @@ export default function CableQuote({ productId, productName, initialName, initia
   return (
     <>
       <div className="purchase-price">
-        <span>{translate('Fiyat')}</span>
-        <div><strong>{translate('Fiyat sorunuz')}</strong></div>
+        <span>{translate('Ana ürün fiyatı')}</span>
+        <div><strong>{basePrice !== null ? <LocalizedPrice value={basePrice} currency="EUR" /> : translate('Fiyat sorunuz')}</strong></div>
       </div>
       <p className="detail-stock is-pending">{translate('Stok teyit bekliyor')}</p>
       <p>{translate('İletken: Bakır (doğrulanmalı)')}</p>
@@ -114,8 +116,11 @@ export default function CableQuote({ productId, productName, initialName, initia
         )}
       </div>
       {option && (
-        <QuoteRequestForm key={option.code} productId={productId} productName={productName}
-          initialName={initialName} initialEmail={initialEmail} cableOptionCode={option.code} unit={option.unit} />
+        <>
+          <p>{translate('Seçenek fiyatı')}: {translate('Fiyat sorunuz')}</p>
+          <QuoteRequestForm key={option.code} productId={productId} productName={productName}
+            initialName={initialName} initialEmail={initialEmail} cableOptionCode={option.code} unit={option.unit} />
+        </>
       )}
     </>
   );

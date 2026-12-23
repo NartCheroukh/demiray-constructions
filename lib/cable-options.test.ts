@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { Prisma } from '@prisma/client';
 import CableQuote from '../components/store/cable-quote';
 import SiteLocaleProvider from '../components/store/site-locale-provider';
 import { cableOptions, cableQuoteSnapshot, formatCableOption, getCableOption, isCableQuoteOnly, validateCableQuoteSelection } from './cable-options';
-import { getEurSalePrice, hasEurSalePrice } from './sale-currency';
+import { getEurBaseDisplayPrice, getEurSalePrice, hasEurSalePrice } from './sale-currency';
 import { getBuiltinTranslations, supportedLocales } from './i18n';
 
 test('provides all NYA and NYM combinations with distinct codes and units', () => {
@@ -59,10 +60,12 @@ test('cable quote starts with a single collapsed selector and no selected quote'
     initialLocale: 'tr',
     initialTranslations: {},
     activeLocales: ['tr'],
-    children: createElement(CableQuote, { productId: 'p', productName: 'Kablo' }),
+    children: createElement(CableQuote, { productId: 'p', productName: 'Kablo', basePrice: 1900 }),
   };
   const html = renderToStaticMarkup(createElement(SiteLocaleProvider, props));
-  assert.match(html, /Fiyat sorunuz/);
+  assert.match(html, /Ana ürün fiyatı/);
+  assert.match(html, /1\.900/);
+  assert.doesNotMatch(html, /Fiyat sorunuz/);
   assert.match(html, /Stok teyit bekliyor/);
   assert.match(html, /class="cable-choice-trigger"/);
   assert.match(html, /aria-expanded="false"/);
@@ -71,7 +74,10 @@ test('cable quote starts with a single collapsed selector and no selected quote'
 });
 
 test('cable product has no effective sale price, even when a price is stored', () => {
-  const product = { sku: 'İD-030', pricingMode: 'FIXED', currencyCode: 'EUR', regularPrice: 1900 };
+  const product = { sku: 'İD-030', pricingMode: 'FIXED', currencyCode: 'EUR', regularPrice: 1, eurSalePrice: new Prisma.Decimal(1900) };
+  assert.equal(getEurBaseDisplayPrice(product)?.toFixed(2), '1900.00');
+  assert.equal(getEurBaseDisplayPrice({ ...product, pricingMode: 'QUOTE_ONLY' }), null);
+  assert.equal(getEurBaseDisplayPrice({ ...product, eurSalePrice: null, regularPrice: 0 }), null);
   assert.equal(getEurSalePrice(product), null);
   assert.equal(getEurSalePrice(product, { price: 20 }), null);
   assert.equal(hasEurSalePrice(product), false);
@@ -79,7 +85,7 @@ test('cable product has no effective sale price, even when a price is stored', (
 });
 
 test('cable selector labels have translations for each supported locale', () => {
-  const labels = ['Fiyat sorunuz', 'Stok teyit bekliyor', 'Kablo seçeneği', 'İletken: Bakır (doğrulanmalı)',
+  const labels = ['Ana ürün fiyatı', 'Seçenek fiyatı', 'Fiyat sorunuz', 'Stok teyit bekliyor', 'Kablo seçeneği', 'İletken: Bakır (doğrulanmalı)',
     'Siyah', 'Kahverengi', 'Mavi', 'Gri', 'Kırmızı', 'Sarı', 'Yeşil', 'Sarı-yeşil (topraklama)',
     'Metre bazında', '50 metre / top', '100 metre / top', '200 metre / top', '500 metre / top'];
   for (const { code } of supportedLocales) {

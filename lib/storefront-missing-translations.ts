@@ -4,6 +4,8 @@ const locales = ['en', 'ar', 'bs', 'hr', 'sr', 'ro', 'de', 'fr'] as const;
 type Translations = readonly [string, string, string, string, string, string, string, string];
 
 const entries: Record<string, Translations> = {
+  'Ana ürün fiyatı': ['Base product price', 'سعر المنتج الأساسي', 'Cijena osnovnog proizvoda', 'Cijena osnovnog proizvoda', 'Цена основног производа', 'Preț produs de bază', 'Grundproduktpreis', 'Prix du produit de base'],
+  'Seçenek fiyatı': ['Option price', 'سعر الخيار', 'Cijena opcije', 'Cijena opcije', 'Цена опције', 'Preț opțiune', 'Optionspreis', "Prix de l'option"],
   'Fiyat sorunuz': ['Price on request', 'السعر عند الطلب', 'Cijena na upit', 'Cijena na upit', 'Цена на упит', 'Preț la cerere', 'Preis auf Anfrage', 'Prix sur demande'],
   'Stok teyit bekliyor': ['Stock to be confirmed', 'المخزون بانتظار التأكيد', 'Stanje na upit', 'Stanje na upit', 'Стање на упит', 'Stoc de confirmat', 'Bestand auf Anfrage', 'Stock à confirmer'],
   'Kablo seçeneği': ['Cable option', 'خيار الكابل', 'Opcija kabla', 'Opcija kabela', 'Опција кабла', 'Opțiune cablu', 'Kabeloption', 'Option de câble'],

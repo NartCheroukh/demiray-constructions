@@ -18,8 +18,8 @@ export const confirmedRebarPrice = {
   eur: '1.53',
 } as const;
 
-export function getEurSalePrice(product: PriceProduct, variant?: PriceVariant | null): Prisma.Decimal | null {
-  if (product.pricingMode !== 'FIXED' || (product.sku && isCableQuoteOnly(product.sku))) return null;
+function getConfiguredEurPrice(product: PriceProduct, variant?: PriceVariant | null): Prisma.Decimal | null {
+  if (product.pricingMode !== 'FIXED') return null;
   const explicit = variant ? variant.eurSalePrice : product.eurSalePrice;
   if (explicit) return explicit.gt(0) ? explicit : null;
   if (product.currencyCode === 'EUR') {
@@ -31,6 +31,15 @@ export function getEurSalePrice(product: PriceProduct, variant?: PriceVariant | 
     return product.eurSalePrice;
   }
   return null;
+}
+
+export function getEurBaseDisplayPrice(product: PriceProduct): Prisma.Decimal | null {
+  return getConfiguredEurPrice(product);
+}
+
+export function getEurSalePrice(product: PriceProduct, variant?: PriceVariant | null): Prisma.Decimal | null {
+  if (product.sku && isCableQuoteOnly(product.sku)) return null;
+  return getConfiguredEurPrice(product, variant);
 }
 
 export function hasEurSalePrice(product: PriceProduct) {
