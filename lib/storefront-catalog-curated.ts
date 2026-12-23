@@ -137,6 +137,8 @@ const rows: readonly (readonly [string,string,string,string,string,string,string
 ["Yer süzgeci","Floor drain","مصرف أرضي","Podni slivnik","Podni slivnik","Подни сливник","Sifon de pardoseală","Bodenablauf","Siphon de sol"],
 ["İnce inşaat Sistemleri","Finishing construction systems","أنظمة التشطيبات الإنشائية","Sistemi završnih građevinskih radova","Sustavi završnih građevinskih radova","Системи завршних грађевинских радова","Sisteme de finisaje în construcții","Ausbausysteme","Systèmes de finition du bâtiment"],
 ["Hırdavat-Nalburiye","Tools and hardware","أدوات ومستلزمات البناء","Alati i željezarija","Alati i željezarija","Алати и гвожђарија","Scule și feronerie","Werkzeuge und Eisenwaren","Outillage et quincaillerie"],
+["Manile","Crowbar","عتلة","Pajser","Pajser","Пајсер","Rangă","Brecheisen","Pied-de-biche"],
+["Metal turpaltı","Self-drilling metal drywall anchor","مرساة معدنية ذاتية الحفر للجبس","Samobušeći metalni tipl za gips-karton","Samobušeća metalna tipla za gips-karton","Самобушећи метални типл за гипс-картон","Diblu metalic autoforant pentru gips-carton","Selbstbohrender Metalldübel für Gipskarton","Cheville métallique autoforeuse pour plaque de plâtre"],
 ];
 
 export function getCatalogCuratedTranslations(locale: Locale): TranslationMap {
