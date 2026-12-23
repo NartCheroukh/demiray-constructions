@@ -1,3 +1,6 @@
+import { checkout } from '@/lib/checkout';
+import OrderForm from './order-form';
+import { formatPrice } from '@/lib/utils';
 import { cartQuote } from '@/lib/cart-quote';
 import QuoteRequestForm from '@/components/store/quote-request-form';
 import Link from 'next/link';
@@ -16,6 +19,7 @@ export const metadata = { title: 'Sepetim', robots: { index: false, follow: fals
 
 export default async function CartPage() {
   const { cart } = await getCartForCurrentVisitor();
+  const order = checkout(cart);
   const quote = cartQuote(cart);
   const items = cart?.items ?? [];
   const total = items.reduce((sum, item) => {
@@ -76,14 +80,17 @@ export default async function CartPage() {
             })}
           </section>
           <aside className="customer-cart-summary">
-            <p className="eyebrow"><span /><LocaleText>TEKLİF ÖZETİ</LocaleText></p>
+            <p className="eyebrow"><span /><LocaleText>SEPET ÖZETİ</LocaleText></p>
             {hasPricedItems && <div><span><LocaleText>Ara Toplam</LocaleText> · EUR</span><strong><LocalizedPrice value={total.toNumber()} currency="EUR" /></strong></div>}
-            <p><LocaleText>Bu bir teklif talebidir. Ödeme alınmaz. Fiyat ve teslimat bilgileri ayrıca teyit edilir.</LocaleText></p>
+            <p><LocaleText>Sipariş veya teklif talebiniz için şimdi ödeme alınmaz.</LocaleText></p>
+            {order ? <a className="button-gold" href="#siparis">Siparişe Geç <ArrowRight size={14} /></a>
+              : <p role="alert">Sipariş için ürün seçeneklerini, fiyatı ve stok miktarını kontrol edin.</p>}
             {quote ? (
-              <a className="button-gold" href="#teklif-iste"><LocaleText>Teklif İste</LocaleText> <ArrowRight size={14} /></a>
+              <a className="cart-continue-link" href="#teklif-iste"><LocaleText>Teklif İste</LocaleText> <ArrowRight size={14} /></a>
             ) : <p role="alert"><LocaleText>Teklif istemeden önce geçersiz ürünleri sepetten kaldırın.</LocaleText></p>}
             <Link className="cart-continue-link" href="/urunler"><LocaleText>Alışverişe Devam Et</LocaleText></Link>
           </aside>
+          {order && <OrderForm digest={order.digest} total={formatPrice(order.total, 'EUR')} />}
           {quote && <section className="cart-quote-panel">
             <h2><LocaleText>Teklif İste</LocaleText></h2>
             <QuoteRequestForm productName="Sepet teklifi" digest={quote.digest} />

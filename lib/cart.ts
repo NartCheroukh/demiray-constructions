@@ -46,7 +46,7 @@ export async function getCartForCurrentVisitor() {
   }
   const where = scope.userId ? { userId: scope.userId } : { sessionId: scope.sessionId, userId: null };
   const [cart, session] = await Promise.all([
-    prisma.cart.findFirst({ where, include: { items: { orderBy: { id: 'asc' }, include: { product: { include: { brand: true, images: true } }, variant: true } } } }),
+    prisma.cart.findFirst({ where, include: { items: { orderBy: { id: 'asc' }, include: { product: { include: { brand: true, images: true, _count: { select: { variants: { where: { isActive: true } } } } } }, variant: true } } } }),
     getServerSession(authOptions),
   ]);
   return { cart, isCustomer: session?.user?.role === 'CUSTOMER' };

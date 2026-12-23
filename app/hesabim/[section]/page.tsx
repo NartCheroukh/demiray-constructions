@@ -1,3 +1,4 @@
+import { statusLabels } from '@/lib/order-labels';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ProductCard, { productCardSelect } from '@/components/store/product-card';
@@ -31,7 +32,7 @@ export default async function CustomerAccountSection(props: { params: Promise<{ 
   }
   if (params.section === 'siparisler') {
     const orders = await prisma.order.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, include: { payment: true } });
-    return <main className={base}><AccountHeading title={title} /><div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · <LocaleText>{order.status}</LocaleText> · <LocaleText>Ödeme:</LocaleText> <LocaleText>{order.payment?.status ?? 'Bekleniyor'}</LocaleText></small></span><strong><LocalizedPrice value={order.total} currency={order.currencyCode} /></strong></Link>)}{!orders.length && <p className="customer-empty-state"><LocaleText>Siparişiniz bulunmuyor.</LocaleText></p>}</div></main>;
+    return <main className={base}><AccountHeading title={title} /><div className="customer-order-list">{orders.map((order) => <Link className="customer-order-row" href={`/hesabim/siparisler/${order.id}`} key={order.id}><span><strong>{order.orderNumber}</strong><small>{order.createdAt.toLocaleDateString('tr-TR')} · <LocaleText>{statusLabels[order.status]}</LocaleText> · <LocaleText>Ödeme:</LocaleText> <LocaleText>{order.payment?.status ?? (order.status === 'ODENDI' ? 'Ödendi' : order.status === 'ODEME_BEKLENIYOR' ? 'Bekleniyor' : 'Bilgi yok')}</LocaleText></small></span><strong><LocalizedPrice value={order.total} currency={order.currencyCode} /></strong></Link>)}{!orders.length && <p className="customer-empty-state"><LocaleText>Siparişiniz bulunmuyor.</LocaleText></p>}</div></main>;
   }
   if (params.section === 'favoriler') {
     const wishlist = await prisma.wishlist.findUnique({
