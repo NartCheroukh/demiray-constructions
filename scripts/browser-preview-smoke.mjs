@@ -43,7 +43,13 @@ try {
     }
     const timings={};
     for(const code of ['en','ar','bs','hr','sr','ro','de','fr','tr','en']){
-      await page.locator('.language-switcher-trigger').click();
+      const switcher=page.locator('.language-switcher-trigger');
+      await switcher.click();
+      // A cold mobile page can render HTML just before React attaches handlers.
+      if(await switcher.getAttribute('aria-expanded')!=='true'){
+        await page.waitForLoadState('load');
+        if(await switcher.getAttribute('aria-expanded')!=='true') await switcher.click();
+      }
       const option=page.getByRole('menuitemradio').filter({hasText:new RegExp(code.toUpperCase()+'$')});
       await option.waitFor({timeout:10000});
       const start=Date.now();
@@ -77,6 +83,12 @@ try {
       const items=await response.json();
       assert.ok(items.length>0,q);
       if(q==='ZK-020')assert.equal(items[0].sku,q);
+    }
+    if(profileName==='desktop'){
+      await page.goto(base+'/proje-yonetimi/mimari-tasarim',{waitUntil:'domcontentloaded'});
+      await page.getByText('Send these to us so we can prepare and send you a draft project.',{exact:true}).waitFor({timeout:15000});
+      await page.goto(base+'/proje-yonetimi/maliyet-yonetimi',{waitUntil:'domcontentloaded'});
+      await page.getByRole('heading',{name:'Let us prepare a cost plan',exact:true}).waitFor({timeout:15000});
     }
     console.log(JSON.stringify({profile:profileName,firstRenderMs,languageSwitchMs:timings,viewport:profile.viewport,search:'passed'}));
     await context.close();
