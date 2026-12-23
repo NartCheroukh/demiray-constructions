@@ -92,6 +92,30 @@ test('renders name-matched brands in the requested order on the product card', (
   assert.ok(html.indexOf('demiray') < html.indexOf('class="product-card-price-row"'));
 });
 
+test('renders only the requested brands for a photocell door', () => {
+  const html = renderCard({
+    ...product,
+    name: 'Fotoselli Kapı',
+    sku: 'DC-070',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  });
+  assert.match(html, /asaş/);
+  assert.match(html, /demiray/);
+  assert.doesNotMatch(html, /vari[oö]door|düzcedoor|existing brand/i);
+});
+
+test('renders only Kale and Demiray for a door hinge', () => {
+  const html = renderCard({
+    ...product,
+    name: 'Kapı Menteşesi',
+    sku: 'DC-070',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  });
+  assert.match(html, /kale/);
+  assert.match(html, /demiray/);
+  assert.doesNotMatch(html, /vari[oö]door|düzcedoor|existing brand/i);
+});
+
 test('routes stocked catalog products to product details instead of adding them directly to cart', () => {
   const html = renderCard({ ...product, stockQuantity: 5, regularPrice: 10 });
   assert.match(html, /<a class="product-card-action" href="\/urun\/layout-validation-product">/);

@@ -126,11 +126,17 @@ export function formatBrandName(name: string): string {
 }
 
 export function withRequestedBrands<T extends { name: string }>(productName: string, brands: readonly T[], sku = ''): Array<T | { name: string; logo: null }> {
-  const skuRequested = getSkuRequestedBrands(sku);
-  if (skuRequested.length) {
+  const words = slugify(productName).split('-');
+  const isDoor = words.some((word) => /^kapi(?:lar|lari|si|nin|ya|yi)?$/.test(word));
+  const isPhotocellDoor = isDoor && words.some((word) => /^fotosel(?:li)?$/.test(word));
+  const isDoorHinge = isDoor && words.some((word) => /^mentese(?:si|leri|ler)?$/.test(word));
+  const replacementBrands = isDoorHinge
+    ? ['Kale', 'Demiray']
+    : isPhotocellDoor ? ['Asaş', 'Demiray'] : getSkuRequestedBrands(sku);
+  if (replacementBrands.length) {
     const result: Array<T | { name: string; logo: null }> = [];
     const seen = new Set<string>();
-    for (const name of skuRequested) {
+    for (const name of replacementBrands) {
       const existing = brands.find((brand) => brand.name.trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
       const key = name.trim().toLocaleLowerCase('tr-TR');
       if (!seen.has(key)) {
@@ -140,12 +146,11 @@ export function withRequestedBrands<T extends { name: string }>(productName: str
     }
     return result;
   }
-  const words = slugify(productName).split('-');
   const has = (word: string) => words.includes(word);
   const startsWith = (word: string) => words.some((item) => item.startsWith(word));
   const requested: string[] = [];
 
-  if (words.some((word) => /^kapi(?:lar|lari|si|nin|ya|yi)?$/.test(word))) requested.push('Variodoor', 'Düzcedoor');
+  if (isDoor) requested.push('Variodoor', 'Düzcedoor');
   if (startsWith('alcipan')) requested.push('Knauf', 'ABS');
   if (has('hea') || (has('kare') && has('kutu') && startsWith('profil'))) requested.push('KARABÜK');
   if (has('duz') && startsWith('tornavida')) requested.push('İzeltaş');

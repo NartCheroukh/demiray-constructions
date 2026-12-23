@@ -37,6 +37,30 @@ test('SKU overrides replace existing and fallback DEMİRAY labels', () => {
   );
 });
 
+test('shows only Asaş and Demiray for photocell doors, including products with SKU overrides', () => {
+  for (const name of ['Fotosel Kapı', 'Fotoselli Kapı', 'FOTOSELLİ KAPILARI']) {
+    assert.deepEqual(
+      withRequestedBrands(name, [{ name: 'Existing' }], 'DC-070').map((brand) => brand.name),
+      ['Asaş', 'Demiray'],
+      name,
+    );
+  }
+  assert.deepEqual(withRequestedBrands('Fotosel Sensörü', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Çelik Kapı', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+});
+
+test('shows only Kale and Demiray for door hinges', () => {
+  for (const name of ['Kapı Menteşesi', 'Kapı Menteşeleri', 'Çelik Kapı Menteşe']) {
+    assert.deepEqual(
+      withRequestedBrands(name, [{ name: 'Existing' }], 'DC-070').map((brand) => brand.name),
+      ['Kale', 'Demiray'],
+      name,
+    );
+  }
+  assert.deepEqual(withRequestedBrands('Dolap Menteşesi', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Çelik Kapı', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+});
+
 test('adds requested brands in order while preserving and deduplicating existing brands', () => {
   assert.deepEqual(withRequestedBrands('İç Cephe Duvar Boyası', [{ name: 'Filli Boya' }]).map((brand) => brand.name), [
     'Jotun', 'Filli Boya', 'DEMİRAY',
