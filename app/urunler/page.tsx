@@ -10,9 +10,11 @@ import CatalogArchitecturalBackground from '@/components/store/catalog-architect
 import { confirmedRebarPrice } from '@/lib/sale-currency';
 import { formatBrandName } from '@/lib/product-card-brands';
 import { cableProductSku } from '@/lib/cable-options';
+import { searchCatalog } from '@/lib/catalog-search-server';
 
 export type CatalogSearchParams = {
   q?: string;
+  sayfa?: string;
   kategori?: string;
   marka?: string;
   min?: string;
@@ -109,7 +111,9 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
     const { redirect } = await import('next/navigation');
     redirect('/proje-yonetimi');
   }
-  const query = searchParams.q?.trim() ?? '';
+  const query = searchParams.q?.trim().slice(0, 120) ?? '';
+  const ranked = query ? await searchCatalog(query) : null;
+  const ranks = new Map(ranked?.map((product, index) => [product.id, index]));
   const sortMode = searchParams.siralama === 'yeni' || searchParams.siralama === 'isim'
     ? searchParams.siralama
     : 'onerilen';
@@ -182,26 +186,25 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
       }] : []),
     ] }] } : {}),
     ...(searchParams.stok === '1' ? { stockQuantity: { gt: 0 }, unit: { equals: 'adet', mode: 'insensitive' as const } } : {}),
-    ...(query ? {
-      OR: [
-        { name: { contains: query, mode: 'insensitive' as const } },
-        { sku: { contains: query, mode: 'insensitive' as const } },
-        { variants: { some: { sku: { contains: query, mode: 'insensitive' as const } } } },
-        { description: { contains: query, mode: 'insensitive' as const } },
-        { brand: { is: { name: { contains: query, mode: 'insensitive' as const } } } },
-        { category: { is: { name: { contains: query, mode: 'insensitive' as const } } } },
-        { attributes: { some: { OR: [
-          { key: { contains: query, mode: 'insensitive' as const } },
-          { value: { contains: query, mode: 'insensitive' as const } },
-        ] } } },
-      ],
-    } : {}),
+    ...(ranked ? { id: { in: ranked.map(product => product.id) } } : {}),
   };
   const loaded = await prisma.product.findMany({ where, select: productCardSelect });
   const products = orderUnorderedLast(loaded);
   const resultCount = products.length;
+  if (ranked && sortMode === 'onerilen') products.sort((left, right) => (ranks.get(left.id) ?? Infinity) - (ranks.get(right.id) ?? Infinity));
   if (sortMode === 'yeni') products.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
   if (sortMode === 'isim') products.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
+  const pageSize = 48;
+  const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
+  const requestedPage = Number(searchParams.sayfa);
+  const page = Number.isSafeInteger(requestedPage) ? Math.max(1, Math.min(pageCount, requestedPage)) : 1;
+  const visibleProducts = products.slice((page - 1) * pageSize, page * pageSize);
+  const pageHref = (number: number) => {
+    const params = new URLSearchParams();
+    for (const [key,value] of Object.entries(searchParams)) if (key !== 'sayfa' && typeof value === 'string' && value) params.set(key,value);
+    if (number > 1) params.set('sayfa', String(number));
+    return params.size ? `/urunler?${params}` : '/urunler';
+  };
   const title = selectedCategory?.name ?? (query ? 'Arama Sonuçları' : 'Ürünler');
   const filterProps = {
     categories: categoryTree,
@@ -259,9 +262,14 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
           </div>
 
           <div className="product-grid catalog-product-grid">
-            {products.map((product) => <ProductCard key={product.id} product={product} electricToolCategoryIds={electricToolCategoryIds} manualToolCategoryIds={manualToolCategoryIds} />)}
+            {visibleProducts.map((product) => <ProductCard key={product.id} product={product} electricToolCategoryIds={electricToolCategoryIds} manualToolCategoryIds={manualToolCategoryIds} />)}
             {products.length === 0 && <p className="empty-state"><LocaleText>Filtrelerinize uygun ürün bulunamadı.</LocaleText></p>}
           </div>
+          {pageCount > 1 && <nav aria-label="Sayfalar" style={{display:'flex',justifyContent:'center',gap:16,alignItems:'center',padding:'24px 8px'}}>
+            {page > 1 && <Link className="filter-reset" href={pageHref(page-1)}><LocaleText>Önceki sayfa</LocaleText></Link>}
+            <span data-no-translate>{page} / {pageCount}</span>
+            {page < pageCount && <Link className="filter-reset" href={pageHref(page+1)}><LocaleText>Sonraki sayfa</LocaleText></Link>}
+          </nav>}
         </section>
 
         <aside className="catalog-sidebar" aria-label="Kategoriler ve filtreler">

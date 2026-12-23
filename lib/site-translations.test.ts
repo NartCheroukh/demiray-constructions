@@ -59,3 +59,20 @@ test('a failed translation-cache read is not cached or left in flight', async ()
     invalidateStoredTranslations('fr');
   }
 });
+
+test('curated storefront translations beat old automatic values but preserve manual edits', async () => {
+  const original = prisma.siteTranslation.findMany;
+  prisma.siteTranslation.findMany = (async () => [
+    { source: 'Çimento', value: 'Çimento', sourceHash: hashTranslationSource('Çimento'), isManual: false },
+    { source: 'Seramik', value: 'Manual tile', sourceHash: hashTranslationSource('Seramik'), isManual: true },
+  ]) as typeof prisma.siteTranslation.findMany;
+  try {
+    invalidateStoredTranslations('en');
+    const values = await getStoredTranslations('en');
+    assert.equal(values['Çimento'], undefined);
+    assert.equal(values['Seramik'], 'Manual tile');
+  } finally {
+    prisma.siteTranslation.findMany = original;
+    invalidateStoredTranslations('en');
+  }
+});

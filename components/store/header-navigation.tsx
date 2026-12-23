@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n-core';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import LiquidGlass from '@/components/store/liquid-glass';
+import SmartSearch from '@/components/store/smart-search';
 
 function CategoryBranch({
   categories,
@@ -96,9 +97,7 @@ export default function HeaderNavigation({
   const [accountOpen, setAccountOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [languageError, setLanguageError] = useState<string | null>(null);
-  const attemptedCategories = useRef(new Set<string>());
-  const { locale, activeLocales, loadingTranslations, changeLocale, mergeTranslations, translate, error: localeError } = useSiteLocale();
-  const attemptedLocale = useRef(locale);
+  const { locale, activeLocales, loadingTranslations, changeLocale, translate, error: localeError } = useSiteLocale();
   const languages = supportedLocales.filter((language) => activeLocales.includes(language.code));
 
   useEffect(() => {
@@ -108,85 +107,6 @@ export default function HeaderNavigation({
     return () => window.removeEventListener('scroll', updateScrollState);
   }, []);
 
-  useEffect(() => {
-    if (attemptedLocale.current !== locale) {
-      attemptedCategories.current.clear();
-      attemptedLocale.current = locale;
-    }
-    if (locale === 'tr' || loadingTranslations) return;
-
-    const missingSlugs: string[] = [];
-    const collectMissingCategories = (items: CategoryNode[]) => {
-      for (const category of items) {
-        if (!category.showInNavigation) continue;
-        const key = JSON.stringify([locale, category.slug, category.name]);
-        if (translate(category.name) === category.name && !attemptedCategories.current.has(key)) {
-          missingSlugs.push(category.slug);
-        }
-        collectMissingCategories(category.children);
-      }
-    };
-    collectMissingCategories(categories);
-    missingSlugs.splice(100);
-    if (!missingSlugs.length) return;
-
-    const attempted = attemptedCategories.current;
-    const attemptedKeys: string[] = [];
-    const markAttempted = (items: CategoryNode[]) => {
-      for (const category of items) {
-        if (!category.showInNavigation) continue;
-        if (missingSlugs.includes(category.slug)) {
-          const key = JSON.stringify([locale, category.slug, category.name]);
-          attemptedKeys.push(key);
-          attempted.add(key);
-        }
-        markAttempted(category.children);
-      }
-    };
-    markAttempted(categories);
-    const controller = new AbortController();
-    let settled = false;
-    async function loadCategoryTranslations() {
-      try {
-        const response = await fetch('/api/translations/categories', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slugs: missingSlugs, locale }),
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error(`Category translations unavailable (${response.status}).`);
-        const result: { translations: Record<string, string>; incomplete: boolean; missingSlugs?: string[] } = await response.json();
-        if (
-          !result.translations ||
-          typeof result.translations !== 'object' ||
-          Array.isArray(result.translations) ||
-          Object.entries(result.translations).some(([source, translated]) => !source || typeof translated !== 'string')
-        ) {
-          throw new Error('Category translation response is invalid.');
-        }
-        if (result.incomplete) {
-          console.warn('Some navigation categories remain untranslated:', result.missingSlugs ?? []);
-        }
-        if (!controller.signal.aborted) {
-          settled = true;
-          mergeTranslations(locale, result.translations);
-        }
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          settled = true;
-          console.error('Navigation category translations could not be loaded:', cause);
-        }
-      }
-    }
-
-    void loadCategoryTranslations();
-    return () => {
-      controller.abort();
-      if (!settled) {
-        attemptedKeys.forEach((key) => attempted.delete(key));
-      }
-    };
-  }, [categories, locale, loadingTranslations, mergeTranslations, translate]);
 
   function closeMenus() {
     setActiveMenu(null);
@@ -328,10 +248,7 @@ export default function HeaderNavigation({
             >
               {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>
-            <form action="/urunler" className="header-search">
-              <input name="q" placeholder="Ürün ara..." aria-label="Ürün ara" />
-              <button type="submit" aria-label="Ara"><Search size={13} /></button>
-            </form>
+            <SmartSearch />
             <Link className="header-icon" href="/sepet" aria-label="Alışveriş sepeti"><ShoppingCart size={15} strokeWidth={1.5} /></Link>
             <div className="language-switcher" ref={languageRef}>
               <button
@@ -345,7 +262,7 @@ export default function HeaderNavigation({
                 onClick={() => { setLanguageError(null); setAccountOpen(false); setActiveMenu(null); setMobileMenuOpen(false); setLanguageOpen((open) => !open); }}
               >
                 <Globe2 size={15} strokeWidth={1.5} />
-                <span>{locale.toUpperCase()}</span>
+                <span>{locale.toUpperCase()}</span>{loadingTranslations && <span aria-live="polite">…</span>}
               </button>
               {languageOpen && (
                 <LiquidGlass
@@ -404,11 +321,7 @@ export default function HeaderNavigation({
             </div>
           </div>
 
-          <form action="/urunler" className="mobile-header-search">
-            <Search size={15} aria-hidden="true" />
-            <input name="q" placeholder="Ürün ara..." aria-label="Ürün ara" />
-            <button type="submit">{translate('Ara')}</button>
-          </form>
+          <SmartSearch mobile />
           </div>
           {mobileMenuOpen && (
             <nav id="mobile-categories" className="mobile-categories" aria-label={translate('Ürün kategorileri')}>

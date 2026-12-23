@@ -123,50 +123,70 @@ export default function SiteLocaleProvider({
   const translations = overrides;
   const translate = useMemo(() => makeTranslator(translations), [translations]);
 
-  const changeLocale = useCallback(async (nextLocale: Locale) => {
-    if (!activeLocales.includes(nextLocale)) {
-      throw new Error('Bu dil şu anda etkin değil.');
-    }
-    const sequence = ++changeSequence.current;
-    localeRef.current = nextLocale;
-    document.cookie = `site-locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
-    setError(null);
-    const cached = localeCache.current[nextLocale];
-    setLoadingTranslations(nextLocale !== 'tr' && !cached);
-    setOverrides(cached ?? {});
-    setLocale(nextLocale);
-    try {
-      let nextTranslations: TranslationMap = {};
-      if (nextLocale !== 'tr') {
-        // Default fetch caching lets the browser revalidate with the ETag the
-        // API returns, so unchanged maps come back as a cheap 304.
-        const response = await fetch(`/api/translations?locale=${encodeURIComponent(nextLocale)}`);
+  const requests = useRef(new Map<Locale, Promise<TranslationMap>>());
+  const loadedAt = useRef<Partial<Record<Locale, number>>>({});
+  const loadLocale = useCallback((target: Locale) => {
+    if (target === 'tr') return Promise.resolve({});
+    const existing = requests.current.get(target);
+    if (existing) return existing;
+    const request = fetch(`/api/translations?locale=${encodeURIComponent(target)}`)
+      .then(async response => {
         if (!response.ok) throw new Error('Çeviriler yüklenemedi. Lütfen tekrar deneyin.');
-        nextTranslations = readTranslationMap(await response.json());
-      }
+        const map = readTranslationMap(await response.json());
+        localeCache.current[target] = map;
+        loadedAt.current[target] = Date.now();
+        return map;
+      }).finally(() => requests.current.delete(target));
+    requests.current.set(target, request);
+    return request;
+  }, []);
 
-      if (sequence === changeSequence.current) {
-        setOverrides((current) => {
-          if (sequence !== changeSequence.current || localeRef.current !== nextLocale) return current;
-          const additions = Object.fromEntries(
-            Object.entries(current).filter(([source, value]) => cached?.[source] !== value),
-          );
-          const merged = { ...nextTranslations, ...additions };
-          localeCache.current[nextLocale] = merged;
-          // Avoid replacing an identical map: a new object identity would force a
-          // translator rebuild and a full DOM re-scan for no visible change.
-          return sameTranslations(current, merged) ? current : merged;
-        });
+  // Warm the language maps after the first render, two requests at a time.
+  useEffect(() => {
+    loadedAt.current[initialLocale] ??= Date.now();
+    let stopped = false;
+    const queue = activeLocales.filter(code => code !== 'tr' && code !== initialLocale);
+    const timer = window.setTimeout(() => {
+      async function warm() {
+        while (!stopped && queue.length) {
+          const code = queue.shift();
+          if (code && !localeCache.current[code]) await loadLocale(code).catch(() => {});
+        }
+      }
+      void Promise.all([warm(), warm()]);
+    }, 1200);
+    return () => { stopped = true; window.clearTimeout(timer); };
+  }, [activeLocales, initialLocale, loadLocale]);
+
+  const changeLocale = useCallback(async (nextLocale: Locale) => {
+    if (!activeLocales.includes(nextLocale)) throw new Error('Bu dil şu anda etkin değil.');
+    const sequence = ++changeSequence.current;
+    setError(null);
+    const cached = nextLocale === 'tr' ? {} : localeCache.current[nextLocale];
+    setLoadingTranslations(!cached);
+    const apply = (map: TranslationMap) => {
+      if (sequence !== changeSequence.current) return;
+      localeRef.current = nextLocale;
+      document.cookie = `site-locale=${nextLocale}; path=/; max-age=31536000; samesite=lax`;
+      setLocale(nextLocale);
+      setOverrides(current => sameTranslations(current, map) ? current : map);
+    };
+    if (cached) apply(cached);
+    try {
+      if (nextLocale !== 'tr' && (!cached || Date.now() - (loadedAt.current[nextLocale] ?? 0) > 60_000)) {
+        const map = await loadLocale(nextLocale);
+        apply(map);
       }
     } catch (cause) {
       if (sequence !== changeSequence.current) return;
-      const message = cause instanceof Error ? cause.message : 'Dil değiştirilemedi.';
-      setError(message);
-      throw cause;
+      if (!cached) {
+        setError(cause instanceof Error ? cause.message : 'Dil değiştirilemedi.');
+        throw cause;
+      }
     } finally {
       if (sequence === changeSequence.current) setLoadingTranslations(false);
     }
-  }, [activeLocales]);
+  }, [activeLocales, loadLocale]);
 
   useEffect(() => {
     const isAdmin = pathname.startsWith('/admin') || pathname === '/admin-login';
@@ -189,6 +209,7 @@ export default function SiteLocaleProvider({
     };
 
     const translateAttribute = (element: Element, attribute: string) => {
+      if (element.closest('[data-no-translate]')) return;
       const current = element.getAttribute(attribute);
       if (!current) return;
       const states = attributeStates.current.get(element) ?? new Map<string, TranslationState>();
@@ -219,9 +240,9 @@ export default function SiteLocaleProvider({
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
         if (mutation.type === 'characterData' && mutation.target instanceof Text) {
-          translateText(mutation.target);
+          if (textStates.current.get(mutation.target)?.translated !== mutation.target.nodeValue) translateText(mutation.target);
         } else if (mutation.type === 'attributes' && mutation.target instanceof Element && mutation.attributeName) {
-          translateAttribute(mutation.target, mutation.attributeName);
+          if (attributeStates.current.get(mutation.target)?.get(mutation.attributeName)?.translated !== mutation.target.getAttribute(mutation.attributeName)) translateAttribute(mutation.target, mutation.attributeName);
         } else {
           mutation.addedNodes.forEach(scan);
         }
