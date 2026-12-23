@@ -1,0 +1,47 @@
+name: Storefront preview smoke
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: storefront-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Wait for the Netlify preview for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PREVIEW_URL: https://deploy-preview-${{ github.event.pull_request.number }}--demiray-constructions.netlify.app
+        run: |
+          for attempt in $(seq 1 60); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/status" --jq '.statuses[] | select(.context=="netlify/demiray-constructions/deploy-preview") | .state' | head -1)
+            if [ "$state" = success ]; then
+              echo "PREVIEW_URL=$PREVIEW_URL" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            if [ "$state" = failure ] || [ "$state" = error ]; then exit 1; fi
+            sleep 10
+          done
+          echo "Netlify preview didn't finish in time"
+          exit 1
+      - name: Install isolated browser-test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/demiray-playwright" --no-save --no-audit playwright@1.56.1
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/demiray-playwright/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Check desktop and mobile storefront
+        run: node scripts/browser-preview-smoke.mjs
