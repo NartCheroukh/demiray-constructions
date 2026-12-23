@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, ShoppingCart, UserRound, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronRight, Globe2, Menu, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n-core';
@@ -301,7 +301,10 @@ export default function HeaderNavigation({
                       }}
                     >
                       <span>{language.name}</span>
-                      <small>{language.code.toUpperCase()}</small>
+                      <span className="language-switcher-meta" aria-hidden="true">
+                        <small>{language.code.toUpperCase()}</small>
+                        {locale === language.code && <Check size={15} />}
+                      </span>
                     </button>
                   ))}
                   {(languageError || localeError) && <p className="language-switcher-error" role="alert">{languageError || localeError}</p>}
