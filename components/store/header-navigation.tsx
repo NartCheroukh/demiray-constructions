@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, Search, ShoppingCart, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronRight, Globe2, Menu, ShoppingCart, UserRound, X } from 'lucide-react';
 import type { CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n-core';

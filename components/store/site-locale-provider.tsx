@@ -124,7 +124,7 @@ export default function SiteLocaleProvider({
   const translate = useMemo(() => makeTranslator(translations), [translations]);
 
   const requests = useRef(new Map<Locale, Promise<TranslationMap>>());
-  const loadedAt = useRef<Partial<Record<Locale, number>>>({ [initialLocale]: Date.now() });
+  const loadedAt = useRef<Partial<Record<Locale, number>>>({});
   const loadLocale = useCallback((target: Locale) => {
     if (target === 'tr') return Promise.resolve({});
     const existing = requests.current.get(target);
@@ -143,6 +143,7 @@ export default function SiteLocaleProvider({
 
   // Warm the language maps after the first render, two requests at a time.
   useEffect(() => {
+    loadedAt.current[initialLocale] ??= Date.now();
     let stopped = false;
     const queue = activeLocales.filter(code => code !== 'tr' && code !== initialLocale);
     const timer = window.setTimeout(() => {
