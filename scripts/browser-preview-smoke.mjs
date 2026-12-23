@@ -18,6 +18,29 @@ try {
     const firstRenderMs=Date.now()-started;
     assert.equal(await page.locator('.product-card').count(),48);
     const sourceHeading=await page.locator('h1').innerText();
+    const initialNames=await page.locator('.product-card-name').allTextContents();
+    const canonical=value=>value.normalize('NFC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('tr-TR');
+    if(profileName==='desktop'){
+      const names=[...initialNames];
+      for(let number=2;number<=10;number++){
+        const auditPage=await context.newPage();
+        await auditPage.goto(base+'/urunler?sayfa='+number,{waitUntil:'domcontentloaded',timeout:60000});
+        await auditPage.locator('.product-card-name').first().waitFor({timeout:30000});
+        names.push(...await auditPage.locator('.product-card-name').allTextContents());
+        await auditPage.close();
+      }
+      const coverage={};
+      for(const code of ['en','ar','bs','hr','sr','ro','de','fr']){
+        const response=await context.request.get(base+'/api/translations?locale='+code);
+        assert.equal(response.status(),200);
+        const map=await response.json();
+        const keys=new Map(Object.entries(map).map(([source,value])=>[canonical(source),value]));
+        const descriptive=names.filter(name=>/\s/u.test(name.trim())||/[çğıöşüİÇĞÖŞÜ]/u.test(name));
+        const unchanged=descriptive.filter(name=>!keys.get(canonical(name))||canonical(keys.get(canonical(name)))===canonical(name));
+        coverage[code]={descriptive:descriptive.length,translated:descriptive.length-unchanged.length,unchanged:unchanged.length,sample:unchanged.slice(0,8)};
+      }
+      console.log(JSON.stringify({catalogCards:names.length,translationCoverage:coverage}));
+    }
     const timings={};
     for(const code of ['en','ar','bs','hr','sr','ro','de','fr','tr','en']){
       await page.locator('.language-switcher-trigger').click();
@@ -28,6 +51,14 @@ try {
       await page.waitForFunction(({code,sourceHeading})=>document.documentElement.lang===code && (code==='tr'||document.querySelector('h1')?.textContent?.trim()!==sourceHeading),{code,sourceHeading},{timeout:20000});
       timings[code]=[...(timings[code]??[]),Date.now()-start];
       assert.equal(await page.locator('html').getAttribute('dir'),code==='ar'?'rtl':'ltr');
+      if(code!=='tr'){
+        const translatedNames=await page.locator('.product-card-name').allTextContents();
+        for(const name of ['İş t-shirt','Kare kutu profil','Alafranga tuvalet','Seramik yapıştırıcı','Beyaz alçıpan levha','İş pantolonu']){
+          const index=initialNames.findIndex(value=>canonical(value)===canonical(name));
+          if(index>=0) assert.notEqual(canonical(translatedNames[index]),canonical(initialNames[index]),code+': '+name);
+        }
+        assert.equal(await page.getByText('Bilgilendirme amaçlı; satın alma kapalı.',{exact:true}).count(),0,code+': purchase status');
+      }
     }
     const input=page.locator(profile.name==='mobile'?'.mobile-header-search input[name=q]':'.header-search input[name=q]');
     await input.fill('cmento');
