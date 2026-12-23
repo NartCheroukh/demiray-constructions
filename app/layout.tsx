@@ -15,8 +15,10 @@ import { getTemporaryDatabaseErrorKind, retryDatabaseRead } from '@/lib/database
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Demiraytedarik.com | Yapı Malzemeleri ve Profesyonel Çözümler',
-  description: 'Demiraytedarik.com, yapı malzemeleri, kontrplak, inşaat malzemeleri ve kurumsal tedarik çözümleri sunar.',
+  metadataBase: new URL('https://demiraytedarik.com'),
+  title: { default: 'Demiray Tedarik | Yapı Malzemeleri ve Çelik Ürünleri', template: '%s | Demiray Tedarik' },
+  icons: { icon: '/demiray-logo.svg' },
+  description: 'Demiray Tedarik, yapı malzemeleri, kontrplak, inşaat malzemeleri ve kurumsal tedarik çözümleri sunar.',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -45,7 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <body>
           <main className="container-shell py-24" role="alert">
             <h1 className="text-2xl font-semibold">Hizmet geçici olarak kullanılamıyor</h1>
-            <p className="mt-4">Veritabanı bağlantısı şu anda kurulamıyor. Lütfen kısa bir süre sonra tekrar deneyin.</p>
+            <p className="mt-4">Lütfen kısa bir süre sonra tekrar deneyin.</p>
             <form action="/" method="get" className="mt-6">
               <button className="underline" type="submit">Tekrar dene</button>
             </form>

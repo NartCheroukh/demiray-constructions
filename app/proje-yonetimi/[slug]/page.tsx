@@ -7,6 +7,12 @@ import { getProjectUploadLimits } from '@/lib/project-submission';
 import LocaleText from '@/components/store/locale-text';
 import { costPlanVideoEmbedUrl } from '@/lib/project-page-video';
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const titles: Record<string, string> = { 'mimari-tasarim': 'Mimari Tasarım', 'ic-mimari-tasarim': 'İç Mimari Tasarım', 'maliyet-yonetimi': 'Maliyet Yönetimi' };
+  return Object.hasOwn(titles, slug) ? { title: titles[slug], alternates: { canonical: '/proje-yonetimi/' + slug } } : {};
+}
+
 export default async function ProjectPage(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
   if (!projectPageSlugs.includes(params.slug as (typeof projectPageSlugs)[number])) notFound();
@@ -27,11 +33,9 @@ export default async function ProjectPage(props: { params: Promise<{ slug: strin
       </header>
       <div className="project-page-content"><LocaleText>{page.intro}</LocaleText></div>
       <div className={page.slug === 'maliyet-yonetimi' ? `project-page-images is-cost-plan${videoUrl ? ' has-video' : ''}` : 'project-page-images'}>
-        {images.map((image, index) => (
+        {images.filter(image => image.url).map((image, index) => (
           <figure className="project-page-image" key={index}>
-            {image.url
-              ? <Image src={image.url} alt={`${page.title} - ${index + 1}`} fill unoptimized sizes="(max-width: 760px) 100vw, 50vw" />
-              : <figcaption className="project-page-image-placeholder"><LocaleText>Görsel henüz eklenmedi</LocaleText> {index + 1}</figcaption>}
+            {image.url && <Image src={image.url} alt={`${page.title} - ${index + 1}`} fill unoptimized sizes="(max-width: 760px) 100vw, 50vw" />}
           </figure>
         ))}
         {videoUrl && (

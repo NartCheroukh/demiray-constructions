@@ -42,6 +42,7 @@ export function getCategoryAndDescendantIds(category: CategoryNode): string[] {
 }
 
 export function getCategoryHref(path: CategoryNode[]): string {
+  if (path[0]?.slug === 'proje-yonetimi') return '/' + path.map(c => encodeURIComponent(c.slug)).join('/');
   return `/kategori/${path.map((category) => encodeURIComponent(category.slug)).join('/')}`;
 }
 

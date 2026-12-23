@@ -100,8 +100,14 @@ function CatalogFilters({
   );
 }
 
+export const metadata = { title: 'Ürünler' };
+
 export default async function CatalogPage(props: { searchParams: Promise<CatalogSearchParams> }) {
   const searchParams = await props.searchParams;
+  if (searchParams.kategori === 'proje-yonetimi') {
+    const { redirect } = await import('next/navigation');
+    redirect('/proje-yonetimi');
+  }
   const query = searchParams.q?.trim() ?? '';
   const sortMode = searchParams.siralama === 'yeni' || searchParams.siralama === 'isim'
     ? searchParams.siralama
@@ -143,7 +149,7 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
     ...(Number.isFinite(maximumPrice) && searchParams.max ? { lte: maximumPrice } : {}),
   };
   const where = {
-    isActive: true,
+    isActive: true, sku: { not: { startsWith: 'DEV-' } },
     ...(selectedCategory ? { categoryId: { in: getCategoryAndDescendantIds(selectedCategory) } } : {}),
     ...(selectedBrand ? { brandId: selectedBrand.id } : {}),
     ...(Object.keys(priceFilter).length ? { pricingMode: 'FIXED' as const, NOT: [{ sku: { startsWith: 'DEV-' } }], AND: [{ OR: [
@@ -212,7 +218,7 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
             {selectedCategoryPath?.map((category, index) => (
               <span className="breadcrumb-part" key={category.id}><span>/</span><Link href={getCategoryHref(selectedCategoryPath.slice(0, index + 1))}><LocaleText>{category.name}</LocaleText></Link></span>
             ))}
-            {!selectedCategory && <><span>/</span><strong><LocaleText>{title}</LocaleText></strong></>}
+            {!selectedCategory && query && <><span>/</span><strong><LocaleText>{title}</LocaleText></strong></>}
           </div>
           <h1><LocaleText>{title}</LocaleText></h1>
         </div>

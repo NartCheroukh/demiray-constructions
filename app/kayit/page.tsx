@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import CustomerRegistrationForm from '@/components/store/customer-registration-form';
 
+export const metadata = { title: 'Yeni Hesap', robots: { index: false, follow: false } };
+
 export default function CustomerRegistrationPage() {
   return (
     <main className="customer-auth-page">

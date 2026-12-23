@@ -32,7 +32,7 @@ export default async function AdminQuotesPage() {
               <div><h2>{quote.name} {quote.surname}{quote.company ? ` · ${quote.company}` : ''}</h2><p>{quote.email} · {quote.phone}</p></div>
               <time dateTime={quote.createdAt.toISOString()}>{quote.createdAt.toLocaleDateString('tr-TR')}</time>
             </header>
-            <div className="admin-quote-product"><strong>{quote.productName}</strong><span>Miktar: {quote.requestedQty}</span></div>
+            <div className="admin-quote-product"><strong>{quote.productName}</strong>{!quote.id.startsWith('cart-') && <span>Miktar: {quote.requestedQty}</span>}</div>
             {quote.description && <p className="admin-quote-description">{quote.description}</p>}
             <form action={updateQuote} className="admin-quote-form">
               <input type="hidden" name="id" value={quote.id} />

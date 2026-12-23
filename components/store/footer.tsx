@@ -7,7 +7,7 @@ import LocaleText from '@/components/store/locale-text';
 export default async function Footer() {
   const [categoryRecords, settings] = await Promise.all([
     getActiveCategoryRecords(),
-    getSiteContactSettings(),
+    getSiteContactSettings({ useDefaultAddress: false }),
   ]);
   const categories = categoryRecords
     .filter((category) => category.parentId === null && category.showInNavigation);
@@ -21,12 +21,13 @@ export default async function Footer() {
               <span className="brand-mark brand-mark-header" aria-hidden="true"><Image src="/demiray-logo.svg" width={36} height={36} alt="" /></span>
               <span><span className="brand-name block">{settings.brandName}</span><span className="brand-subtitle block">{settings.brandSubtitle}</span></span>
             </Link>
-            <p><LocaleText>İnşaat malzemeleri, hırdavat ve çelik profiller için premium tedarik noktanız.</LocaleText></p>
+            <p><LocaleText>Yapı malzemeleri, çelik ve hırdavat için teklif alın.</LocaleText></p>
+            <Link href="/#iletisim" className="footer-contact"><LocaleText>İletişime geçin</LocaleText> →</Link>
           </div>
 
           <div className="footer-column">
             <h2><LocaleText>Kategoriler</LocaleText></h2>
-            <ul>{categories.map((category) => <li key={category.id}><Link href={`/urunler?kategori=${encodeURIComponent(category.slug)}`}><LocaleText>{category.name}</LocaleText></Link></li>)}</ul>
+            <ul>{categories.map((category) => <li key={category.id}><Link href={category.slug === 'proje-yonetimi' ? '/proje-yonetimi' : `/kategori/${encodeURIComponent(category.slug)}`}><LocaleText>{category.name}</LocaleText></Link></li>)}</ul>
           </div>
 
           <div className="footer-column">
@@ -41,7 +42,7 @@ export default async function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 {settings.companyName} — <LocaleText>Tüm hakları saklıdır.</LocaleText></span>
+          <span>© {new Date().getFullYear()} {settings.companyName} — <LocaleText>Tüm hakları saklıdır.</LocaleText></span>
           <span className="footer-keywords"><LocaleText>İnşaat · Çelik · Hırdavat · Dekorasyon</LocaleText></span>
         </div>
       </div>

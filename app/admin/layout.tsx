@@ -23,6 +23,8 @@ const navItems = [
   { label: 'Audit Log', href: '/admin/audit-log', icon: ScrollText },
 ];
 
+export const metadata = { title: 'Yönetim', robots: { index: false, follow: false } };
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAdmin();
 

@@ -14,6 +14,12 @@ function firstQueryValue(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string[] }> }) {
+  const slugs = (await params).slug.map(decodeSlugSegment);
+  const path = findCategoryPath(buildCategoryTree(await getActiveCategoryRecords()), slugs);
+  return path?.length ? { title: path.at(-1)?.name, alternates: { canonical: getCategoryHref(path) } } : {};
+}
+
 export default async function CategoryRoute(
   props: {
     params: Promise<{ slug: string[] }>;
@@ -22,6 +28,9 @@ export default async function CategoryRoute(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
+  if (params.slug[0] === 'proje-yonetimi' && params.slug.length <= 2) {
+    permanentRedirect('/' + params.slug.join('/'));
+  }
   if (
     params.slug.length === 2 &&
     params.slug[0] === 'hirdavat' &&

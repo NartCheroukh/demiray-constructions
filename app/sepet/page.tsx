@@ -1,3 +1,5 @@
+import { cartQuote } from '@/lib/cart-quote';
+import QuoteRequestForm from '@/components/store/quote-request-form';
 import Link from 'next/link';
 import { getProductHref } from '@/lib/product-links';
 import { ArrowRight, Trash2 } from 'lucide-react';
@@ -10,8 +12,11 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { getEurSalePrice } from '@/lib/sale-currency';
 import { cartUnitMatches, isStockUnitCompatible } from '@/lib/sale-unit';
 
+export const metadata = { title: 'Sepetim', robots: { index: false, follow: false } };
+
 export default async function CartPage() {
-  const { cart, isCustomer } = await getCartForCurrentVisitor();
+  const { cart } = await getCartForCurrentVisitor();
+  const quote = cartQuote(cart);
   const items = cart?.items ?? [];
   const total = items.reduce((sum, item) => {
     if (!isStockUnitCompatible(item.product.unit, item.product.stockUnit) || !cartUnitMatches(item.product.unit, item.unitSnapshot) || item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
@@ -71,16 +76,18 @@ export default async function CartPage() {
             })}
           </section>
           <aside className="customer-cart-summary">
-            <p className="eyebrow"><span /><LocaleText>SİPARİŞ ÖZETİ</LocaleText></p>
+            <p className="eyebrow"><span /><LocaleText>TEKLİF ÖZETİ</LocaleText></p>
             {hasPricedItems && <div><span><LocaleText>Ara Toplam</LocaleText> · EUR</span><strong><LocalizedPrice value={total.toNumber()} currency="EUR" /></strong></div>}
-            <p><LocaleText>Kargo ve varsa vergiler sonraki adımda hesaplanır.</LocaleText></p>
-            {isCustomer ? (
-              <Link href="/hesabim/adresler" className="button-gold"><LocaleText>Teslimat Adresleri</LocaleText> <ArrowRight size={14} /></Link>
-            ) : (
-              <Link href="/giris?callbackUrl=%2Fsepet" className="button-gold"><LocaleText>Giriş Yap</LocaleText> <ArrowRight size={14} /></Link>
-            )}
+            <p><LocaleText>Bu bir teklif talebidir. Ödeme alınmaz. Fiyat ve teslimat bilgileri ayrıca teyit edilir.</LocaleText></p>
+            {quote ? (
+              <a className="button-gold" href="#teklif-iste"><LocaleText>Teklif İste</LocaleText> <ArrowRight size={14} /></a>
+            ) : <p role="alert"><LocaleText>Teklif istemeden önce geçersiz ürünleri sepetten kaldırın.</LocaleText></p>}
             <Link className="cart-continue-link" href="/urunler"><LocaleText>Alışverişe Devam Et</LocaleText></Link>
           </aside>
+          {quote && <section className="cart-quote-panel">
+            <h2><LocaleText>Teklif İste</LocaleText></h2>
+            <QuoteRequestForm productName="Sepet teklifi" digest={quote.digest} />
+          </section>}
         </div>
       ) : (
         <section className="customer-cart-empty">

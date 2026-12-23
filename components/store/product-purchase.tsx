@@ -60,7 +60,7 @@ export default function ProductPurchase({
     variant.name === variant.sku || variant.name === sku ? variant.name : translate(variant.name)
   );
 
-  useEffect(() => setQuantity(1), [selectedVariant?.id]);
+  useEffect(() => { setQuantity(1); setMessage(''); }, [selectedVariant?.id]);
 
   if (isDevelopmentSample) {
     return <p className="development-product-notice">{translate('Geliştirme örneği. Resmi fiyat ve stok bilgisi henüz girilmedi.')}</p>;
@@ -107,8 +107,8 @@ export default function ProductPurchase({
         </fieldset>
       )}
 
-      <div className={isEstimateOnly ? 'purchase-controls is-estimate-only' : 'purchase-controls'}>
-        {canOrderUnit && !isEstimateOnly && <div className="quantity-control" aria-label={translate('Miktar')}>
+      {canOrderUnit && displayedPrice !== null && availableStock > 0 && <div className="purchase-controls">
+        <div className="quantity-control" aria-label={translate('Miktar')}>
           <button type="button" aria-label={translate('Miktarı azalt')} onClick={() => setQuantity((current) => Math.max(1, current - 1))}>
             <Minus size={12} />
           </button>
@@ -116,15 +116,14 @@ export default function ProductPurchase({
           <button type="button" aria-label={translate('Miktarı artır')} onClick={() => setQuantity((current) => Math.min(Math.max(availableStock, 1), current + 1))}>
             <Plus size={12} />
           </button>
-        </div>}
+        </div>
         <button className="purchase-submit" type="button" disabled={!canOrderUnit || displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
-          <ShoppingCart size={14} /> {isEstimateOnly ? translate('Satın alma kapalı') : pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
+          <ShoppingCart size={14} /> {pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
         </button>
-      </div>
-      {!canOrderUnit && <p role="status">{translate('Satış veya stok birimi henüz doğrulanmadı.')}</p>}
+      </div>}
       {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
-      {hasVariants && selectedVariant && displayedPrice === null && displayedEstimate === null && (
-        <QuoteRequestForm productName={productName} variantId={selectedVariant.id} unit={unit} initialName={initialName} initialEmail={initialEmail} />
+      {(!canOrderUnit || displayedPrice === null || availableStock < 1) && (!hasVariants || selectedVariant) && (
+        <QuoteRequestForm key={selectedVariant?.id ?? productId} productId={productId} productName={productName} variantId={selectedVariant?.id} unit={unit} initialName={initialName} initialEmail={initialEmail} />
       )}
     </>
   );
