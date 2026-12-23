@@ -6,7 +6,12 @@
   package = "@netlify/plugin-nextjs"
 
 [functions."translation-warmup"]
-  schedule = "*/15 * * * *"
+  schedule = "*/5 * * * *"
+  node_bundler = "esbuild"
+  external_node_modules = ["@prisma/client"]
+  included_files = ["node_modules/.prisma/client/**"]
+
+[functions."translation-fill-background"]
   node_bundler = "esbuild"
   external_node_modules = ["@prisma/client"]
   included_files = ["node_modules/.prisma/client/**"]

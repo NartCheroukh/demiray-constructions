@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { isLocale } from '@/lib/i18n';
 import { getDeepLRequestCharacters, hashTranslationSource, isDeepLTargetSupported, translateWithDeepL } from '@/lib/deepl';
+import { translationKey } from '@/lib/translation-lookup';
 import { prisma } from '@/lib/prisma';
 import { invalidateStoredTranslations } from '@/lib/site-translations';
 
@@ -154,7 +155,7 @@ export async function translateTextWithDeepLService(input: unknown, options: { d
   const cached = await readFreshTranslation(source, locale, sourceHash);
   const needsProductNameRetry = (translation: typeof cached) => Boolean(
     options.retryUntranslatedProductName && translation && !translation.isManual &&
-    translation.provider === 'DEEPL' && translation.value === source,
+    translation.provider === 'DEEPL' && translationKey(translation.value) === translationKey(source),
   );
   if (cached?.isManual) {
     if (cached.sourceHash === sourceHash && cached.value.trim()) return { value: cached.value, characters: 0, sourceHash };

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { getLocaleDirection, type Locale, type TranslationMap } from '@/lib/i18n-core';
+import { createTranslationLookup } from '@/lib/translation-lookup';
 
 type LocaleContextValue = {
   locale: Locale;
@@ -32,6 +33,7 @@ function preserveWhitespace(source: string, translated: string) {
 }
 
 function makeTranslator(translations: TranslationMap) {
+  const lookup = createTranslationLookup(translations);
   const templates = Object.entries(translations).flatMap(([template, translated]) => {
     const placeholders = [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1]);
     if (!placeholders.length) return [];
@@ -46,7 +48,7 @@ function makeTranslator(translations: TranslationMap) {
   const existing = memo.get(source);
   if (existing !== undefined) return existing;
   const normalized = normalizeText(source);
-  const exact = translations[source] ?? translations[source.trim()] ?? translations[normalized];
+  const exact = lookup(source);
   if (exact) {
     const output = preserveWhitespace(source, exact);
     memo.set(source, output);
@@ -187,6 +189,22 @@ export default function SiteLocaleProvider({
       if (sequence === changeSequence.current) setLoadingTranslations(false);
     }
   }, [activeLocales, loadLocale]);
+
+  // Refresh published background translations when the customer returns to a
+  // tab or navigates, without discarding the currently displayed language.
+  useEffect(() => {
+    const refresh = () => {
+      const target=localeRef.current;
+      if(target==='tr' || Date.now()-(loadedAt.current[target]??0)<60_000 || document.visibilityState==='hidden') return;
+      void loadLocale(target).then(map=>{
+        if(localeRef.current===target) setOverrides(current=>sameTranslations(current,map)?current:map);
+      }).catch(()=>{});
+    };
+    refresh();
+    window.addEventListener('focus',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);};
+  },[pathname,loadLocale]);
 
   useEffect(() => {
     const isAdmin = pathname.startsWith('/admin') || pathname === '/admin-login';

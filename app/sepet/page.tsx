@@ -55,8 +55,8 @@ export default async function CartPage() {
                   <div className="customer-cart-product">
                     <Link href={getProductHref(item.product.slug)}><strong><LocaleText productName>{item.product.name}</LocaleText></strong></Link>
                     <small>
-                      {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<span data-no-translate>{item.variant.name}</span> · </> : null}
-                      SKU: <span data-no-translate>{itemSku}</span> · {!canOrderUnit ? <LocaleText>Birim veya stok doğrulanmalı</LocaleText> : availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <span data-no-translate>{item.product.unit}</span></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
+                      {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<LocaleText>{item.variant.name}</LocaleText> · </> : null}
+                      SKU: <span data-no-translate>{itemSku}</span> · {!canOrderUnit ? <LocaleText>Birim veya stok doğrulanmalı</LocaleText> : availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <LocaleText>{item.product.unit}</LocaleText></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
                     </small>
                     {canOrderUnit && (!item.product.isActive || item.quantity > stock) ? (
                       <span className="cart-stock-warning">
@@ -67,7 +67,7 @@ export default async function CartPage() {
                   </div>
                   {canOrderUnit && <form action={updateCartQuantity} className="cart-quantity-form">
                     <input type="hidden" name="id" value={item.id} />
-                    <label><LocaleText>Miktar</LocaleText> (<span data-no-translate>{item.unitSnapshot ?? 'adet'}</span>)<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
+                    <label><LocaleText>Miktar</LocaleText> (<LocaleText>{item.unitSnapshot ?? 'adet'}</LocaleText>)<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
                     <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
                   </form>}
                   <strong className="customer-cart-line-total">{availableForSale && canOrderUnit && unitPrice ? <LocalizedPrice value={unitPrice.mul(item.quantity).toNumber()} currency="EUR" /> : canOrderUnit ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocaleText>Siparişe uygun değil</LocaleText>}</strong>

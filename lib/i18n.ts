@@ -1,3 +1,5 @@
+import { getCatalogCuratedTranslations } from './storefront-catalog-curated';
+import { getCheckoutLocaleSupplement } from './checkout-locale-supplement';
 import { getStorefrontMissingTranslations } from './storefront-missing-translations';
 import { supportedLocales, type Locale, type TranslationMap } from './i18n-core';
 
@@ -2569,6 +2571,8 @@ export function getBuiltinTranslations(locale: Locale): TranslationMap {
     ...storefrontTranslations[locale],
     ...storefrontSupplementTranslations[locale],
     ...homeServiceTranslations[locale],
+    ...getCheckoutLocaleSupplement(locale),
+    ...getCatalogCuratedTranslations(locale),
   };
   for (const source of [
     'Daire içi isteklerinizi belirtin',

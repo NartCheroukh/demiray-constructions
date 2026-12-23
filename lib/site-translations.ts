@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { createHash } from 'node:crypto';
 import { hashTranslationSource } from '@/lib/deepl';
-import { getCheckoutLocaleSupplement } from '@/lib/checkout-locale-supplement';
+import { createTranslationLookup, translationKey } from '@/lib/translation-lookup';
 import { getBuiltinTranslations, type Locale, type TranslationMap } from '@/lib/i18n';
 
 const cache = new Map<Locale, { expiresAt: number; values: TranslationMap }>();
@@ -32,10 +32,10 @@ export async function getStoredTranslations(locale: Locale): Promise<Translation
       select: { source: true, value: true, sourceHash: true, isManual: true },
     });
 
-    const curated = getCheckoutLocaleSupplement(locale);
+    const curated = createTranslationLookup(getBuiltinTranslations(locale));
     const values = Object.fromEntries(
       entries
-        .filter(({ source, value, sourceHash, isManual }) => value.trim() && sourceHash === hashTranslationSource(source) && (isManual || !Object.hasOwn(curated, source)))
+        .filter(({ source, value, sourceHash, isManual }) => value.trim() && sourceHash === hashTranslationSource(source) && (isManual || !curated(source) || translationKey(curated(source)!) === translationKey(source)))
         .map(({ source, value }) => [source, value]),
     );
     if ((generations.get(locale) ?? 0) === generation) {
