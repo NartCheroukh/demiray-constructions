@@ -48,7 +48,7 @@ const exactSkuBrands: Readonly<Record<string, readonly string[]>> = {
   'DCM-340': ['Nippy'],
   'İD-010': ['Demiray', 'Siemens'],
   'İD-020': ['Hes', 'Öznur'],
-  'İD-030': ['Hes', 'Öznur'],
+  'İD-030': ['Hes', 'Demiray'],
   'İD-040': ['Hes', 'Öznur'],
   'İD-050': ['Fırat', 'Hakan', 'Dizayn'],
   'İD-060': ['Fırat', 'Hakan', 'Dizayn'],

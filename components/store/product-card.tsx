@@ -6,6 +6,7 @@ import ResilientImage from '@/components/store/resilient-image';
 import LocalizedPrice from '@/components/store/localized-price';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { getProductHref } from '@/lib/product-links';
+import { isCableQuoteOnly } from '@/lib/cable-options';
 import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getManualToolCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from '@/lib/product-card-brands';
 
 type ProductCardData = Prisma.ProductGetPayload<{ select: typeof productCardSelect }>;
@@ -46,6 +47,7 @@ export const productCardSelect = {
 export default function ProductCard({ product, priority = false, electricToolCategoryIds, manualToolCategoryIds }: { product: ProductCardData; priority?: boolean; electricToolCategoryIds?: ReadonlySet<string>; manualToolCategoryIds?: ReadonlySet<string> }) {
   const image = product.images.find((item) => item.isPrimary) ?? product.images[0];
   const isDevelopmentSample = product.sku.startsWith('DEV-');
+  const cableQuoteOnly = isCableQuoteOnly(product.sku);
   const variantPrices = product.variants.flatMap((variant) => {
     const price = getEurSalePrice(product, variant);
     return price ? [price] : [];
@@ -115,11 +117,11 @@ export default function ProductCard({ product, priority = false, electricToolCat
         </div>
         <div className="product-card-price-row">
           <div>
-            <span className="product-card-price-label"><LocaleText>Fiyat</LocaleText> / <span data-no-translate>{displayUnit}</span></span>
-            <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <LocalizedPrice value={displayPrice.toNumber()} currency="EUR" /> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
+            <span className="product-card-price-label"><LocaleText>Fiyat</LocaleText>{!cableQuoteOnly && <> / <span data-no-translate>{displayUnit}</span></>}</span>
+            <div className="product-card-price">{cableQuoteOnly ? <LocaleText>Fiyat sorunuz</LocaleText> : isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <LocalizedPrice value={displayPrice.toNumber()} currency="EUR" /> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}</div>
           </div>
-          <span className={isDevelopmentSample ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
-            <LocaleText>{isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
+          <span className={isDevelopmentSample || cableQuoteOnly ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
+            <LocaleText>{cableQuoteOnly ? 'Stok teyit bekliyor' : isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
           </span>
         </div>
         <p className="product-card-estimate-note" aria-hidden={isEstimateOnly ? undefined : true}>

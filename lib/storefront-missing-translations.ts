@@ -4,6 +4,23 @@ const locales = ['en', 'ar', 'bs', 'hr', 'sr', 'ro', 'de', 'fr'] as const;
 type Translations = readonly [string, string, string, string, string, string, string, string];
 
 const entries: Record<string, Translations> = {
+  'Fiyat sorunuz': ['Price on request', 'السعر عند الطلب', 'Cijena na upit', 'Cijena na upit', 'Цена на упит', 'Preț la cerere', 'Preis auf Anfrage', 'Prix sur demande'],
+  'Stok teyit bekliyor': ['Stock to be confirmed', 'المخزون بانتظار التأكيد', 'Stanje na upit', 'Stanje na upit', 'Стање на упит', 'Stoc de confirmat', 'Bestand auf Anfrage', 'Stock à confirmer'],
+  'Kablo seçeneği': ['Cable option', 'خيار الكابل', 'Opcija kabla', 'Opcija kabela', 'Опција кабла', 'Opțiune cablu', 'Kabeloption', 'Option de câble'],
+  'İletken: Bakır (doğrulanmalı)': ['Conductor: Copper (to be confirmed)', 'الموصل: نحاس (يحتاج إلى تأكيد)', 'Vodič: bakar (potrebna potvrda)', 'Vodič: bakar (potrebna potvrda)', 'Проводник: бакар (потребна потврда)', 'Conductor: cupru (de confirmat)', 'Leiter: Kupfer (zu bestätigen)', 'Conducteur : cuivre (à confirmer)'],
+  'Siyah': ['Black', 'أسود', 'Crna', 'Crna', 'Црна', 'Negru', 'Schwarz', 'Noir'],
+  'Kahverengi': ['Brown', 'بني', 'Smeđa', 'Smeđa', 'Смеђа', 'Maro', 'Braun', 'Marron'],
+  'Mavi': ['Blue', 'أزرق', 'Plava', 'Plava', 'Плава', 'Albastru', 'Blau', 'Bleu'],
+  'Gri': ['Grey', 'رمادي', 'Siva', 'Siva', 'Сива', 'Gri', 'Grau', 'Gris'],
+  'Kırmızı': ['Red', 'أحمر', 'Crvena', 'Crvena', 'Црвена', 'Roșu', 'Rot', 'Rouge'],
+  'Sarı': ['Yellow', 'أصفر', 'Žuta', 'Žuta', 'Жута', 'Galben', 'Gelb', 'Jaune'],
+  'Yeşil': ['Green', 'أخضر', 'Zelena', 'Zelena', 'Зелена', 'Verde', 'Grün', 'Vert'],
+  'Sarı-yeşil (topraklama)': ['Yellow-green (earth)', 'أصفر-أخضر (تأريض)', 'Žuto-zelena (uzemljenje)', 'Žuto-zelena (uzemljenje)', 'Жуто-зелена (уземљење)', 'Galben-verde (împământare)', 'Gelb-grün (Erdung)', 'Jaune-vert (terre)'],
+  'Metre bazında': ['Per metre', 'بالمتر', 'Po metru', 'Po metru', 'По метру', 'La metru', 'Pro Meter', 'Au mètre'],
+  '50 metre / top': ['50 metres / roll', '50 متراً / لفة', '50 metara / kolut', '50 metara / kolut', '50 метара / котур', '50 metri / rolă', '50 Meter / Rolle', '50 mètres / rouleau'],
+  '100 metre / top': ['100 metres / roll', '100 متر / لفة', '100 metara / kolut', '100 metara / kolut', '100 метара / котур', '100 metri / rolă', '100 Meter / Rolle', '100 mètres / rouleau'],
+  '200 metre / top': ['200 metres / roll', '200 متر / لفة', '200 metara / kolut', '200 metara / kolut', '200 метара / котур', '200 metri / rolă', '200 Meter / Rolle', '200 mètres / rouleau'],
+  '500 metre / top': ['500 metres / roll', '500 متر / لفة', '500 metara / kolut', '500 metara / kolut', '500 метара / котур', '500 metri / rolă', '500 Meter / Rolle', '500 mètres / rouleau'],
   'Kayıtlı e-posta adresinizi girin.': ['Enter your registered email address.', 'أدخل بريدك الإلكتروني المسجل.', 'Unesite registrovanu adresu e-pošte.', 'Unesite registriranu adresu e-pošte.', 'Unesite registrovanu adresu e-pošte.', 'Introduceți adresa de e-mail înregistrată.', 'Geben Sie Ihre registrierte E-Mail-Adresse ein.', 'Saisissez votre adresse e-mail enregistrée.'],
   'Sepet teklifi': ['Cart quote', 'عرض سعر السلة', 'Ponuda za korpu', 'Ponuda za košaricu', 'Ponuda za korpu', 'Ofertă pentru coș', 'Warenkorbanfrage', 'Devis du panier'],
   'TEKLİF ÖZETİ': ['QUOTE SUMMARY', 'ملخص طلب عرض السعر', 'PREGLED PONUDE', 'PREGLED PONUDE', 'PREGLED PONUDE', 'REZUMAT OFERTĂ', 'ANGEBOTSÜBERSICHT', 'RÉCAPITULATIF DU DEVIS'],

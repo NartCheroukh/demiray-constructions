@@ -8,6 +8,7 @@ import { ProductGallery, ProductVariantProvider, SelectedProductSku } from '@/co
 import ProductCard, { productCardSelect } from '@/components/store/product-card';
 import ProductFavoriteButton from '@/components/store/product-favorite-button';
 import QuoteRequestForm from '@/components/store/quote-request-form';
+import CableQuote from '@/components/store/cable-quote';
 import { buildCategoryTree, decodeSlugSegment, findCategoryPathById, getCategoryHref } from '@/lib/categories';
 import { getActiveCategoryRecords } from '@/lib/categories-server';
 import { getPhoneHref, getWhatsAppHref } from '@/lib/contact-links';
@@ -18,6 +19,7 @@ import LocaleText from '@/components/store/locale-text';
 import ProductTranslationLoader from '@/components/store/product-translation-loader';
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { formatBrandName, getProductDisplayBrand, getRequestedProductBrands, withRequestedBrands } from '@/lib/product-card-brands';
+import { isCableQuoteOnly } from '@/lib/cable-options';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const slug = decodeSlugSegment((await params).slug);
@@ -133,7 +135,9 @@ export default async function ProductPage(
           <h1><LocaleText productName>{product.name}</LocaleText></h1>
           <p className="detail-brand">{displayBrandNames.length > 0 && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrandNames.join(' / ')}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
-          {!isDevelopmentSample && !hasAvailablePrice && variants.length === 0 ? (
+          {isCableQuoteOnly(product.sku) ? (
+            <CableQuote productId={product.id} productName={product.name} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
+          ) : !isDevelopmentSample && !hasAvailablePrice && variants.length === 0 ? (
             <>
               <p className="development-product-notice">Fiyat için bizimle iletişime geçin.</p>
               <QuoteRequestForm productId={product.id} productName={product.name} unit={product.unit} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />

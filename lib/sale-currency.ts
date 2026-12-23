@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
+import { isCableQuoteOnly } from './cable-options';
 
-type PriceProduct = { id?: string; unit?: string; currencyCode: string; pricingMode: string; eurSalePrice?: Prisma.Decimal | null; regularPrice?: number; salePrice?: number | null };
+type PriceProduct = { id?: string; sku?: string; unit?: string; currencyCode: string; pricingMode: string; eurSalePrice?: Prisma.Decimal | null; regularPrice?: number; salePrice?: number | null };
 type PriceVariant = { id?: string; eurSalePrice?: Prisma.Decimal | null; price?: number | null; salePrice?: number | null };
 type PriceEstimateFields = { eurPriceEstimate?: Prisma.Decimal | null; eurPriceEstimateMetadata?: Prisma.JsonValue | null };
 
@@ -18,7 +19,7 @@ export const confirmedRebarPrice = {
 } as const;
 
 export function getEurSalePrice(product: PriceProduct, variant?: PriceVariant | null): Prisma.Decimal | null {
-  if (product.pricingMode !== 'FIXED') return null;
+  if (product.pricingMode !== 'FIXED' || (product.sku && isCableQuoteOnly(product.sku))) return null;
   const explicit = variant ? variant.eurSalePrice : product.eurSalePrice;
   if (explicit) return explicit.gt(0) ? explicit : null;
   if (product.currencyCode === 'EUR') {
@@ -33,7 +34,7 @@ export function getEurSalePrice(product: PriceProduct, variant?: PriceVariant | 
 }
 
 export function hasEurSalePrice(product: PriceProduct) {
-  if (product.pricingMode !== 'FIXED') return false;
+  if (product.pricingMode !== 'FIXED' || (product.sku && isCableQuoteOnly(product.sku))) return false;
   if (product.eurSalePrice) return product.eurSalePrice.gt(0);
   return product.currencyCode === 'EUR' && (product.regularPrice === undefined || getEurSalePrice(product) !== null);
 }
@@ -48,6 +49,7 @@ export function getEurPriceEstimate(
   product: PriceProduct & PriceEstimateFields,
   variant?: (PriceVariant & PriceEstimateFields) | null,
 ): EurPriceEstimate | null {
+  if (product.sku && isCableQuoteOnly(product.sku)) return null;
   const target = variant ?? product;
   const amount = target.eurPriceEstimate;
   if (!amount || !amount.gt(0)) return null;

@@ -530,6 +530,78 @@ body { overflow-x: hidden; }
 .detail-stock.is-empty { color: #a05b4b; }
 .variant-selector { display: grid; gap: 5px; margin: 16px 0 18px; padding: 0; border: 0; }
 .variant-selector legend { margin-bottom: 8px; color: var(--primary); font-size: 7px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; }
+.variant-select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid rgba(212, 175, 55, .4); background: #11110e; color: #f3edda; }
+.cable-choice { position: relative; gap: 8px; }
+.cable-choice-label { color: var(--store-text, #f3edda); font-size: 13px; font-weight: 650; }
+.cable-choice-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 13px 16px;
+  border: 1px solid rgba(230, 215, 180, .28);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(62, 65, 69, .88), rgba(22, 25, 29, .96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13), 0 10px 24px rgba(0, 0, 0, .2);
+  color: #f7f4ed;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.cable-choice-trigger svg { flex: none; color: #d7bc80; transition: transform 180ms ease; }
+.cable-choice-trigger[aria-expanded="true"] { border-color: rgba(215, 188, 128, .7); }
+.cable-choice-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.cable-choice-trigger:focus-visible, .cable-choice-menu:focus-visible {
+  outline: 2px solid #e6cc91;
+  outline-offset: 3px;
+}
+.cable-choice-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  max-height: min(340px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 7px;
+  border: 1px solid rgba(230, 215, 180, .25);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(48, 52, 57, .98), rgba(19, 22, 26, .98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 18px 42px rgba(0, 0, 0, .5);
+  scrollbar-color: rgba(215, 188, 128, .55) transparent;
+}
+.cable-choice-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #f3f0e9;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.cable-choice-option[data-active="true"] { background: rgba(255, 255, 255, .11); }
+.cable-choice-option[aria-selected="true"] { color: #f1d899; }
+.cable-choice-option svg { flex: none; }
+@supports (backdrop-filter: blur(18px)) {
+  .cable-choice-trigger, .cable-choice-menu { backdrop-filter: blur(18px) saturate(135%); }
+  .cable-choice-trigger { background: linear-gradient(135deg, rgba(62, 65, 69, .76), rgba(22, 25, 29, .84)); }
+  .cable-choice-menu { background: linear-gradient(145deg, rgba(48, 52, 57, .88), rgba(19, 22, 26, .9)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cable-choice-trigger svg { transition: none; }
+}
 .variant-option { display: grid; grid-template-columns: 12px 30px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-height: 39px; padding: 8px 10px; border: 1px solid rgba(255, 255, 255, 0.07); background: #0d0d0c; color: #96958e; cursor: pointer; text-align: left; }
 .variant-option.is-selected { border-color: rgba(213, 174, 67, 0.65); background: #11110e; color: var(--primary-strong); box-shadow: inset 0 0 15px rgba(213, 174, 67, 0.035), var(--gold-glow-xs); }
 .variant-radio { width: 9px; height: 9px; border: 1px solid #55544e; border-radius: 50%; }
@@ -5321,6 +5393,7 @@ html[dir="rtl"] .account-menu-wrap > .account-menu { right: auto; left: 0; }
 .product-stock { padding: 3px 6px; border: 1px solid rgba(112, 180, 145, .2); border-radius: 99px; color: #9dc9ad; font-size: 10px; letter-spacing: 0; text-transform: none; }
 .product-stock.is-empty { border-color: rgba(200, 125, 108, .22); color: #d7a99e; }
 .product-stock.is-sample { border-color: rgba(197, 165, 100, .22); color: #d8c49e; }
+.detail-stock.is-pending { color: #d8c49e; }
 .product-card-action-wrap { margin-top: auto; }
 .product-card-action {
   min-height: 42px;

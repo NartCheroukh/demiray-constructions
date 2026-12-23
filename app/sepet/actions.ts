@@ -10,7 +10,7 @@ import { cartUnitMatches, isCartUnitSupported, isStockUnitCompatible } from '@/l
 export async function addToCart(productId: string, quantity: number, variantId?: string) {
   const parsed = z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(1000), variantId: z.string().optional() }).safeParse({ productId, quantity, variantId });
   if (!parsed.success) return { error: 'Ürün miktarını kontrol edin.' };
-  const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, pricingMode: 'FIXED', sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, unit: true, stockUnit: true, stockQuantity: true, currencyCode: true, pricingMode: true, eurSalePrice: true, regularPrice: true, salePrice: true, _count: { select: { variants: { where: { isActive: true } } } } } });
+  const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, pricingMode: 'FIXED', sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, sku: true, unit: true, stockUnit: true, stockQuantity: true, currencyCode: true, pricingMode: true, eurSalePrice: true, regularPrice: true, salePrice: true, _count: { select: { variants: { where: { isActive: true } } } } } });
   if (!product) return { error: 'Bu ürün için doğrulanmış EUR satış fiyatı bulunmuyor veya ürün satışa açık değil.' };
   if (!isCartUnitSupported(product.unit)) return { error: 'Bu satış birimiyle sipariş desteği henüz hazır değil.' };
   if (!isStockUnitCompatible(product.unit, product.stockUnit)) return { error: 'Bu ürünün stok birimi henüz doğrulanmadı.' };

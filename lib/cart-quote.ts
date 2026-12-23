@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cartUnitMatches, isStockUnitCompatible } from './sale-unit';
+import { isCableQuoteOnly } from './cable-options';
 
 type Line = {
   id: string; quantity: number; variantId: string | null; unitSnapshot: string | null;
@@ -11,7 +12,7 @@ export function cartQuote(cart: { id: string; items: Line[] } | null) {
   if (!cart?.items.length) return null;
   const lines: string[] = [];
   for (const { product, variant, variantId, quantity, unitSnapshot } of cart.items) {
-    if (!product.isActive || product.sku.startsWith('DEV-') ||
+    if (!product.isActive || product.sku.startsWith('DEV-') || isCableQuoteOnly(product.sku) ||
         (variantId && (!variant?.isActive || variant.productId !== product.id)) ||
         !cartUnitMatches(product.unit, unitSnapshot) || !isStockUnitCompatible(product.unit, product.stockUnit) ||
         !Number.isSafeInteger(quantity) || quantity < 1) return null;

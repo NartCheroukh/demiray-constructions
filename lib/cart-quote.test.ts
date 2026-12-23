@@ -21,3 +21,7 @@ test('empty, inactive, demo, changed unit and mismatched variant carts cannot be
     assert.equal(cartQuote({ ...cart, items: [line, { ...line, ...change }] }), null);
   }
 });
+
+test('requires cable options to be requested on the product page, not from stale cart entries', () => {
+  assert.equal(cartQuote({ ...cart, items: [{ ...line, product: { ...product, sku: 'İD-030' } }] }), null);
+});

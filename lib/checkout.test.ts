@@ -27,3 +27,7 @@ test('rejects stale or unavailable items and aggregates repeated lines', () => {
     { product: { ...product, pricingMode: 'QUOTE' } }, { product: { ...product, isActive: false } },
   ]) assert.equal(checkout({ ...cart, items: [{ ...line, ...invalid }] }), null);
 });
+
+test('rejects old cart entries for the quote-only cable product', () => {
+  assert.equal(checkout({ ...cart, items: [{ ...line, product: { ...product, sku: 'İD-030' } }] }), null);
+});

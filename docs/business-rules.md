@@ -10,6 +10,7 @@ This document records invariants that must remain explicit in application code a
 - Legacy TRY prices and their currency are not converted by EUR pricing workflows.
 - The product's sale unit and the verified stock unit must be compatible before cart quantity changes are accepted. Do not infer or convert historical stock units.
 - Workbook imports require explicit review and confirmation. Invalid or missing price data cannot clear a confirmed price; SKU and price actions remain independently reviewable where supported.
+- Product `İD-030` is quote-only in the storefront until cable pricing and stock are confirmed. Its NYA/NYM choices are code-defined quote options, not database variants; the server validates the selected option and snapshots its code, description and metre/top unit in the quote. Stored catalog price, stock and unit remain unchanged, and existing cart entries cannot be ordered or quoted as if they were configured cable options.
 
 ## Storefront brand display
 

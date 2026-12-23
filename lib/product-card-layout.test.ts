@@ -190,6 +190,13 @@ test('routes stocked catalog products to product details instead of adding them 
   assert.doesNotMatch(html, /Sepete Ekle|Stokta Yok|Teklif İste/);
 });
 
+test('shows cable pricing and stock as awaiting confirmation, not the stored sale price', () => {
+  const html = renderCard({ ...product, sku: 'İD-030', regularPrice: 1900, stockQuantity: 10 });
+  assert.match(html, /Fiyat sorunuz/);
+  assert.match(html, /Stok teyit bekliyor/);
+  assert.doesNotMatch(html, /€1\.900|>Stokta</);
+});
+
 test('shows only İzeltaş and Nippy on hand-tool product cards', () => {
   const html = renderCard({
     ...product,

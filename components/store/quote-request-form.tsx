@@ -10,6 +10,7 @@ export default function QuoteRequestForm({
   initialName,
   initialEmail,
   variantId,
+  cableOptionCode,
   unit = 'adet',
 }: {
   digest?: string;
@@ -18,6 +19,7 @@ export default function QuoteRequestForm({
   initialName?: string;
   initialEmail?: string;
   variantId?: string;
+  cableOptionCode?: string;
   unit?: string;
 }) {
   const [message, setMessage] = useState('');
@@ -45,6 +47,7 @@ export default function QuoteRequestForm({
       {digest ? <input type="hidden" name="digest" value={digest} /> : <input type="hidden" name="productName" value={productName} />}
       {productId && <input type="hidden" name="productId" value={productId} />}
       {variantId && <input type="hidden" name="variantId" value={variantId} />}
+      {cableOptionCode && <input type="hidden" name="cableOptionCode" value={cableOptionCode} />}
       <label>Ad<input name="name" defaultValue={firstName} required minLength={2} maxLength={80} /></label>
       <label>Soyad<input name="surname" defaultValue={lastName.join(' ')} required minLength={2} maxLength={80} /></label>
       <label>E-posta<input name="email" type="email" defaultValue={initialEmail} required maxLength={254} /></label>

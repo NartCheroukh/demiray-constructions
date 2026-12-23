@@ -7,10 +7,13 @@ import { getServerSession } from 'next-auth';
 import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { cableQuoteSnapshot, validateCableQuoteSelection } from '@/lib/cable-options';
 
 const quoteRequestSchema = z.object({
   productName: z.string().trim().min(2).max(180),
+  productId: z.string().trim().min(1).max(100),
   variantId: z.string().trim().min(1).max(100).optional(),
+  cableOptionCode: z.string().trim().min(1).max(100).optional(),
   name: z.string().trim().min(2).max(80),
   surname: z.string().trim().min(2).max(80),
   company: z.string().trim().max(160).optional(),
@@ -24,7 +27,9 @@ export async function requestProductQuote(formData: FormData) {
   const phone = String(formData.get('phone') ?? '').replace(/[\s().-]/g, '');
   const parsed = quoteRequestSchema.safeParse({
     productName: formData.get('productName'),
+    productId: formData.get('productId'),
     variantId: String(formData.get('variantId') ?? '').trim() || undefined,
+    cableOptionCode: String(formData.get('cableOptionCode') ?? '').trim() || undefined,
     name: formData.get('name'),
     surname: formData.get('surname'),
     company: String(formData.get('company') ?? '').trim() || undefined,
@@ -36,22 +41,22 @@ export async function requestProductQuote(formData: FormData) {
   if (!parsed.success) return { error: 'Bilgileri kontrol edin.' };
   if (!/^\+?[0-9]{10,15}$/.test(parsed.data.phone)) return { error: 'Geçerli bir telefon numarası girin.' };
 
-  const productId = String(formData.get('productId') ?? '');
-  if (!productId) return { error: 'Ürün bulunamadı.' };
   const product = await prisma.product.findFirst({
-    where: { id: productId, name: parsed.data.productName, isActive: true, sku: { not: { startsWith: 'DEV-' } } },
+    where: { id: parsed.data.productId, name: parsed.data.productName, isActive: true, sku: { not: { startsWith: 'DEV-' } } },
     select: { id: true, unit: true, sku: true, _count: { select: { variants: { where: { isActive: true } } } } },
   });
   if (!product) return { error: 'Ürün bulunamadı.' };
+  const cableOption = validateCableQuoteSelection(product.sku, parsed.data.cableOptionCode, parsed.data.variantId);
+  if (cableOption === undefined) return { error: 'Ürün seçeneği bulunamadı.' };
   const variant = parsed.data.variantId ? await prisma.productVariant.findFirst({
     where: { id: parsed.data.variantId, productId: product.id, isActive: true },
     select: { name: true, sku: true },
   }) : null;
-  if ((parsed.data.variantId || product._count.variants) && !variant) return { error: 'Ürün seçeneği bulunamadı.' };
+  if (!cableOption && (parsed.data.variantId || product._count.variants) && !variant) return { error: 'Ürün seçeneği bulunamadı.' };
   const description = [
-    'SKU: ' + (variant?.sku || product.sku),
+    ...(cableOption ? cableQuoteSnapshot(cableOption) : ['SKU: ' + (variant?.sku || product.sku)]),
     ...(variant ? [`Seçilen varyant: ${variant.name}${variant.sku ? ` (${variant.sku})` : ''}`] : []),
-    ...(product.unit !== 'adet' ? [`Talep miktarı birimi: ${product.unit}`] : []),
+    ...(!cableOption && product.unit !== 'adet' ? [`Talep miktarı birimi: ${product.unit}`] : []),
     ...(parsed.data.description ? [parsed.data.description] : []),
   ].join('\n') || undefined;
 
@@ -75,7 +80,7 @@ export async function requestProductQuote(formData: FormData) {
 }
 
 export async function requestCartQuote(formData: FormData) {
-  const parsed = quoteRequestSchema.omit({ productName: true, variantId: true, requestedQty: true }).extend({
+  const parsed = quoteRequestSchema.omit({ productName: true, productId: true, variantId: true, cableOptionCode: true, requestedQty: true }).extend({
     digest: z.string().regex(/^[a-f0-9]{64}$/),
   }).safeParse({
     name: formData.get('name'), surname: formData.get('surname'),

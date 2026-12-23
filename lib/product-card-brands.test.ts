@@ -17,6 +17,7 @@ test('applies the latest workbook brand overrides by SKU', () => {
   assert.deepEqual(getSkuRequestedBrands('KİM-150'), ['Fırat', 'Hakan', 'Dizayn']);
   assert.deepEqual(getSkuRequestedBrands('DCM-290'), ['Nippy']);
   assert.deepEqual(getSkuRequestedBrands('İD-020'), ['Hes', 'Öznur']);
+  assert.deepEqual(getSkuRequestedBrands('İD-030'), ['Hes', 'Demiray']);
   assert.deepEqual(getSkuRequestedBrands('DC-010'), ['Vinsa', 'Fırat', 'Şişecam']);
   assert.deepEqual(getSkuRequestedBrands('DC-270'), ['Variodoor', 'Düzcedoor']);
   assert.deepEqual(getSkuRequestedBrands('İC-040'), ['Knauf', 'Bordex']);

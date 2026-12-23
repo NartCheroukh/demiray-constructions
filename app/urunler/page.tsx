@@ -9,6 +9,7 @@ import LocaleText from '@/components/store/locale-text';
 import CatalogArchitecturalBackground from '@/components/store/catalog-architectural-background';
 import { confirmedRebarPrice } from '@/lib/sale-currency';
 import { formatBrandName } from '@/lib/product-card-brands';
+import { cableProductSku } from '@/lib/cable-options';
 
 export type CatalogSearchParams = {
   q?: string;
@@ -153,9 +154,10 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
   };
   const where = {
     isActive: true, sku: { not: { startsWith: 'DEV-' } },
+    ...(Object.keys(priceFilter).length || searchParams.stok === '1' ? { NOT: [{ sku: cableProductSku }] } : {}),
     ...(selectedCategory ? { categoryId: { in: getCategoryAndDescendantIds(selectedCategory) } } : {}),
     ...(selectedBrand ? { brandId: selectedBrand.id } : {}),
-    ...(Object.keys(priceFilter).length ? { pricingMode: 'FIXED' as const, NOT: [{ sku: { startsWith: 'DEV-' } }], AND: [{ OR: [
+    ...(Object.keys(priceFilter).length ? { pricingMode: 'FIXED' as const, AND: [{ OR: [
       { variants: { none: { isActive: true } }, OR: [
         { eurSalePrice: priceFilter },
         { eurSalePrice: null, currencyCode: 'EUR' as const, salePrice: priceFilter },
