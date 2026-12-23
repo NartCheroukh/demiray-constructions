@@ -5893,7 +5893,57 @@ html[dir="rtl"] .account-menu-wrap > .account-menu { right: auto; left: 0; }
     box-shadow: none;
   }
   .mobile-catalog-drawer > .filter-form > h2 { display: none; }
-  .mobile-catalog-drawer[open] > summary { border-color: rgba(197, 165, 100, .32); color: #ead7b3; }
+  .mobile-catalog-drawer:not([open]) > .filter-form { display: none; }
+  /* One rounded, touch-friendly trigger, with no square outer frame. */
+  .mobile-catalog-drawer {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    min-width: 0;
+    align-self: start;
+  }
+  .mobile-catalog-drawer > summary {
+    box-sizing: border-box;
+    min-height: 46px;
+    min-width: 0;
+    padding: 9px 13px;
+    gap: 8px;
+    border: 1px solid rgba(197, 165, 100, .40);
+    border-radius: 11px;
+    background: linear-gradient(145deg, #302c25 0%, #22252a 100%);
+    color: #ecddbd;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: .01em;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .055), 0 3px 8px rgba(0, 0, 0, .16);
+    transition: background 150ms ease, border-color 150ms ease;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mobile-catalog-drawer > summary::marker { content: ''; }
+  .mobile-catalog-drawer > summary svg {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+    color: #d0b578;
+  }
+  .mobile-catalog-drawer > summary:focus-visible {
+    outline: 2px solid #d0b578;
+    outline-offset: 3px;
+  }
+  .mobile-catalog-drawer > summary:active,
+  .mobile-catalog-drawer[open] > summary {
+    border-color: rgba(197, 165, 100, .64);
+    background: linear-gradient(145deg, #3b3427, #292722);
+    color: #f3e4c6;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .mobile-catalog-drawer > summary:hover {
+      border-color: rgba(197, 165, 100, .62);
+      background: linear-gradient(145deg, #373027, #29292b);
+    }
+  }
   .mobile-catalog-drawer .sidebar-categories > a,
   .mobile-catalog-drawer .sidebar-category-group > a { min-height: 39px; }
 }
