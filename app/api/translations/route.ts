@@ -6,6 +6,7 @@ import { getSiteTranslationsWithVersion } from '@/lib/site-translations';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const started = performance.now();
   const locale = new URL(request.url).searchParams.get('locale');
   if (!isLocale(locale)) return NextResponse.json({ error: 'Desteklenmeyen dil.' }, { status: 400 });
   if (locale === 'tr') return NextResponse.json({});
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
     const etag = `"${version}"`;
     // no-cache (not no-store): browsers may keep the payload but must revalidate,
     // so published translation changes still invalidate via the ETag.
-    const headers = { 'Cache-Control': 'private, no-cache', ETag: etag };
+    const headers = { 'Cache-Control': 'private, max-age=30, must-revalidate', ETag: etag, 'Server-Timing': `translations;dur=${Math.round(performance.now() - started)}` };
     if (request.headers.get('if-none-match') === etag) {
       return new NextResponse(null, { status: 304, headers });
     }

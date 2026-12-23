@@ -62,3 +62,26 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+## Storefront search and proactive translation
+
+The storefront prefetches enabled language dictionaries in pairs after initial rendering.
+A first-time selection waits for the saved dictionary before switching, while preloaded
+languages apply immediately and refresh after 60 seconds. The translation response
+includes Server-Timing to measure server work. No product or navigation component
+submits on-demand DeepL translation requests anymore.
+
+The scheduled Netlify function `translation-warmup` runs every 15 minutes in
+production. It rotates across enabled languages, discovers active product names,
+categories, variant labels, visible specification values, descriptions and the
+audited static interface labels, then fills missing translations using the existing
+DeepL service (including manual-edit protections and the shared 10,000-character
+daily cap). It checks account quota before processing and logs coverage and
+completion counts. Missing records can take days to fill under that cap.
+Existing public translation endpoints remain compatible with older clients.
+No automatic write touches product, price, stock or order tables.
+
+Search ranks normalized Unicode tokens, typo/transposition matches, translated
+catalog labels and construction synonyms in a compact, minute-cached read-only
+catalog index. Catalog filters still run against current database fields. Header
+suggestions debounce requests and cancel outdated searches.

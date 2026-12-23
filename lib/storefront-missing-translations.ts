@@ -1,3 +1,4 @@
+import { getCheckoutLocaleSupplement } from './checkout-locale-supplement';
 import type { Locale, TranslationMap } from './i18n';
 
 const locales = ['en', 'ar', 'bs', 'hr', 'sr', 'ro', 'de', 'fr'] as const;
@@ -106,5 +107,5 @@ const entries: Record<string, Translations> = {
 export function getStorefrontMissingTranslations(locale: Locale): TranslationMap {
   const index = locales.findIndex((code) => code === locale);
   if (index < 0) return {};
-  return Object.fromEntries(Object.entries(entries).map(([source, values]) => [source, values[index]]));
+  return { ...Object.fromEntries(Object.entries(entries).map(([source, values]) => [source, values[index]])), ...getCheckoutLocaleSupplement(locale) };
 }
