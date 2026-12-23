@@ -130,8 +130,18 @@ export function withRequestedBrands<T extends { name: string }>(productName: str
   const isDoor = words.some((word) => /^kapi(?:lar|lari|si|nin|ya|yi)?$/.test(word));
   const isPhotocellDoor = isDoor && words.some((word) => /^fotosel(?:li)?$/.test(word));
   const isDoorHinge = isDoor && words.some((word) => /^mentese(?:si|leri|ler)?$/.test(word));
-  const replacementBrands = isDoorHinge
-    ? ['Kale', 'Demiray']
+  const isRedBrick = !words.some((word) => /^(?:gazbeton|bims|yapistir)/.test(word)) &&
+    ((words.includes('kirmizi') || words.includes('toprak') || words.includes('klinker')) &&
+      words.some((word) => /^tugla(?:si|lar|lari)?$/.test(word)) ||
+      /^baca-tugla(?:si)?$/.test(words.join('-')));
+  const isClayAsmolen = words.includes('toprak') && words.includes('asmolen') &&
+    !words.some((word) => /^(?:bims|kopuk)/.test(word));
+  const isPicturedProduct = isClayAsmolen || /^(?:baca-tugla(?:si)?|(?:beton|toprak)-kiremit)$/.test(words.join('-'));
+  const replacementBrands = isPicturedProduct
+    ? ['Delta', 'Kılıçlar']
+    : isRedBrick
+    ? ['Delta Tuğla', 'Kılıç Tuğla']
+    : isDoorHinge ? ['Kale', 'Demiray']
     : isPhotocellDoor ? ['Asaş', 'Demiray'] : getSkuRequestedBrands(sku);
   if (replacementBrands.length) {
     const result: Array<T | { name: string; logo: null }> = [];

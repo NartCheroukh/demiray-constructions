@@ -61,6 +61,35 @@ test('shows only Kale and Demiray for door hinges', () => {
   assert.deepEqual(withRequestedBrands('Çelik Kapı', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
 });
 
+test('shows Delta Tuğla and Kılıç Tuğla only for red bricks', () => {
+  for (const name of ['Kırmızı Tuğla', 'KIRMIZI TUĞLALARI', 'Kırmızı Duvar Tuğlası', 'Toprak Tuğla', 'Toprak Duvar Tuğlası', 'Klinker Tuğla']) {
+    assert.deepEqual(
+      withRequestedBrands(name, [{ name: 'Existing' }], 'DC-070').map((brand) => brand.name),
+      ['Delta Tuğla', 'Kılıç Tuğla'],
+      name,
+    );
+  }
+  assert.deepEqual(withRequestedBrands('Gazbeton Tuğla', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Kırmızı Gazbeton Tuğla', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Kırmızı Bims Tuğla', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Bims Asmolen', [], 'DCM-070').map((brand) => brand.name), ['Kılıç']);
+  assert.deepEqual(withRequestedBrands('Köpük Asmolen', [], 'DCM-080').map((brand) => brand.name), ['Kılıç']);
+  assert.deepEqual(withRequestedBrands('Kırmızı Tuğla Yapıştırıcısı', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Klinker Karo', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(withRequestedBrands('Kırmızı Kiremit', [], 'DC-070').map((brand) => brand.name), ['Variodoor', 'Düzcedoor']);
+});
+
+test('shows Delta and Kılıçlar for the four specified products', () => {
+  for (const name of ['Baca Tuğlası', 'Toprak Asmolen', 'Beton Kiremit', 'Toprak Kiremit']) {
+    assert.deepEqual(
+      withRequestedBrands(name, [{ name: 'Existing' }], 'DCM-050').map((brand) => brand.name),
+      ['Delta', 'Kılıçlar'],
+      name,
+    );
+  }
+  assert.deepEqual(withRequestedBrands('Seramik Kiremit', [], 'DCM-050').map((brand) => brand.name), ['Kılıç']);
+});
+
 test('adds requested brands in order while preserving and deduplicating existing brands', () => {
   assert.deepEqual(withRequestedBrands('İç Cephe Duvar Boyası', [{ name: 'Filli Boya' }]).map((brand) => brand.name), [
     'Jotun', 'Filli Boya', 'DEMİRAY',

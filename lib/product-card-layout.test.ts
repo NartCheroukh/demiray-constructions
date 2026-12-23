@@ -116,6 +116,73 @@ test('renders only Kale and Demiray for a door hinge', () => {
   assert.doesNotMatch(html, /vari[oö]door|düzcedoor|existing brand/i);
 });
 
+test('renders only Delta Tuğla and Kılıç Tuğla for red bricks', () => {
+  const html = renderCard({
+    ...product,
+    name: 'Kırmızı Tuğla',
+    sku: 'DC-070',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  });
+  assert.match(html, /delta tuğla/);
+  assert.match(html, /kılıç tuğla/);
+  assert.doesNotMatch(html, /demiray|vari[oö]door|düzcedoor|existing brand/i);
+});
+
+test('renders red-brick brands on the catalog clay brick product', () => {
+  const html = renderCard({
+    ...product,
+    name: 'Toprak Tuğla',
+    sku: 'DCM-010',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  });
+  assert.match(html, /delta tuğla/);
+  assert.match(html, /kılıç tuğla/);
+  assert.doesNotMatch(html, /demiray|existing brand/i);
+});
+
+test('renders red-brick brands on the pictured chimney brick without changing aerated concrete', () => {
+  const chimney = renderCard({ ...product, name: 'Baca Tuğlası', sku: 'DCM-050' });
+  assert.match(chimney, />delta</);
+  assert.match(chimney, />kılıçlar</);
+  assert.doesNotMatch(chimney, /demiray/);
+
+  const aerated = renderCard({ ...product, name: 'Gazbeton Tuğla', sku: 'DCM-020', brand: { name: 'Ytong', logo: null, isActive: true } });
+  assert.match(aerated, /ytong/);
+  assert.doesNotMatch(aerated, /delta tuğla|kılıç tuğla/);
+});
+
+test('renders requested brands on the catalog clinker brick', () => {
+  const html = renderCard({
+    ...product,
+    name: 'Klinker Tuğla',
+    sku: 'DCM-040',
+    brand: { name: 'Existing brand', logo: null, isActive: true },
+  });
+  assert.match(html, /delta tuğla/);
+  assert.match(html, /kılıç tuğla/);
+  assert.doesNotMatch(html, /demiray|existing brand/i);
+});
+
+test('renders requested brands on clay asmolen without changing other asmolen types', () => {
+  const clay = renderCard({ ...product, name: 'Toprak Asmolen', sku: 'DCM-060' });
+  assert.match(clay, />delta</);
+  assert.match(clay, />kılıçlar</);
+  assert.doesNotMatch(clay, /demiray/);
+  for (const [name, sku] of [['Bims Asmolen', 'DCM-070'], ['Köpük Asmolen', 'DCM-080']]) {
+    const other = renderCard({ ...product, name, sku });
+    assert.doesNotMatch(other, /delta tuğla|kılıç tuğla/);
+  }
+});
+
+test('renders Delta and Kılıçlar on the pictured roof tiles', () => {
+  for (const [name, sku] of [['Beton Kiremit', 'DCM-210'], ['Toprak Kiremit', 'DCM-220']]) {
+    const html = renderCard({ ...product, name, sku, brand: { name: 'Demiray', logo: null, isActive: true } });
+    assert.match(html, />delta</);
+    assert.match(html, />kılıçlar</);
+    assert.doesNotMatch(html, />demiray</);
+  }
+});
+
 test('routes stocked catalog products to product details instead of adding them directly to cart', () => {
   const html = renderCard({ ...product, stockQuantity: 5, regularPrice: 10 });
   assert.match(html, /<a class="product-card-action" href="\/urun\/layout-validation-product">/);
