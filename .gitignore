@@ -17,3 +17,6 @@ prisma/dev.db-journal
 
 demiray_diger_urun_gorselleri.zip
 demiray_gorsel_indirme_raporu.txt
+
+# Local Netlify folder
+.netlify

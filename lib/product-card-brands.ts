@@ -18,6 +18,81 @@ const requestedBrands = {
   cabinet: ['ORKA'],
 } as const;
 
+const exactSkuBrands: Readonly<Record<string, readonly string[]>> = {
+  'KM-050': ['Doka'],
+  'KM-060': ['İntek'],
+  'KM-030': ['Nippy'],
+  'KM-130': ['Nippy'],
+  'KM-140': ['Nippy'],
+  'KM-210': ['Nippy'],
+  'KİM-030': ['Kalekim', 'Sika', 'Demiray'],
+  'KİM-040': ['Kalekim', 'Sika', 'Demiray'],
+  'KİM-050': ['Kalekim', 'Sika', 'Demiray'],
+  'KİM-150': ['Fırat', 'Hakan', 'Dizayn'],
+  'KİM-160': ['Fırat', 'Hakan', 'Dizayn'],
+  'KİM-170': ['Fırat', 'Hakan', 'Dizayn'],
+  'DCM-010': ['Kılıç'],
+  'DCM-050': ['Kılıç'],
+  'DCM-060': ['Kılıç'],
+  'DCM-070': ['Kılıç'],
+  'DCM-080': ['Kılıç'],
+  'DCM-150': ['Kalekim'],
+  'YK-080': ['Kalekim'],
+  'DCM-160': ['Kalekim', 'Sika', 'Demiray', 'Onduline'],
+  'DCM-170': ['Kalekim', 'Sika', 'Demiray', 'Onduline'],
+  'DCM-290': ['Nippy'],
+  'DCM-300': ['Nippy'],
+  'DCM-310': ['Nippy'],
+  'DCM-320': ['Nippy'],
+  'DCM-330': ['Nippy'],
+  'DCM-340': ['Nippy'],
+  'İD-010': ['Demiray', 'Siemens'],
+  'İD-020': ['Hes', 'Öznur'],
+  'İD-030': ['Hes', 'Öznur'],
+  'İD-040': ['Hes', 'Öznur'],
+  'İD-050': ['Fırat', 'Hakan', 'Dizayn'],
+  'İD-060': ['Fırat', 'Hakan', 'Dizayn'],
+  'İD-070': ['Fırat', 'Hakan', 'Dizayn'],
+  'DC-010': ['Vinsa', 'Fırat', 'Şişecam'],
+  'DC-020': ['Asaş', 'Şişecam'],
+  'DC-030': ['Asaş', 'Şişecam'],
+  'DC-040': ['Asaş', 'Şişecam'],
+  'DC-050': ['Asaş', 'Şişecam'],
+  'DC-060': ['Asaş', 'Şişecam'],
+  'DC-070': ['Variodoor', 'Düzcedoor'],
+  'DC-080': ['Variodoor', 'Düzcedoor'],
+  'DC-090': ['Demiray', 'Variodoor', 'Düzcedoor'],
+  'DC-120': ['Kütahya', 'Ege', 'Yurtbay'],
+  'DC-130': ['Kalekim', 'Onduline'],
+  'DC-190': ['Nippy'],
+  'DC-200': ['Kalekim', 'Sika', 'Demiray'],
+  'DC-270': ['Variodoor', 'Düzcedoor'],
+  'İC-040': ['Knauf', 'Bordex'],
+  'İC-220': ['Knauf', 'ABS'],
+  'İC-211': ['Nippy'],
+  'ZK-010': ['Kütahya', 'Ege', 'Yurtbay'],
+  'ZK-180': ['Catpower', 'Nippy', 'Demiray'],
+  'ELA-020': ['Viko'],
+  'ELA-110': ['Variodoor', 'Düzcedoor'],
+  'MD-160': ['Variodoor', 'Düzcedoor'],
+  'BE-180': ['Knauf', 'ABS'],
+  'BE-190': ['Knauf', 'ABS'],
+  'CU-050': ['Catpower', 'Demiray'],
+};
+
+export function getSkuRequestedBrands(sku: string): readonly string[] {
+  if (exactSkuBrands[sku]) return exactSkuBrands[sku];
+  if (/^ELAL-/i.test(sku)) {
+    const code = Number(sku.replace(/^ELAL-(?:ELAL-)?/i, '').replace(/\D.*$/, ''));
+    if (Number.isFinite(code) && code >= 40) return ['Catpower', 'Bosch', 'Osaka'];
+  }
+  if (/^EAL-/i.test(sku) || /^BE-/i.test(sku)) {
+    if (sku === 'BE-180' || sku === 'BE-190') return exactSkuBrands[sku];
+    return ['Nippy'];
+  }
+  return [];
+}
+
 const requestedProductBrands: Readonly<Record<string, { id: string; brands: readonly string[] }>> = {
   'CU-010': { id: 'cmvo5yawv000abcu8x9qe0cz1', brands: requestedBrands.welding },
   'CU-020': { id: 'cmvo5ypin0006zt37kf6xwwts', brands: requestedBrands.welding },
@@ -50,7 +125,21 @@ export function formatBrandName(name: string): string {
   return name.toLocaleLowerCase('tr-TR');
 }
 
-export function withRequestedBrands<T extends { name: string }>(productName: string, brands: readonly T[]): Array<T | { name: string; logo: null }> {
+export function withRequestedBrands<T extends { name: string }>(productName: string, brands: readonly T[], sku = ''): Array<T | { name: string; logo: null }> {
+  const skuRequested = getSkuRequestedBrands(sku);
+  if (skuRequested.length) {
+    const result: Array<T | { name: string; logo: null }> = [];
+    const seen = new Set<string>();
+    for (const name of skuRequested) {
+      const existing = brands.find((brand) => brand.name.trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+      const key = name.trim().toLocaleLowerCase('tr-TR');
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(existing ?? { name, logo: null });
+      }
+    }
+    return result;
+  }
   const words = slugify(productName).split('-');
   const has = (word: string) => words.includes(word);
   const startsWith = (word: string) => words.some((item) => item.startsWith(word));

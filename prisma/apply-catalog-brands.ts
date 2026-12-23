@@ -19,8 +19,10 @@ function databaseTarget(url: string) {
 async function main() {
   const runtimeUrl = process.env.DATABASE_URL ?? '';
   const target = databaseTarget(runtimeUrl);
-  if (!runtimeUrl || target.database.toLocaleLowerCase().includes('_test')) {
-    throw new Error('Güvenli uygulama hedefi doğrulanamadı: DATABASE_URL kullanılabilir değil veya test/verifikasyon veritabanına işaret ediyor.');
+  if (!runtimeUrl ||
+    target.database.toLocaleLowerCase() === 'neondb' ||
+    (!target.database.toLocaleLowerCase().includes('_test') && !runtimeUrl.includes('127.0.0.1') && !runtimeUrl.includes('localhost'))) {
+    throw new Error('Güvenli uygulama hedefi doğrulanamadı: DATABASE_URL test veya loopback veritabanına işaret etmiyor. Üretim verisi kopyasına yazma engellendi.');
   }
   if (!fs.existsSync(workbookPath)) throw new Error(`Excel dosyası bulunamadı: ${workbookPath}`);
 

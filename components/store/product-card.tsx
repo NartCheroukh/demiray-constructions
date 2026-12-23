@@ -80,7 +80,7 @@ export default function ProductCard({ product, priority = false, detailsInsteadO
     : assignedBrand
       ? [assignedBrand]
       : (electricToolBrands.length ? electricToolBrands : flooringBrands).map((name) => ({ name, logo: null }));
-  const cardBrands = withRequestedBrands(product.name, baseCardBrands);
+  const cardBrands = withRequestedBrands(product.name, baseCardBrands, product.sku);
 
   return (
     <article className="product-card">

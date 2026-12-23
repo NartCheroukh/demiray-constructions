@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
+import { formatBrandName, getElectricToolCardBrands, getFlooringCardBrands, getProductDisplayBrand, getRequestedProductBrands, getSkuRequestedBrands, shouldHideProductBrand, withRequestedBrands } from './product-card-brands';
 
 const categories = new Set(['electric-tools', 'electric-tools-child']);
 
@@ -8,6 +8,33 @@ test('formats brand labels in lowercase using Turkish casing', () => {
   assert.equal(formatBrandName('DEMİRAY'), 'demiray');
   assert.equal(formatBrandName('İZELTAŞ'), 'izeltaş');
   assert.equal(formatBrandName('KARABÜK'), 'karabük');
+});
+
+test('applies the latest workbook brand overrides by SKU', () => {
+  assert.deepEqual(getSkuRequestedBrands('KM-050'), ['Doka']);
+  assert.deepEqual(getSkuRequestedBrands('KM-030'), ['Nippy']);
+  assert.deepEqual(getSkuRequestedBrands('KİM-030'), ['Kalekim', 'Sika', 'Demiray']);
+  assert.deepEqual(getSkuRequestedBrands('KİM-150'), ['Fırat', 'Hakan', 'Dizayn']);
+  assert.deepEqual(getSkuRequestedBrands('DCM-290'), ['Nippy']);
+  assert.deepEqual(getSkuRequestedBrands('İD-020'), ['Hes', 'Öznur']);
+  assert.deepEqual(getSkuRequestedBrands('DC-010'), ['Vinsa', 'Fırat', 'Şişecam']);
+  assert.deepEqual(getSkuRequestedBrands('DC-270'), ['Variodoor', 'Düzcedoor']);
+  assert.deepEqual(getSkuRequestedBrands('İC-040'), ['Knauf', 'Bordex']);
+  assert.deepEqual(getSkuRequestedBrands('EAL-010'), ['Nippy']);
+  assert.deepEqual(getSkuRequestedBrands('BE-180'), ['Knauf', 'ABS']);
+  assert.deepEqual(getSkuRequestedBrands('BE-200'), ['Nippy']);
+  assert.deepEqual(getSkuRequestedBrands('ELAL-040'), ['Catpower', 'Bosch', 'Osaka']);
+});
+
+test('SKU overrides replace existing and fallback DEMİRAY labels', () => {
+  assert.deepEqual(
+    withRequestedBrands('Kare kalıp', [{ name: 'Existing' }], 'KM-050').map((brand) => brand.name),
+    ['Doka'],
+  );
+  assert.deepEqual(
+    withRequestedBrands('Kaba ürün', [{ name: 'Demiray' }], 'EAL-010').map((brand) => brand.name),
+    ['Nippy'],
+  );
 });
 
 test('adds requested brands in order while preserving and deduplicating existing brands', () => {
