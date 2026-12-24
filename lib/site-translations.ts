@@ -1,3 +1,4 @@
+import { getCatalogTerminology } from './storefront-catalog-curated';
 import { prisma } from '@/lib/prisma';
 import { createHash } from 'node:crypto';
 import { hashTranslationSource } from '@/lib/deepl';
@@ -32,7 +33,7 @@ export async function getStoredTranslations(locale: Locale): Promise<Translation
       select: { source: true, value: true, sourceHash: true, isManual: true },
     });
 
-    const curated = createTranslationLookup(getBuiltinTranslations(locale));
+    const curated = createTranslationLookup({ ...getBuiltinTranslations(locale), ...getCatalogTerminology(locale) });
     const values = Object.fromEntries(
       entries
         .filter(({ source, value, sourceHash, isManual }) => value.trim() && sourceHash === hashTranslationSource(source) && (isManual || !curated(source) || translationKey(curated(source)!) === translationKey(source)))
@@ -61,7 +62,7 @@ export async function getSiteTranslationsWithVersion(locale: Locale): Promise<{ 
   const stored = locale === 'tr' ? emptyTranslations : await getStoredTranslations(locale);
   const cached = mergedCache.get(stored);
   if (cached) return cached;
-  const values = { ...getBuiltinTranslations(locale), ...stored };
+  const values = { ...getBuiltinTranslations(locale), ...getCatalogTerminology(locale), ...stored };
   const version = createHash('sha1')
     .update(locale)
     .update('\0')

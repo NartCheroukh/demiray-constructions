@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { hashTranslationSource } from './deepl';
 import { prisma } from './prisma';
-import { getStoredTranslations, invalidateStoredTranslations } from './site-translations';
+import { getSiteTranslationsWithVersion, getStoredTranslations, invalidateStoredTranslations } from './site-translations';
 
 test('translation cache coalesces reads, validates hashes and invalidates after edits', async () => {
   let calls = 0;
@@ -74,5 +74,21 @@ test('curated storefront translations beat old automatic values but preserve man
   } finally {
     prisma.siteTranslation.findMany = original;
     invalidateStoredTranslations('en');
+  }
+});
+
+test('KM-090 uses the approved Arabic title instead of stale automatic text', async () => {
+  const source = 'Çiroz sıkma aparatı';
+  const original = prisma.siteTranslation.findMany;
+  prisma.siteTranslation.findMany = (async () => [
+    { source, value: 'old automatic text', sourceHash: hashTranslationSource(source), isManual: false },
+  ]) as typeof prisma.siteTranslation.findMany;
+  try {
+    invalidateStoredTranslations('ar');
+    const {values} = await getSiteTranslationsWithVersion('ar');
+    assert.equal(values[source], 'أداة شدّ كلبسات القوالب الخرسانية');
+  } finally {
+    prisma.siteTranslation.findMany = original;
+    invalidateStoredTranslations('ar');
   }
 });

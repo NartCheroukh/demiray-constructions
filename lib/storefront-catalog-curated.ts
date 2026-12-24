@@ -146,3 +146,12 @@ export function getCatalogCuratedTranslations(locale: Locale): TranslationMap {
   if (index < 0) return {};
   return Object.fromEntries(rows.map(row => [row[0],row[index+1]]));
 }
+
+// Product names approved for a single language use the locale-specific catalog
+// rather than adding incomplete rows to the shared eight-language dictionary.
+export function getCatalogTerminology(locale: Locale): TranslationMap {
+  if (locale === 'ar') return {
+    'Çiroz sıkma aparatı': 'أداة شدّ كلبسات القوالب الخرسانية', // KM-090
+  };
+  return {};
+}
