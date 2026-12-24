@@ -8,8 +8,8 @@ import { estimateLineUnit, estimateSnapshot, isEstimateLine } from '@/lib/estima
 import { getEurPriceEstimate, getEurSalePrice } from '@/lib/sale-currency';
 import { cartUnitMatches, isCartUnitSupported, isStockUnitCompatible } from '@/lib/sale-unit';
 
-export async function addToCart(productId: string, quantity: number, variantId?: string, forEstimate = false) {
-  const parsed = z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(1000), variantId: z.string().optional() }).safeParse({ productId, quantity, variantId });
+export async function addToCart(productId: string, quantity: number, requestedVariantId?: string, forEstimate = false) {
+  const parsed = z.object({ productId: z.string().min(1), quantity: z.number().int().min(1).max(1000), variantId: z.string().optional() }).safeParse({ productId, quantity, variantId: requestedVariantId });
   if (!parsed.success) return { error: 'Ürün miktarını kontrol edin.' };
   const product = await prisma.product.findFirst({ where: { id: parsed.data.productId, isActive: true, sku: { not: { startsWith: 'DEV-' } } }, select: { id: true, sku: true, unit: true, stockUnit: true, stockQuantity: true, currencyCode: true, pricingMode: true, eurSalePrice: true, eurPriceEstimate: true, eurPriceEstimateMetadata: true, regularPrice: true, salePrice: true, _count: { select: { variants: { where: { isActive: true } } } } } });
   if (!product) return { error: 'Bu ürün için doğrulanmış EUR satış fiyatı bulunmuyor veya ürün satışa açık değil.' };
