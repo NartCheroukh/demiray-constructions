@@ -18,6 +18,9 @@ export default function ProductCardAddButton({ productId }: { productId: string 
     startTransition(async () => {
       const result = await addToCart(productId, 1);
       setMessage(result.error ?? 'Ürün sepete eklendi.');
+      if (!result.error) window.dispatchEvent(new CustomEvent('demiray:cart-added', {
+        detail: { text: translate('Ürün sepete eklendi.'), link: translate('Sepete Git') },
+      }));
       if (!result.error) router.refresh();
     });
   }

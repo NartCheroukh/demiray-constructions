@@ -1,3 +1,4 @@
+import { customerDefaults } from '@/lib/customer-defaults';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -76,6 +77,7 @@ export default async function ProductPage(
     ? new Set([product.categoryId])
     : new Set<string>();
   const customerId = session?.user?.role === 'CUSTOMER' ? session.user.id : null;
+  const defaults = await customerDefaults(customerId);
   const favorite = customerId ? await prisma.wishlistItem.findFirst({ where: { productId: product.id, wishlist: { userId: customerId } }, select: { id: true } }) : null;
   const isDevelopmentSample = product.sku.startsWith('DEV-');
   const displayBrand = getProductDisplayBrand(product);
@@ -136,17 +138,17 @@ export default async function ProductPage(
           <p className="detail-brand">{displayBrandNames.length > 0 && <><LocaleText>Marka:</LocaleText> <strong data-no-translate>{displayBrandNames.join(' / ')}</strong></>}<span><LocaleText>SKU:</LocaleText> <SelectedProductSku productSku={product.sku} /></span></p>
           <div className="detail-divider" />
           {isCableQuoteOnly(product.sku) ? (
-            <CableQuote productId={product.id} productName={product.name} basePrice={getEurBaseDisplayPrice(product)?.toNumber() ?? null} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
+            <CableQuote productId={product.id} productName={product.name} basePrice={getEurBaseDisplayPrice(product)?.toNumber() ?? null} contact={defaults} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
           ) : !isDevelopmentSample && !hasAvailablePrice && variants.length === 0 ? (
             <>
               <p className="development-product-notice">Fiyat için bizimle iletişime geçin.</p>
-              <QuoteRequestForm productId={product.id} productName={product.name} unit={product.unit} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
+              <QuoteRequestForm productId={product.id} productName={product.name} unit={product.unit} contact={defaults} initialName={session?.user?.name ?? undefined} initialEmail={session?.user?.email ?? undefined} />
             </>
           ) : (
             <ProductPurchase
               productId={product.id}
               productName={product.name}
-              initialName={session?.user?.name ?? undefined}
+              contact={defaults} initialName={session?.user?.name ?? undefined}
               initialEmail={session?.user?.email ?? undefined}
               sku={product.sku}
               currencyCode="EUR"

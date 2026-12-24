@@ -1,14 +1,15 @@
 'use server';
 
 import { hash } from 'bcryptjs';
+import { validPhone, validName } from '@/lib/store-input';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 
 const registrationSchema = z.object({
-  firstName: z.string().trim().min(2).max(80),
-  lastName: z.string().trim().min(2).max(80),
+  firstName: z.string().trim().refine(validName),
+  lastName: z.string().trim().refine(validName),
   email: z.string().trim().email().max(254),
-  phone: z.string().trim().min(10).max(24),
+  phone: z.string().trim().max(24),
   companyName: z.string().trim().max(160).optional(),
   password: z.string().min(10).max(128).regex(/[A-Za-z]/).regex(/[0-9]/),
   passwordConfirmation: z.string(),
@@ -30,7 +31,7 @@ export async function registerCustomer(formData: FormData) {
     acceptedLegal: formData.get('acceptedLegal') === 'on',
   });
   if (!parsed.success) return { error: 'Bilgileri kontrol edin. Şifre en az 10 karakter, harf ve rakam içermelidir.' };
-  if (!/^\+?[0-9]{10,15}$/.test(parsed.data.phone)) return { error: 'Geçerli bir telefon numarası girin.' };
+  if (!validPhone(parsed.data.phone)) return { error: 'Geçerli bir telefon numarası girin.' };
 
   const email = parsed.data.email;
   const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, select: { id: true } });

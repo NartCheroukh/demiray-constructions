@@ -1,3 +1,4 @@
+import { validPhone, validName } from '@/lib/store-input';
 import { z } from 'zod';
 import type { ProjectPageSlug } from '@/lib/project-pages';
 
@@ -21,9 +22,9 @@ const mimeByExtension: Record<string, string[]> = {
 
 export const inquiryFieldsSchema = z.object({
   categorySlug: z.enum(['mimari-tasarim', 'ic-mimari-tasarim', 'maliyet-yonetimi']),
-  name: z.string().trim().min(2).max(80),
-  surname: z.string().trim().min(2).max(80),
-  phone: z.string().trim().regex(/^[+\d][\d\s().-]{8,22}$/),
+  name: z.string().trim().refine(validName),
+  surname: z.string().trim().refine(validName),
+  phone: z.string().trim().refine(validPhone),
   email: z.string().trim().email().max(254),
 });
 

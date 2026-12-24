@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Check, ChevronDown, ChevronRight, Globe2, Menu, ShoppingCart, UserRound, X } from 'lucide-react';
-import type { CategoryNode } from '@/lib/categories';
+import { getCategoryHref, type CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n-core';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
@@ -64,11 +64,6 @@ function CategoryBranch({
   );
 }
 
-function getCategoryHref(path: CategoryNode[]) {
-  if (path[0]?.slug === 'proje-yonetimi') return '/' + path.map(c => encodeURIComponent(c.slug)).join('/');
-  const slugs = path.map((category) => encodeURIComponent(category.slug));
-  return `/kategori/${slugs.join('/')}`;
-}
 
 export default function HeaderNavigation({
   categories,
@@ -318,7 +313,7 @@ export default function HeaderNavigation({
                   <span className="account-menu-name">{accountUser.name ?? 'Hesabım'}</span>
                   <Link href={accountUser.role === 'CUSTOMER' ? '/hesabim' : '/admin'} onClick={() => setAccountOpen(false)}>{accountUser.role === 'CUSTOMER' ? 'Hesabım' : 'Yönetim Paneli'}</Link>
                   {accountUser.role === 'CUSTOMER' && <><Link href="/hesabim/siparisler" onClick={() => setAccountOpen(false)}>Siparişlerim</Link><Link href="/hesabim/favoriler" onClick={() => setAccountOpen(false)}>Favorilerim</Link></>}
-                  <button type="button" onClick={() => signOut({ callbackUrl: '/' })}>Çıkış Yap</button>
+                  <button type="button" onClick={() => signOut({ redirect: false, callbackUrl: '/' }).then(() => window.location.replace('/'))}>Çıkış Yap</button>
                 </> : <><Link href="/giris" onClick={() => setAccountOpen(false)}>Giriş Yap</Link><Link href="/kayit" onClick={() => setAccountOpen(false)}>Kayıt Ol</Link></>}
               </LiquidGlass>}
             </div>

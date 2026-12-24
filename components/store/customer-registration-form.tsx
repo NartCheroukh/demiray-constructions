@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { validPhone } from '@/lib/store-input';
 import { registerCustomer } from '@/app/kayit/actions';
 
 export default function CustomerRegistrationForm() {
@@ -13,7 +14,12 @@ export default function CustomerRegistrationForm() {
     event.preventDefault();
     const form = event.currentTarget;
     startTransition(async () => {
-      const result = await registerCustomer(new FormData(form));
+      const data = new FormData(form);
+      if (!validPhone(String(data.get('phone') ?? ''))) {
+        setError('Türkiye için 05xx xxx xx xx, yurt dışı için + ve ülke kodunu kullanın.');
+        return;
+      }
+      const result = await registerCustomer(data);
       if (result.error) setError(result.error);
       else router.push('/giris?registered=1');
     });
@@ -25,7 +31,7 @@ export default function CustomerRegistrationForm() {
         <label>Ad<input name="firstName" autoComplete="given-name" required minLength={2} maxLength={80} /></label>
         <label>Soyad<input name="lastName" autoComplete="family-name" required minLength={2} maxLength={80} /></label>
         <label className="customer-form-wide">E-posta<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-        <label>Telefon<input name="phone" type="tel" autoComplete="tel" required /></label>
+        <label>Telefon<input name="phone" type="tel" autoComplete="tel" maxLength={24} placeholder="05xx xxx xx xx / +…" required /></label>
         <label>Firma Adı <span>(isteğe bağlı)</span><input name="companyName" autoComplete="organization" maxLength={160} /></label>
         <label>Şifre<input name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={128} /></label>
         <label>Şifre Tekrar<input name="passwordConfirmation" type="password" autoComplete="new-password" required /></label>

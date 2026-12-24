@@ -16,7 +16,8 @@ function firstQueryValue(value: string | string[] | undefined) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string[] }> }) {
   const slugs = (await params).slug.map(decodeSlugSegment);
-  const path = findCategoryPath(buildCategoryTree(await getActiveCategoryRecords()), slugs);
+  const tree = buildCategoryTree(await getActiveCategoryRecords());
+  const path = findCategoryPath(tree, slugs) ?? findCategoryPathByNormalizedSlugs(tree, slugs, slugify);
   return path?.length ? { title: path.at(-1)?.name, alternates: { canonical: getCategoryHref(path) } } : {};
 }
 
@@ -50,11 +51,16 @@ export default async function CategoryRoute(
   const categoryTree = buildCategoryTree(categories);
 
   const requestedSlugs = params.slug.map(decodeSlugSegment);
-  const categoryPath = findCategoryPath(categoryTree, requestedSlugs);
-  if (!categoryPath) {
-    const renamedPath = findCategoryPathByNormalizedSlugs(categoryTree, requestedSlugs, slugify);
-    if (!renamedPath) notFound();
-    permanentRedirect(getCategoryHref(renamedPath));
+  const categoryPath = findCategoryPath(categoryTree, requestedSlugs)
+    ?? findCategoryPathByNormalizedSlugs(categoryTree, requestedSlugs, slugify);
+  if (!categoryPath) notFound();
+  const canonical = getCategoryHref(categoryPath);
+  if (canonical !== '/kategori/' + requestedSlugs.map(s => encodeURIComponent(s)).join('/')) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(searchParams ?? {})) {
+      for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, item);
+    }
+    permanentRedirect(canonical + (query.size ? '?' + query.toString() : ''));
   }
 
   return CatalogPage({

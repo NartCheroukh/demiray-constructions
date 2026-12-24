@@ -1,3 +1,4 @@
+import { slugify } from './utils';
 import type { Category } from '@prisma/client';
 
 export type CategoryNode = Pick<Category, 'id' | 'name' | 'slug' | 'parentId' | 'sortOrder' | 'showInNavigation'> &
@@ -43,7 +44,7 @@ export function getCategoryAndDescendantIds(category: CategoryNode): string[] {
 
 export function getCategoryHref(path: CategoryNode[]): string {
   if (path[0]?.slug === 'proje-yonetimi') return '/' + path.map(c => encodeURIComponent(c.slug)).join('/');
-  return `/kategori/${path.map((category) => encodeURIComponent(category.slug)).join('/')}`;
+  return `/kategori/${path.map((category) => encodeURIComponent(category.slug === 'Çelik ankraj & bağlantı elemanları' ? slugify(category.slug) : category.slug)).join('/')}`;
 }
 
 export function decodeSlugSegment(segment: string): string {
