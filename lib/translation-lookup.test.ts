@@ -14,7 +14,7 @@ test('case, unicode and whitespace differences do not hide translations', () => 
 });
 
 test('audited catalog and interface labels exist in each storefront dictionary',()=>{
-  const sources=['İş t-shirt','Alafranga tuvalet','Kare kutu profil','Seramik yapıştırıcı','Beyaz alçıpan levha','Kireç','İş pantolonu','Bilgilendirme amaçlı; satın alma kapalı.','Demiraytedarik.com ana sayfa','metreküp'];
+  const sources=['İş t-shirt','Alafranga tuvalet','Kare kutu profil','Seramik yapıştırıcı','Beyaz alçıpan levha','Kireç','İş pantolonu','Tahmini fiyat','Fiyat ve stok talebiniz üzerine teyit edilir.','Fiyat ve stok teyidi','Bazı ürünlerin fiyatı ve stoğu teyit edilecek. Sepetinizin tamamı için teklif isteyebilirsiniz.','Fiyatı onaylı ürünler','Fiyat bilgisi değişti. Lütfen sayfayı yenileyin.','Demiraytedarik.com ana sayfa','metreküp'];
   for(const {code} of supportedLocales){
     if(code==='tr') continue;
     const lookup=createTranslationLookup(getBuiltinTranslations(code));

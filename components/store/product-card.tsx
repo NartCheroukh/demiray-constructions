@@ -117,16 +117,13 @@ export default function ProductCard({ product, priority = false, electricToolCat
         </div>
         <div className="product-card-price-row">
           <div>
-            <span className="product-card-price-label"><LocaleText>{cableQuoteOnly ? 'Ana ürün fiyatı' : 'Fiyat'}</LocaleText>{!cableQuoteOnly && <> / <LocaleText>{displayUnit}</LocaleText></>}</span>
+            <span className="product-card-price-label"><LocaleText>{cableQuoteOnly ? 'Ana ürün fiyatı' : isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat'}</LocaleText>{!cableQuoteOnly && <> / <LocaleText>{displayUnit}</LocaleText></>}</span>
             <div className="product-card-price">{isDevelopmentSample ? <LocaleText>Bekleniyor</LocaleText> : displayPrice ? <LocalizedPrice value={displayPrice.toNumber()} currency="EUR" /> : <LocaleText>{cableQuoteOnly ? 'Fiyat sorunuz' : 'Fiyat İçin Teklif Al'}</LocaleText>}</div>
           </div>
           <span className={isDevelopmentSample || cableQuoteOnly ? 'product-stock is-sample' : product.stockQuantity > 0 ? 'product-stock' : 'product-stock is-empty'}>
             <LocaleText>{cableQuoteOnly ? 'Stok teyit bekliyor' : isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
           </span>
         </div>
-        <p className="product-card-estimate-note" aria-hidden={isEstimateOnly ? undefined : true}>
-          {isEstimateOnly && <LocaleText>Bilgilendirme amaçlı; satın alma kapalı.</LocaleText>}
-        </p>
         <Link href={productHref} className="product-card-action">
           <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
         </Link>

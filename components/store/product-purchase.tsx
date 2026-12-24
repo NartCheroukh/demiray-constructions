@@ -60,6 +60,8 @@ export default function ProductPurchase({
   const displayedUnit = (isEstimateOnly ? displayedEstimateUnit ?? unit : unit).toLocaleLowerCase('tr-TR');
   const availableStock = hasVariants ? selectedVariant?.stock ?? 0 : stock;
   const canOrderUnit = isStockUnitCompatible(unit, stockUnit);
+  const showCart = isEstimateOnly || (canOrderUnit && displayedPrice !== null && availableStock > 0);
+  const maxQuantity = isEstimateOnly ? 1000 : Math.min(1000, Math.max(availableStock, 1));
   const variantName = (variant: ProductVariantOption) => (
     !isDescriptiveName(variant.name) && (variant.name === variant.sku || variant.name === sku) ? variant.name : translate(variant.name)
   );
@@ -73,10 +75,10 @@ export default function ProductPurchase({
   return (
     <>
       <div className="purchase-price">
-        <span>{translate('Fiyat')} / <span className="purchase-price-unit" data-no-translate>{translate(displayedUnit)}</span></span>
+        <span>{translate(isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat')} / <span className="purchase-price-unit" data-no-translate>{translate(displayedUnit)}</span></span>
         <div><strong>{displayedPrice !== null ? <LocalizedPrice value={displayedPrice} currency={currencyCode} /> : displayedEstimate !== null ? <LocalizedPrice value={displayedEstimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong></div>
       </div>
-      {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Bu fiyat bilgilendirme amaçlıdır; doğrulanmış satış fiyatı değildir. Satın alma kapalıdır.')}</p>}
+      {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Fiyat ve stok talebiniz üzerine teyit edilir.')}</p>}
       {hasVariants && (
         <p className="selected-variant-sku">
           {translate('Seçili varyant:')} <strong data-no-translate>{selectedVariant ? variantName(selectedVariant) : '—'}</strong>
@@ -104,24 +106,24 @@ export default function ProductPurchase({
               <span className="variant-price">
                 <small data-no-translate>{variant.sku ?? sku}</small>
                 <strong>{variant.price !== null ? <LocalizedPrice value={variant.price} currency={currencyCode} /> : variant.estimate !== null ? <LocalizedPrice value={variant.estimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong>
-                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Bilgilendirme amaçlı; satın alma kapalı.')}{variant.estimateUnit ? <> / <span data-no-translate>{translate(variant.estimateUnit.toLocaleLowerCase('tr-TR'))}</span></> : null}</span>}
+                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Tahmini fiyat')}{variant.estimateUnit ? <> / <span data-no-translate>{translate(variant.estimateUnit.toLocaleLowerCase('tr-TR'))}</span></> : null}</span>}
               </span>
             </button>
           ))}
         </fieldset>
       )}
 
-      {canOrderUnit && displayedPrice !== null && availableStock > 0 && <div className="purchase-controls">
+      {showCart && <div className="purchase-controls">
         <div className="quantity-control" aria-label={translate('Miktar')}>
-          <button type="button" aria-label={translate('Miktarı azalt')} onClick={() => setQuantity((current) => Math.max(1, current - 1))}>
+          <button type="button" disabled={quantity <= 1 || pending} aria-label={translate('Miktarı azalt')} onClick={() => setQuantity((current) => Math.max(1, current - 1))}>
             <Minus size={12} />
           </button>
           <span aria-live="polite">{quantity}</span>
-          <button type="button" aria-label={translate('Miktarı artır')} onClick={() => setQuantity((current) => Math.min(Math.max(availableStock, 1), current + 1))}>
+          <button type="button" disabled={quantity >= maxQuantity || pending} aria-label={translate('Miktarı artır')} onClick={() => setQuantity((current) => Math.min(maxQuantity, current + 1))}>
             <Plus size={12} />
           </button>
         </div>
-        <button className="purchase-submit" type="button" disabled={!canOrderUnit || displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.');
+        <button className="purchase-submit" type="button" disabled={pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id, isEstimateOnly); setMessage(result.error ?? 'Ürün sepete eklendi.');
       if (!result.error) window.dispatchEvent(new CustomEvent('demiray:cart-added', {
         detail: { text: translate('Ürün sepete eklendi.'), link: translate('Sepete Git') },
       })); })}>
@@ -129,7 +131,7 @@ export default function ProductPurchase({
         </button>
       </div>}
       {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
-      {(!canOrderUnit || displayedPrice === null || availableStock < 1) && (!hasVariants || selectedVariant) && (
+      {!showCart && (!hasVariants || selectedVariant) && (
         <QuoteRequestForm key={selectedVariant?.id ?? productId} productId={productId} productName={productName} variantId={selectedVariant?.id} unit={unit} initialName={initialName} initialEmail={initialEmail} contact={contact} />
       )}
     </>

@@ -1,3 +1,4 @@
+import { estimateLineUnit, isEstimateLine } from '@/lib/estimate-cart';
 import { customerDefaults } from '@/lib/customer-defaults';
 import { checkout } from '@/lib/checkout';
 import OrderForm from './order-form';
@@ -24,6 +25,7 @@ export default async function CartPage() {
   const order = checkout(cart);
   const quote = cartQuote(cart);
   const items = cart?.items ?? [];
+  const hasEstimates = items.some(item => isEstimateLine(item.unitSnapshot));
   const total = items.reduce((sum, item) => {
     if (!isStockUnitCompatible(item.product.unit, item.product.stockUnit) || !cartUnitMatches(item.product.unit, item.unitSnapshot) || item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
     const price = getEurSalePrice(item.product, item.variant);
@@ -42,6 +44,8 @@ export default async function CartPage() {
         <div className="customer-cart-layout">
           <section className="customer-cart-items" aria-label="Sepet ürünleri">
             {items.map((item) => {
+              const requestedUnit = estimateLineUnit(item);
+              const detailHref = getProductHref(item.product.slug) + (item.variantId ? '?variant=' + encodeURIComponent(item.variantId) : '');
               const unitPrice = getEurSalePrice(item.product, item.variant);
               const stock = item.variant?.stock ?? item.product.stockQuantity;
               const image = item.product.images.find((entry) => entry.isPrimary) ?? item.product.images[0];
@@ -51,28 +55,28 @@ export default async function CartPage() {
 
               return (
                 <article className="customer-cart-item" key={item.id}>
-                  <Link className="customer-cart-image" href={getProductHref(item.product.slug)}>
-                    <ResilientImage src={image?.url ?? '/product-image-placeholder-dark.svg'} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={image?.altText ?? item.product.name} fill sizes="96px" />
+                  <Link className="customer-cart-image" href={detailHref}>
+                    <ResilientImage src={image?.url ?? '/product-image-placeholder-dark.svg'} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={item.product.name} fill sizes="96px" />
                   </Link>
                   <div className="customer-cart-product">
-                    <Link href={getProductHref(item.product.slug)}><strong><LocaleText productName>{item.product.name}</LocaleText></strong></Link>
+                    <Link href={detailHref}><strong><LocaleText productName>{item.product.name}</LocaleText></strong></Link>
                     <small>
                       {item.variant ? <>{item.product.variantType && <><LocaleText>{item.product.variantType}</LocaleText>: </>}<LocaleText>{item.variant.name}</LocaleText> · </> : null}
-                      SKU: <span data-no-translate>{itemSku}</span> · {!canOrderUnit ? <LocaleText>Birim veya stok doğrulanmalı</LocaleText> : availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <LocaleText>{item.product.unit}</LocaleText></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
+                      SKU: <span data-no-translate>{itemSku}</span> · {requestedUnit ? <LocaleText>{requestedUnit}</LocaleText> : !canOrderUnit ? <LocaleText>Birim veya stok doğrulanmalı</LocaleText> : availableForSale && unitPrice ? <><LocalizedPrice value={unitPrice.toNumber()} currency="EUR" /> / <LocaleText>{item.product.unit}</LocaleText></> : <LocaleText>Fiyat İçin Teklif Al</LocaleText>}
                     </small>
                     {canOrderUnit && (!item.product.isActive || item.quantity > stock) ? (
                       <span className="cart-stock-warning">
                         <LocaleText>Stok miktarı güncellenmeli</LocaleText> · <LocaleText>mevcut</LocaleText> <span data-no-translate>{stock}</span>
                       </span>
                     ) : null}
-                    {!canOrderUnit && <span className="cart-stock-warning"><LocaleText>Satış veya stok birimi değişti; ürünü sepetten kaldırıp yeniden kontrol edin.</LocaleText></span>}
+                    {!requestedUnit && !canOrderUnit && <span className="cart-stock-warning"><LocaleText>Satış veya stok birimi değişti; ürünü sepetten kaldırıp yeniden kontrol edin.</LocaleText></span>}
                   </div>
-                  {canOrderUnit && <form action={updateCartQuantity} className="cart-quantity-form">
+                  {(requestedUnit || canOrderUnit) && <form action={updateCartQuantity} className="cart-quantity-form">
                     <input type="hidden" name="id" value={item.id} />
-                    <label><LocaleText>Miktar</LocaleText> (<LocaleText>{item.unitSnapshot ?? 'adet'}</LocaleText>)<input name="quantity" type="number" min="1" max={Math.max(stock, 1)} defaultValue={item.quantity} /></label>
+                    <label><LocaleText>Miktar</LocaleText> (<LocaleText>{requestedUnit ?? item.unitSnapshot ?? 'adet'}</LocaleText>)<input name="quantity" type="number" min="1" max={requestedUnit ? 1000 : Math.min(1000, Math.max(stock, 1))} defaultValue={item.quantity} /></label>
                     <button className="admin-status-button" type="submit"><LocaleText>Güncelle</LocaleText></button>
                   </form>}
-                  <strong className="customer-cart-line-total">{availableForSale && canOrderUnit && unitPrice ? <LocalizedPrice value={unitPrice.mul(item.quantity).toNumber()} currency="EUR" /> : canOrderUnit ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocaleText>Siparişe uygun değil</LocaleText>}</strong>
+                  <strong className={requestedUnit ? 'customer-cart-line-total estimate-request' : 'customer-cart-line-total'}>{requestedUnit ? <LocaleText>Fiyat ve stok teyidi</LocaleText> : availableForSale && canOrderUnit && unitPrice ? <LocalizedPrice value={unitPrice.mul(item.quantity).toNumber()} currency="EUR" /> : canOrderUnit ? <LocaleText>Fiyat İçin Teklif Al</LocaleText> : <LocaleText>Siparişe uygun değil</LocaleText>}</strong>
                   <form action={removeCartItem}>
                     <input type="hidden" name="id" value={item.id} />
                     <button className="customer-cart-remove" type="submit" aria-label="Sepetten kaldır"><Trash2 size={15} /></button>
@@ -83,12 +87,13 @@ export default async function CartPage() {
           </section>
           <aside className="customer-cart-summary">
             <p className="eyebrow"><span /><LocaleText>SEPET ÖZETİ</LocaleText></p>
-            {hasPricedItems && <div><span><LocaleText>Ara Toplam</LocaleText> · EUR</span><strong><LocalizedPrice value={total.toNumber()} currency="EUR" /></strong></div>}
+            {hasPricedItems && <div><span><LocaleText>{hasEstimates ? 'Fiyatı onaylı ürünler' : 'Ara Toplam'}</LocaleText> · EUR</span><strong><LocalizedPrice value={total.toNumber()} currency="EUR" /></strong></div>}
             <p><LocaleText>Sipariş veya teklif talebiniz için şimdi ödeme alınmaz.</LocaleText></p>
             {order ? <a className="button-gold" href="#siparis">Siparişe Geç <ArrowRight size={14} /></a>
+              : hasEstimates && quote ? <p role="status"><LocaleText>Bazı ürünlerin fiyatı ve stoğu teyit edilecek. Sepetinizin tamamı için teklif isteyebilirsiniz.</LocaleText></p>
               : <p role="alert">Sipariş için ürün seçeneklerini, fiyatı ve stok miktarını kontrol edin.</p>}
             {quote ? (
-              <a className="cart-continue-link" href="#teklif-iste"><LocaleText>Teklif İste</LocaleText> <ArrowRight size={14} /></a>
+              <a className={hasEstimates ? 'button-gold' : 'cart-continue-link'} href="#teklif-iste"><LocaleText>Teklif İste</LocaleText> <ArrowRight size={14} /></a>
             ) : <p role="alert"><LocaleText>Teklif istemeden önce geçersiz ürünleri sepetten kaldırın.</LocaleText></p>}
             <Link className="cart-continue-link" href="/urunler"><LocaleText>Alışverişe Devam Et</LocaleText></Link>
           </aside>

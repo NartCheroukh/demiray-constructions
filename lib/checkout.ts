@@ -1,3 +1,4 @@
+import { isEstimateLine } from './estimate-cart';
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { cartQuote } from './cart-quote';
@@ -13,6 +14,7 @@ type CheckoutLine = Line & {
 };
 
 export function checkout(cart: { id: string; items: CheckoutLine[] } | null) {
+  if (cart?.items.some(item => isEstimateLine(item.unitSnapshot))) return null;
   const quote = cartQuote(cart);
   if (!cart || !quote) return null;
   const items: Prisma.OrderItemUncheckedCreateWithoutOrderInput[] = [];

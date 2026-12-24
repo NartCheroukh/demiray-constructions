@@ -26,6 +26,23 @@ try {
     const sourceHeading=await page.locator('h1').innerText();
     const initialNames=await page.locator('.product-card-name').allTextContents();
     const canonical=value=>value.normalize('NFC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('tr-TR');
+    const estimatedCards = [];
+    async function checkEstimates(view) {
+      const rows=await view.locator('.product-card').evaluateAll(cards=>cards.map(card=>({
+        label:card.querySelector('.product-card-price-label')?.textContent?.trim(),
+        action:card.querySelector('.product-card-action')?.textContent?.trim(),
+        oldWarning:card.textContent.includes('satın alma kapalı'),
+        url:card.querySelector('.product-card-name')?.getAttribute('href'),
+      })));
+      for (const row of rows) {
+        assert.equal(row.oldWarning,false);
+        if (!row.label?.startsWith('Tahmini fiyat')) continue;
+        assert.match(row.label,/^Tahmini fiyat/);
+        assert.equal(row.action,'Ürün Detayı');
+        estimatedCards.push(row.url);
+      }
+    }
+    await checkEstimates(page);
     if(profileName==='desktop'){
       const names=[...initialNames];
       for(let number=2;number<=10;number++){
@@ -33,6 +50,7 @@ try {
         await auditPage.goto(base+'/urunler?sayfa='+number,{waitUntil:'domcontentloaded',timeout:60000});
         await auditPage.locator('.product-card-name').first().waitFor({timeout:30000});
         names.push(...await auditPage.locator('.product-card-name').allTextContents());
+        await checkEstimates(auditPage);
         await auditPage.close();
       }
       const coverage={};
@@ -46,6 +64,25 @@ try {
         coverage[code]={descriptive:descriptive.length,translated:descriptive.length-unchanged.length,unchanged:unchanged.length,sample:unchanged.slice(0,8)};
       }
       console.log(JSON.stringify({catalogCards:names.length,translationCoverage:coverage}));
+    }
+    console.log(JSON.stringify({profile:profileName,estimateCount:estimatedCards.length,sample:estimatedCards.slice(0,3)}));
+    for(const path of estimatedCards) {
+      const item=await context.newPage();
+      await item.goto(new URL(path,base).href,{waitUntil:'domcontentloaded',timeout:60000});
+      const option=item.locator('.variant-option:has(.price-estimate-label)').first();
+      if(await option.count()) {
+        await item.waitForLoadState('load');
+        await option.click();
+      }
+      await item.locator('.price-estimate-notice').waitFor({timeout:15000});
+      assert.equal(await item.locator('.price-estimate-notice').textContent(),'Fiyat ve stok talebiniz üzerine teyit edilir.');
+      assert.match(await item.locator('.purchase-price').textContent(),/Tahmini fiyat/);
+      const add=item.locator('.purchase-submit');
+      assert.ok(await add.isVisible(),path);
+      assert.ok(await add.isEnabled(),path);
+      assert.equal((await add.textContent()).trim(),'Sepete Ekle');
+      assert.equal(await item.locator('.quote-request-form').count(),0);
+      await item.close();
     }
     const timings={};
     for(const code of ['en','ar','bs','hr','sr','ro','de','fr','tr','en']){
@@ -70,6 +107,7 @@ try {
           if(index>=0) assert.notEqual(canonical(translatedNames[index]),canonical(initialNames[index]),code+': '+name);
         }
         assert.equal(await page.getByText('Bilgilendirme amaçlı; satın alma kapalı.',{exact:true}).count(),0,code+': purchase status');
+        assert.equal(await page.getByText('Tahmini fiyat',{exact:true}).count(),0,code+': estimate quote prompt');
       }
     }
     const input=page.locator(profile.name==='mobile'?'.mobile-header-search input[name=q]':'.header-search input[name=q]');
