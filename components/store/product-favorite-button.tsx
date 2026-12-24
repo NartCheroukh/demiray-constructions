@@ -19,6 +19,7 @@ function readGuestFavorites() {
 export default function ProductFavoriteButton({ productId, isCustomer, initialFavorite }: { productId: string; isCustomer: boolean; initialFavorite: boolean }) {
   const { translate } = useSiteLocale();
   const [isFavorite, setIsFavorite] = useState(initialFavorite);
+  const [notice, setNotice] = useState('');
   const [mounted, setMounted] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -29,26 +30,34 @@ export default function ProductFavoriteButton({ productId, isCustomer, initialFa
 
   async function toggleFavorite() {
     const nextFavorite = !isFavorite;
+    setNotice('');
     setPending(true);
     setIsFavorite(nextFavorite);
     try {
       if (isCustomer) {
         const result = await setCustomerFavorite(productId, nextFavorite);
-        if (!result.success) setIsFavorite(!nextFavorite);
+        if (!result.success) throw new Error('Favorite failed');
       } else {
         const favorites = readGuestFavorites().filter((id) => id !== productId);
+        if (nextFavorite && favorites.length >= 200) {
+          setNotice('Daha fazla ürün kaydetmek için giriş yapın.');
+          setIsFavorite(false);
+          return;
+        }
         if (nextFavorite) favorites.push(productId);
         localStorage.setItem(storageKey, JSON.stringify(favorites));
+        setNotice(nextFavorite ? 'Bu tarayıcıya kaydedildi. Giriş yaptığınızda hesabınıza aktarılır.' : 'Favorilerden kaldırıldı.');
       }
     } catch {
+      setNotice(isCustomer ? 'Favoriler güncellenemedi.' : 'Tarayıcıya kaydedilemedi. Site verilerine izin verin veya giriş yapın.');
       setIsFavorite(!nextFavorite);
     } finally {
       setPending(false);
     }
   }
 
-  return <button className="button-outline product-favorite-button" type="button" aria-pressed={isFavorite} disabled={!mounted || pending} onClick={() => void toggleFavorite()}>
+  return <><button className="button-outline product-favorite-button" type="button" aria-pressed={isFavorite} disabled={!mounted || pending} onClick={() => void toggleFavorite()}>
     <Star size={14} fill={isFavorite ? 'currentColor' : 'none'} />
     {translate(isFavorite ? 'Favorilerimden Kaldır' : 'Favorilerime Ekle')}
-  </button>;
+  </button>{notice && <p role="status">{translate(notice)}</p>}</>;
 }

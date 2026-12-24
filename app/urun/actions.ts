@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { getCartForCurrentVisitor } from '@/lib/cart';
 import { cartQuote } from '@/lib/cart-quote';
 import { getServerSession } from 'next-auth';
+import { validPhone, validName } from '@/lib/store-input';
 import { z } from 'zod';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -14,10 +15,10 @@ const quoteRequestSchema = z.object({
   productId: z.string().trim().min(1).max(100),
   variantId: z.string().trim().min(1).max(100).optional(),
   cableOptionCode: z.string().trim().min(1).max(100).optional(),
-  name: z.string().trim().min(2).max(80),
-  surname: z.string().trim().min(2).max(80),
+  name: z.string().trim().refine(validName),
+  surname: z.string().trim().refine(validName),
   company: z.string().trim().max(160).optional(),
-  phone: z.string().trim().min(10).max(24),
+  phone: z.string().trim().max(24),
   email: z.string().trim().email().max(254),
   requestedQty: z.number().int().min(1).max(1000000),
   description: z.string().trim().max(1000).optional(),
@@ -39,7 +40,7 @@ export async function requestProductQuote(formData: FormData) {
     description: String(formData.get('description') ?? '').trim() || undefined,
   });
   if (!parsed.success) return { error: 'Bilgileri kontrol edin.' };
-  if (!/^\+?[0-9]{10,15}$/.test(parsed.data.phone)) return { error: 'Geçerli bir telefon numarası girin.' };
+  if (!validPhone(parsed.data.phone)) return { error: 'Geçerli bir telefon numarası girin.' };
 
   const product = await prisma.product.findFirst({
     where: { id: parsed.data.productId, name: parsed.data.productName, isActive: true, sku: { not: { startsWith: 'DEV-' } } },
@@ -90,7 +91,7 @@ export async function requestCartQuote(formData: FormData) {
     description: String(formData.get('description') ?? '').trim() || undefined,
     digest: formData.get('digest'),
   });
-  if (!parsed.success || !/^\+?[0-9]{10,15}$/.test(parsed.data.phone)) return { error: 'Bilgileri kontrol edin.' };
+  if (!parsed.success || !validPhone(parsed.data.phone)) return { error: 'Bilgileri kontrol edin.' };
   const { digest, description, ...contact } = parsed.data;
   try {
     const { cart } = await getCartForCurrentVisitor();

@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { validPhone, validName } from '@/lib/store-input';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getCartScope } from '@/lib/cart';
@@ -10,8 +11,8 @@ import { checkout } from '@/lib/checkout';
 
 const schema = z.object({
   digest: z.string().regex(/^[a-f0-9]{64}$/),
-  name: z.string().trim().min(3).max(160),
-  phone: z.string().max(24).transform(v => v.replace(/[\s().-]/g, '')).pipe(z.string().regex(/^\+?\d{10,15}$/)),
+  name: z.string().trim().min(3).max(160).refine(v => v.split(/\s+/).every(validName) && v.includes(' ')),
+  phone: z.string().max(24).transform(v => v.replace(/[\s().-]/g, '')).refine(validPhone),
   email: z.string().trim().email().max(254).toLowerCase(),
   address: z.string().trim().min(10).max(600),
   notes: z.string().trim().max(500).optional(),
@@ -19,7 +20,7 @@ const schema = z.object({
 
 export async function placeOrder(_: string, form: FormData) {
   const input = schema.safeParse(Object.fromEntries(form));
-  if (!input.success) return 'Adınızı, e-postanızı, telefonunuzu (10–15 rakam) ve açık adresinizi kontrol edin.';
+  if (!input.success) return 'Adınızı, e-postanızı, telefonunuzu ve açık adresinizi kontrol edin.';
   const { digest, address, notes, ...customer } = input.data;
   const { userId, sessionId } = await getCartScope(false);
   const stale = 'Sepet, fiyat veya stok değişti. Sayfayı yenileyip ürünleri kontrol edin.';

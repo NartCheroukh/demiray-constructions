@@ -1,5 +1,7 @@
 'use client';
 
+import type { ContactDefaults } from '@/lib/customer-defaults';
+
 import { isDescriptiveName } from '@/lib/translation-lookup';
 import { useEffect, useState, useTransition } from 'react';
 import { Minus, Plus, ShoppingCart } from 'lucide-react';
@@ -26,7 +28,7 @@ export default function ProductPurchase({
   stockUnit = null,
   productName,
   initialName,
-  initialEmail,
+  initialEmail, contact,
 }: {
   price: number | null;
   estimate: number | null;
@@ -43,6 +45,7 @@ export default function ProductPurchase({
   productName: string;
   initialName?: string;
   initialEmail?: string;
+  contact?: ContactDefaults;
 }) {
   const { translate } = useSiteLocale();
   const { selectedVariant, selectVariant } = useProductVariant();
@@ -118,13 +121,16 @@ export default function ProductPurchase({
             <Plus size={12} />
           </button>
         </div>
-        <button className="purchase-submit" type="button" disabled={!canOrderUnit || displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.'); })}>
+        <button className="purchase-submit" type="button" disabled={!canOrderUnit || displayedPrice === null || availableStock < 1 || pending || (hasVariants && !selectedVariant)} onClick={() => startTransition(async () => { const result = await addToCart(productId, quantity, selectedVariant?.id); setMessage(result.error ?? 'Ürün sepete eklendi.');
+      if (!result.error) window.dispatchEvent(new CustomEvent('demiray:cart-added', {
+        detail: { text: translate('Ürün sepete eklendi.'), link: translate('Sepete Git') },
+      })); })}>
           <ShoppingCart size={14} /> {pending ? translate('Ekleniyor...') : translate('Sepete Ekle')}
         </button>
       </div>}
       {message && <p className={message.startsWith('Ürün sepete') ? 'cart-add-message is-success' : 'cart-add-message'} role="status">{translate(message)} {message.startsWith('Ürün sepete') && <a href="/sepet">{translate('Sepete Git')}</a>}</p>}
       {(!canOrderUnit || displayedPrice === null || availableStock < 1) && (!hasVariants || selectedVariant) && (
-        <QuoteRequestForm key={selectedVariant?.id ?? productId} productId={productId} productName={productName} variantId={selectedVariant?.id} unit={unit} initialName={initialName} initialEmail={initialEmail} />
+        <QuoteRequestForm key={selectedVariant?.id ?? productId} productId={productId} productName={productName} variantId={selectedVariant?.id} unit={unit} initialName={initialName} initialEmail={initialEmail} contact={contact} />
       )}
     </>
   );

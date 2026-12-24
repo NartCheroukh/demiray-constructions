@@ -1,5 +1,7 @@
 'use client';
 
+import type { ContactDefaults } from '@/lib/customer-defaults';
+
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import QuoteRequestForm from '@/components/store/quote-request-form';
@@ -7,12 +9,13 @@ import LocalizedPrice from '@/components/store/localized-price';
 import { cableOptions, formatCableOption, getCableOption } from '@/lib/cable-options';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 
-export default function CableQuote({ productId, productName, basePrice, initialName, initialEmail }: {
+export default function CableQuote({ productId, productName, basePrice, initialName, initialEmail, contact }: {
   productId: string;
   productName: string;
   basePrice: number | null;
   initialName?: string;
   initialEmail?: string;
+  contact?: ContactDefaults;
 }) {
   const { translate } = useSiteLocale();
   const [code, setCode] = useState('');
@@ -119,7 +122,7 @@ export default function CableQuote({ productId, productName, basePrice, initialN
         <>
           <p>{translate('Seçenek fiyatı')}: {translate('Fiyat sorunuz')}</p>
           <QuoteRequestForm key={option.code} productId={productId} productName={productName}
-            initialName={initialName} initialEmail={initialEmail} cableOptionCode={option.code} unit={option.unit} />
+            initialName={initialName} initialEmail={initialEmail} contact={contact} cableOptionCode={option.code} unit={option.unit} />
         </>
       )}
     </>

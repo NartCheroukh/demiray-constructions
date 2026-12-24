@@ -1,3 +1,4 @@
+import { customerDefaults } from '@/lib/customer-defaults';
 import { checkout } from '@/lib/checkout';
 import OrderForm from './order-form';
 import { formatPrice } from '@/lib/utils';
@@ -18,7 +19,8 @@ import { cartUnitMatches, isStockUnitCompatible } from '@/lib/sale-unit';
 export const metadata = { title: 'Sepetim', robots: { index: false, follow: false } };
 
 export default async function CartPage() {
-  const { cart } = await getCartForCurrentVisitor();
+  const { cart, isCustomer } = await getCartForCurrentVisitor();
+  const contact = await customerDefaults(isCustomer ? cart?.userId : null, true);
   const order = checkout(cart);
   const quote = cartQuote(cart);
   const items = cart?.items ?? [];
@@ -90,10 +92,10 @@ export default async function CartPage() {
             ) : <p role="alert"><LocaleText>Teklif istemeden önce geçersiz ürünleri sepetten kaldırın.</LocaleText></p>}
             <Link className="cart-continue-link" href="/urunler"><LocaleText>Alışverişe Devam Et</LocaleText></Link>
           </aside>
-          {order && <OrderForm digest={order.digest} total={formatPrice(order.total, 'EUR')} />}
+          {order && <OrderForm contact={contact} digest={order.digest} total={formatPrice(order.total, 'EUR')} />}
           {quote && <section className="cart-quote-panel">
             <h2><LocaleText>Teklif İste</LocaleText></h2>
-            <QuoteRequestForm productName="Sepet teklifi" digest={quote.digest} />
+            <QuoteRequestForm contact={contact} productName="Sepet teklifi" digest={quote.digest} />
           </section>}
         </div>
       ) : (

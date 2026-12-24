@@ -1,5 +1,7 @@
 'use client';
 
+import type { ContactDefaults } from '@/lib/customer-defaults';
+
 import { useState, useTransition } from 'react';
 import { requestCartQuote, requestProductQuote } from '@/app/urun/actions';
 
@@ -8,7 +10,7 @@ export default function QuoteRequestForm({
   productId,
   productName,
   initialName,
-  initialEmail,
+  initialEmail, contact,
   variantId,
   cableOptionCode,
   unit = 'adet',
@@ -18,6 +20,7 @@ export default function QuoteRequestForm({
   productName: string;
   initialName?: string;
   initialEmail?: string;
+  contact?: ContactDefaults;
   variantId?: string;
   cableOptionCode?: string;
   unit?: string;
@@ -48,11 +51,11 @@ export default function QuoteRequestForm({
       {productId && <input type="hidden" name="productId" value={productId} />}
       {variantId && <input type="hidden" name="variantId" value={variantId} />}
       {cableOptionCode && <input type="hidden" name="cableOptionCode" value={cableOptionCode} />}
-      <label>Ad<input name="name" defaultValue={firstName} required minLength={2} maxLength={80} /></label>
-      <label>Soyad<input name="surname" defaultValue={lastName.join(' ')} required minLength={2} maxLength={80} /></label>
-      <label>E-posta<input name="email" type="email" defaultValue={initialEmail} required maxLength={254} /></label>
-      <label>Telefon<input name="phone" type="tel" required minLength={10} maxLength={24} /></label>
-      <label>Firma Adı<span>(isteğe bağlı)</span><input name="company" maxLength={160} /></label>
+      <label>Ad<input name="name" defaultValue={contact?.firstName ?? firstName} required minLength={2} maxLength={80} /></label>
+      <label>Soyad<input name="surname" defaultValue={contact?.lastName ?? lastName.join(' ')} required minLength={2} maxLength={80} /></label>
+      <label>E-posta<input name="email" type="email" defaultValue={contact?.email ?? initialEmail} required maxLength={254} /></label>
+      <label>Telefon<input name="phone" defaultValue={contact?.phone} type="tel" required minLength={10} maxLength={24} /></label>
+      <label>Firma Adı<span>(isteğe bağlı)</span><input name="company" defaultValue={contact?.company} maxLength={160} /></label>
       {!digest && <label>{unit === 'adet' ? 'Adet' : `Miktar (${unit})`}<input name="requestedQty" type="number" min={1} step={1} defaultValue={1} required /></label>}
       <label className="account-form-wide">Açıklama<span>(isteğe bağlı)</span><textarea name="description" maxLength={1000} rows={3} /></label>
       {message && <p className="customer-form-error" role="alert">{message}</p>}

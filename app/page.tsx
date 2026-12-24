@@ -1,3 +1,4 @@
+import { directionsLink } from '@/lib/store-input';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, BrickWall, Building2, ClipboardList, Clock3, DraftingCompass, FileText, HandCoins, HardHat, Headset, House, Layers3, Mail, MapPin, MessageCircle, PackageCheck, Phone, ShieldCheck, Truck, Wrench, type LucideIcon } from 'lucide-react';
@@ -315,17 +316,13 @@ export default async function HomePage() {
               </article>
             ))}
             {contactSettings.offices.map((office, index) => {
-              const normalizedOfficeName = office.name.toLocaleLowerCase('tr-TR');
-              const isIstanbulHeadOffice = normalizedOfficeName.includes('merkez ofis') && normalizedOfficeName.includes('istanbul');
-              const directionsUrl = office.mapUrl || (isIstanbulHeadOffice
-                ? 'https://maps.app.goo.gl/UKoU1mxwuNXzTURz8'
-                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address)}`);
+              const directionsUrl = directionsLink(office.address, office.mapUrl);
               return (
                 <article className="contact-card" key={`office-${index}`}>
                   <MapPin className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
                   <span className="contact-card-label"><LocaleText>{office.name || 'Adres'}</LocaleText></span>
                   <span className="contact-card-value">{office.address}</span>
-                  <a className="contact-directions" href={directionsUrl} target="_blank" rel="noopener"><LocaleText>Yol tarifi</LocaleText> <ArrowRight size={12} /></a>
+                  {directionsUrl && <a className="contact-directions" href={directionsUrl} target="_blank" rel="noopener"><LocaleText>Yol tarifi</LocaleText> <ArrowRight size={12} /></a>}
                 </article>
               );
             })}
