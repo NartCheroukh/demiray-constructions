@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import './storefront.css';
 import Header from '@/components/store/header';
 import Footer from '@/components/store/footer';
 import PublicGoldDust from '@/components/store/public-gold-dust';

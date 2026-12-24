@@ -10,7 +10,11 @@ export default async function Footer() {
     getSiteContactSettings({ useDefaultAddress: false }),
   ]);
   const categories = categoryRecords
-    .filter((category) => category.parentId === null && category.showInNavigation);
+    .filter((category) => category.parentId === null && category.showInNavigation)
+    .sort((a,b) => {
+      const priority = (slug: string) => slug === 'proje-yonetimi' ? 0 : slug === 'is-guvenligi-ekipmanlari' ? 1 : 2;
+      return priority(a.slug) - priority(b.slug);
+    });
 
   return (
     <footer className="site-footer">

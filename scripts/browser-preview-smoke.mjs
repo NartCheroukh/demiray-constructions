@@ -13,7 +13,13 @@ try {
     const context=await browser.newContext({...contextOptions,locale:'tr-TR'});
     const page=await context.newPage();
     const started=Date.now();
-    await page.goto(base+'/urunler',{waitUntil:'domcontentloaded',timeout:60000});
+    const catalogResponse=await page.goto(base+'/urunler',{waitUntil:'domcontentloaded',timeout:60000});
+    assert.equal(catalogResponse.status(),200);
+    assert.equal(catalogResponse.headers()['x-content-type-options'],'nosniff');
+    assert.match(catalogResponse.headers()['content-security-policy']??'',/frame-ancestors 'self'/);
+    assert.equal(await page.locator('main').count(),1);
+    assert.equal(await page.locator('a[href="#store-main"]').count(),1);
+    assert.equal(await page.locator('.product-card-media img').evaluateAll(images=>images.filter(img=>!img.alt||/capture_|IMG_|WhatsApp/i.test(img.alt)).length),0);
     await page.locator('.product-card').first().waitFor({timeout:30000});
     const firstRenderMs=Date.now()-started;
     assert.equal(await page.locator('.product-card').count(),48);
@@ -73,6 +79,11 @@ try {
     const rect=await suggestion.boundingBox();
     assert.ok(rect&&rect.x>=-1&&rect.x+rect.width<=profile.viewport.width+1,'suggestion fits viewport');
     assert.match(await suggestion.innerText(),/cement|çimento/i);
+    await input.press('ArrowDown');
+    assert.ok(await input.getAttribute('aria-activedescendant'));
+    assert.equal(await suggestion.getAttribute('aria-selected'),'true');
+    await input.press('Escape');
+    assert.equal(await input.getAttribute('aria-expanded'),'false');
     await input.press('Enter');
     await page.waitForURL('**/urunler?q=cmento',{timeout:30000});
     await page.locator('.product-card').first().waitFor({timeout:30000});
@@ -84,6 +95,21 @@ try {
       assert.ok(items.length>0,q);
       if(q==='ZK-020')assert.equal(items[0].sku,q);
     }
+    const detail=page.locator('.product-card-name').first();
+    await detail.click();
+    await page.locator('.product-page h1').waitFor({timeout:30000});
+    const graph=JSON.parse(await page.locator('.product-page script[type="application/ld+json"]').textContent())['@graph'];
+    assert.ok(graph.some(item=>item['@type']==='Product'&&item.sku&&item.name));
+    assert.ok(graph.some(item=>item['@type']==='BreadcrumbList'&&item.itemListElement.length>=3));
+    assert.doesNotMatch(await page.locator('.product-page').innerText(),/Miktar \(/);
+    await page.route('**/api/search?*',route=>route.fulfill({status:200,json:[]}));
+    await input.fill('empty-search-check');
+    await page.locator('.store-suggestions [role="status"]').filter({hasText:'No products found'}).waitFor({timeout:8000});
+    await page.route('**/api/search?*',route=>route.fulfill({status:503,json:[]}));
+    await input.fill('unavailable-search-check');
+    await page.locator('.store-suggestions [role="status"]').filter({hasText:'Suggestions unavailable'}).waitFor({timeout:8000});
+    await input.press('Escape');
+    await page.unrouteAll({behavior:'wait'});
     if(profileName==='desktop'){
       await page.goto(base+'/proje-yonetimi/mimari-tasarim',{waitUntil:'domcontentloaded'});
       await page.getByText('Send these to us so we can prepare and send you a draft project.',{exact:true}).waitFor({timeout:15000});

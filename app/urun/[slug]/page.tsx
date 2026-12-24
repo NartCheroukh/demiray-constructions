@@ -1,3 +1,5 @@
+import { getProductHref } from '@/lib/product-links';
+import { structuredData } from '@/lib/storefront-navigation';
 import { customerDefaults } from '@/lib/customer-defaults';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -115,6 +117,33 @@ export default async function ProductPage(
 
   return (
     <div className="container-shell product-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Product', name: product.name, sku: product.sku,
+            url: 'https://demiraytedarik.com' + getProductHref(product.slug),
+            category: product.category?.name,
+            description: product.description?.trim() || product.shortDescription?.trim() || undefined,
+            image: product.images.flatMap(({ url }) => {
+              try {
+                const image = new URL(url, 'https://demiraytedarik.com');
+                return image.protocol === 'https:' ? [image.href] : [];
+              } catch { return []; }
+            }),
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { name: 'Anasayfa', href: '/' }, { name: 'Ürünler', href: '/urunler' },
+              ...(categoryPath ?? []).map((entry, index, path) => ({ name: entry.name, href: getCategoryHref(path.slice(0,index+1)) })),
+              { name: product.name, href: getProductHref(product.slug) },
+            ].map(({name,href},index) => ({
+              '@type': 'ListItem', position: index+1, name, item: 'https://demiraytedarik.com' + href,
+            })),
+          },
+        ],
+      }) }} />
       <ProductTranslationLoader slug={product.slug} />
       <div className="breadcrumbs product-breadcrumbs">
         <Link href="/"><LocaleText>Anasayfa</LocaleText></Link><span>/</span><Link href="/urunler"><LocaleText>Ürünler</LocaleText></Link>

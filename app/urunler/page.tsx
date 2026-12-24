@@ -1,3 +1,4 @@
+import { catalogParams } from '@/lib/storefront-navigation';
 import Link from 'next/link';
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
@@ -103,10 +104,19 @@ function CatalogFilters({
   );
 }
 
-export const metadata = { title: 'Ürünler' };
+export async function generateMetadata({ searchParams }: {searchParams: Promise<CatalogSearchParams>}) {
+  const params = catalogParams(await searchParams);
+  const filtered = Object.keys(params).some(key => key !== 'sayfa');
+  const page = Number(params.sayfa ?? 1);
+  return {
+    title: params.q ? 'Arama Sonuçları' : page > 1 ? 'Ürünler · ' + page : 'Ürünler',
+    ...(filtered ? { robots: { index: false, follow: true } } :
+      { alternates: { canonical: page > 1 ? '/urunler?sayfa=' + page : '/urunler' } }),
+  };
+}
 
 export default async function CatalogPage(props: { searchParams: Promise<CatalogSearchParams> }) {
-  const searchParams = await props.searchParams;
+  const searchParams = catalogParams(await props.searchParams);
   if (searchParams.kategori === 'proje-yonetimi') {
     const { redirect } = await import('next/navigation');
     redirect('/proje-yonetimi');
@@ -188,17 +198,28 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
     ...(searchParams.stok === '1' ? { stockQuantity: { gt: 0 }, unit: { equals: 'adet', mode: 'insensitive' as const } } : {}),
     ...(ranked ? { id: { in: ranked.map(product => product.id) } } : {}),
   };
-  const loaded = await prisma.product.findMany({ where, select: productCardSelect });
+  // Keep the existing ranking, but only hydrate relations for the current page.
+  const loaded = await prisma.product.findMany({
+    where, select: { id: true, sortOrder: true, createdAt: true, name: true }, orderBy: { id: 'asc' },
+  });
   const products = orderUnorderedLast(loaded);
   const resultCount = products.length;
   if (ranked && sortMode === 'onerilen') products.sort((left, right) => (ranks.get(left.id) ?? Infinity) - (ranks.get(right.id) ?? Infinity));
   if (sortMode === 'yeni') products.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
-  if (sortMode === 'isim') products.sort((left, right) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }));
+  if (sortMode === 'isim') products.sort((left, right) => left.name.localeCompare(right.name, 'tr', { sensitivity: 'base' }));
   const pageSize = 48;
   const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
   const requestedPage = Number(searchParams.sayfa);
   const page = Number.isSafeInteger(requestedPage) ? Math.max(1, Math.min(pageCount, requestedPage)) : 1;
-  const visibleProducts = products.slice((page - 1) * pageSize, page * pageSize);
+  const ids = products.slice((page - 1) * pageSize, page * pageSize).map(item => item.id);
+  const cards = ids.length ? await prisma.product.findMany({
+    where: { ...where, id: { in: ids } }, select: productCardSelect,
+  }) : [];
+  const byId = new Map(cards.map(card => [card.id, card]));
+  const visibleProducts = ids.flatMap(id => {
+    const card = byId.get(id);
+    return card ? [card] : [];
+  });
   const pageHref = (number: number) => {
     const params = new URLSearchParams();
     for (const [key,value] of Object.entries(searchParams)) if (key !== 'sayfa' && typeof value === 'string' && value) params.set(key,value);
@@ -265,8 +286,11 @@ export default async function CatalogPage(props: { searchParams: Promise<Catalog
           </div>
 
           <div className="product-grid catalog-product-grid">
-            {visibleProducts.map((product) => <ProductCard key={product.id} product={product} electricToolCategoryIds={electricToolCategoryIds} manualToolCategoryIds={manualToolCategoryIds} />)}
-            {products.length === 0 && <p className="empty-state"><LocaleText>Filtrelerinize uygun ürün bulunamadı.</LocaleText></p>}
+            {visibleProducts.map((product, index) => <ProductCard priority={index < 2} key={product.id} product={product} electricToolCategoryIds={electricToolCategoryIds} manualToolCategoryIds={manualToolCategoryIds} />)}
+            {visibleProducts.length === 0 && <div className="empty-state" role="status" style={{gridColumn:'1 / -1'}}>
+              <p><LocaleText>Filtrelerinize uygun ürün bulunamadı.</LocaleText></p>
+              <Link href="/urunler" className="button-outline"><LocaleText>Tüm Ürünler</LocaleText></Link>
+            </div>}
           </div>
           {pageCount > 1 && <nav aria-label="Sayfalar" style={{display:'flex',justifyContent:'center',gap:16,alignItems:'center',padding:'24px 8px'}}>
             {page > 1 && <Link className="filter-reset" href={pageHref(page-1)}><LocaleText>Önceki sayfa</LocaleText></Link>}

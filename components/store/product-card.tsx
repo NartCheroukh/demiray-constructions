@@ -36,7 +36,7 @@ export const productCardSelect = {
   images: {
     orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
     take: 1,
-    select: { url: true, altText: true, isPrimary: true },
+    select: { url: true, isPrimary: true },
   },
   variants: {
     where: { isActive: true },
@@ -94,7 +94,7 @@ export default function ProductCard({ product, priority = false, electricToolCat
           src={image?.url ?? '/product-image-placeholder-dark.svg'}
           fallbackSrc="/product-image-placeholder-dark.svg"
           showFailure
-          alt={image?.altText ?? product.name}
+          alt={product.name}
           fill
           priority={priority}
           sizes="(max-width: 760px) 50vw, (max-width: 1100px) 33vw, 280px"
