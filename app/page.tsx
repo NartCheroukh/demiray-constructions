@@ -316,7 +316,10 @@ export default async function HomePage() {
               </article>
             ))}
             {contactSettings.offices.map((office, index) => {
-              const directionsUrl = directionsLink(office.address, office.mapUrl);
+              // Legacy office settings only contain a city. Use the existing Istanbul map pin.
+              const istanbulHQ = office.name.toLocaleLowerCase('tr-TR').includes('merkez ofis')
+                && /^istanbul(?:\s*[,/]\s*türkiye)?$/.test(office.address.trim().toLocaleLowerCase('tr-TR'));
+              const directionsUrl = directionsLink(istanbulHQ ? '41.0321412,28.9421947' : office.address, office.mapUrl);
               return (
                 <article className="contact-card" key={`office-${index}`}>
                   <MapPin className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />

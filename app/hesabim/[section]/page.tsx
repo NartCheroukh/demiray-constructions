@@ -36,7 +36,7 @@ export default async function CustomerAccountSection(props: { params: Promise<{ 
       console.error('Address list failed', error && typeof error === 'object' && 'code' in error ? error.code : 'unknown');
       return null;
     });
-    if (!addresses) return <main className={base}><AccountHeading title={title} /><p role="alert">Adresler yüklenemedi. <a href="/hesabim/adresler">Tekrar deneyin</a></p></main>;
+    if (!addresses) return <main className={base}><AccountHeading title={title} /><p role="alert">Adresler yüklenemedi. <Link href="/hesabim/adresler?retry=1" prefetch={false}>Tekrar deneyin</Link></p></main>;
     return <main className={base}><AccountHeading title={title} /><details className="customer-address-create"><summary>Yeni Adres Ekle</summary><AddressForm action={saveCustomerAddress} /></details><div className="customer-address-grid">{addresses.map((address) => <article className="customer-address-card" key={address.id}><header><strong>{address.label}</strong>{address.isDefault && <span>TESLİMAT</span>}{address.isDefaultBilling && <span>FATURA</span>}</header><p>{address.firstName} {address.lastName}<br />{address.addressLine1}<br />{address.district}, {address.city} {address.postalCode}</p><details><summary>Düzenle</summary><AddressForm action={saveCustomerAddress} address={address} /></details><AccountEditor action={deleteCustomerAddress}><input type="hidden" name="id" value={address.id} /><button className="text-action" type="submit">Adresi Sil</button></AccountEditor></article>)}</div></main>;
   }
   if (params.section === 'siparisler') {

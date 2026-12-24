@@ -20,7 +20,7 @@ export function directionsLink(address: string, mapUrl: string) {
       const target = url.searchParams.get('destination') || url.searchParams.get('query') || url.searchParams.get('q');
       if (target && /^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(target)) destination = target;
     }
-    if (!destination && url.protocol === 'https:' && url.hostname === 'maps.app.goo.gl') return url.href;
+    if (url.protocol === 'https:' && url.hostname === 'maps.app.goo.gl' && url.pathname.length > 1) return url.href;
   } catch { /* Use the published street address. */ }
   return destination ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(destination) : null;
 }

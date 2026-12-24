@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { ArrowRight, Check, ChevronDown, ChevronRight, Globe2, Menu, ShoppingCart, UserRound, X } from 'lucide-react';
-import type { CategoryNode } from '@/lib/categories';
+import { getCategoryHref, type CategoryNode } from '@/lib/categories';
 import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n-core';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
@@ -64,11 +64,6 @@ function CategoryBranch({
   );
 }
 
-function getCategoryHref(path: CategoryNode[]) {
-  if (path[0]?.slug === 'proje-yonetimi') return '/' + path.map(c => encodeURIComponent(c.slug)).join('/');
-  const slugs = path.map((category) => encodeURIComponent(category.slug));
-  return `/kategori/${slugs.join('/')}`;
-}
 
 export default function HeaderNavigation({
   categories,

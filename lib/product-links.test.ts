@@ -10,3 +10,13 @@ test('product slugs round-trip as a single URL segment', () => {
     assert.equal(decodeSlugSegment(href.slice('/urun/'.length)), slug);
   }
 });
+
+import { getCategoryHref, findCategoryPathByNormalizedSlugs } from './categories';
+import { slugify } from './utils';
+
+test('legacy anchor category round trips to a canonical path', () => {
+  const node = { id: '1', name: 'Ankraj', slug: 'Çelik ankraj & bağlantı elemanları', sortOrder: 1, parentId: null, showInNavigation: true, children: [] };
+  const href = getCategoryHref([node]);
+  assert.equal(href, '/kategori/celik-ankraj-baglanti-elemanlari');
+  assert.deepEqual(findCategoryPathByNormalizedSlugs([node], [href.slice(10)], slugify), [node]);
+});
