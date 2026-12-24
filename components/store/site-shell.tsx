@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { useSiteLocale } from '@/components/store/site-locale-provider';
+import { storefrontCopy } from '@/lib/storefront-copy';
 import { usePathname } from 'next/navigation';
 
 export default function SiteShell({
@@ -28,6 +30,7 @@ export default function SiteShell({
       window.removeEventListener('demiray:cart-added', added);
     };
   }, []);
+  const copy = storefrontCopy[useSiteLocale().locale];
   const pathname = usePathname();
   const isAdmin = pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/admin-login';
 
@@ -37,8 +40,9 @@ export default function SiteShell({
 
   return (
     <div className="min-h-screen text-[var(--foreground)]">
+      {!hideChrome && <a className="store-skip-link" data-no-translate href="#store-main">{copy.skip}</a>}
       {!hideChrome && header}
-      <main>{children}</main>
+      <main id="store-main" tabIndex={-1}>{children}</main>
       {!hideChrome && footer}
       {toast && <aside role="status" data-no-translate style={{
         position: 'fixed', zIndex: 9999, bottom: 'calc(18px + env(safe-area-inset-bottom))',
@@ -48,7 +52,7 @@ export default function SiteShell({
       }}>
         {toast.text}
         <a href="/sepet" style={{color:'#ead7b3', textDecoration:'underline'}}>{toast.link}</a>
-        <button type="button" aria-label="Kapat" onClick={() => setToast(null)} style={{padding: 6}}>×</button>
+        <button type="button" aria-label={copy.close} onClick={() => setToast(null)} style={{padding: 6}}>×</button>
       </aside>}
     </div>
   );

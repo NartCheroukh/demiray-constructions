@@ -66,7 +66,7 @@ export default async function CategoryRoute(
   return CatalogPage({
     searchParams: Promise.resolve({
       ...Object.fromEntries(
-        ['q', 'marka', 'min', 'max', 'stok']
+        ['q', 'marka', 'min', 'max', 'stok', 'sayfa', 'siralama']
           .map((key) => [key, firstQueryValue(searchParams?.[key])] as const)
           .filter((entry): entry is readonly [string, string] => entry[1] !== undefined),
       ),

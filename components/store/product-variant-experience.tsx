@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useSiteLocale } from '@/components/store/site-locale-provider';
 import ResilientImage from '@/components/store/resilient-image';
 
 export type ProductVariantOption = {
@@ -88,6 +89,8 @@ export function ProductGallery({
   images: ProductImageOption[];
 }) {
   const { selectedVariant } = useProductVariant();
+  const {translate} = useSiteLocale();
+  const imageLabel = translate(productName) + (selectedVariant ? ' · ' + translate(selectedVariant.name) : '');
   const [activeImageUrl, setActiveImageUrl] = useState('');
   const variantImages = selectedVariant?.imageUrl
     ? [{
@@ -112,7 +115,7 @@ export function ProductGallery({
           src={imageUrl}
           fallbackSrc="/product-image-placeholder-dark.svg"
           showFailure
-          alt={activeImage?.altText ?? productName}
+          alt={imageLabel}
           fill
           priority={imageUrl === initialImageUrl}
           sizes="(max-width: 800px) 100vw, 50vw"
@@ -121,16 +124,16 @@ export function ProductGallery({
       </div>
       {variantImages.length > 1 && (
         <div className="product-thumbnails">
-          {variantImages.map((image) => (
+          {variantImages.map((image,index) => (
             <button
               className="product-thumbnail"
               key={image.id}
               type="button"
-              aria-label={`${image.altText ?? productName} görselini göster`}
+              aria-label={`${imageLabel} · ${index+1} / ${variantImages.length}`}
               aria-pressed={image.url === imageUrl}
               onClick={() => setActiveImageUrl(image.url)}
             >
-              <ResilientImage src={image.url} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={image.altText ?? productName} fill sizes="100px" />
+              <ResilientImage src={image.url} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt="" fill sizes="100px" />
             </button>
           ))}
         </div>

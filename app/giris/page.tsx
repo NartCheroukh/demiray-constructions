@@ -1,3 +1,4 @@
+import { customerDestination } from '@/lib/storefront-navigation';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
@@ -15,11 +16,10 @@ export default async function CustomerLoginPage(
   const account = session?.user ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true, isActive: true } }) : null;
   if (account?.isActive && account.role === 'CUSTOMER') redirect('/hesabim');
   if (account?.isActive && ['SUPER_ADMIN', 'ADMIN', 'EDITOR'].includes(account.role)) redirect('/admin');
-  const requested = searchParams.callbackUrl ?? '/hesabim';
-  const callbackUrl = requested.startsWith('/') && !requested.startsWith('//') && !requested.startsWith('/admin') ? requested : '/hesabim';
+  const callbackUrl = customerDestination(searchParams.callbackUrl);
 
   return (
-    <main className="customer-auth-page">
+    <div className="customer-auth-page">
       <section className="customer-auth-panel">
         <p className="eyebrow"><span />DEMİRAY HESAP</p><h1>Giriş Yap</h1>
         {searchParams.registered && <p className="customer-form-success">Hesabınız oluşturuldu. Giriş yapabilirsiniz.</p>}
@@ -28,6 +28,6 @@ export default async function CustomerLoginPage(
         <p className="customer-auth-switch">Hesabınız yok mu? <Link href="/kayit">Kayıt Ol</Link></p>
 
       </section>
-    </main>
+    </div>
   );
 }

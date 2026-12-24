@@ -5,5 +5,5 @@ export const metadata = { title: 'Yeni Şifre', robots: { index: false, follow: 
 
 export default async function ResetPasswordPage(props: { searchParams: Promise<{ token?: string }> }) {
   const searchParams = await props.searchParams;
-  return <main className="customer-auth-page"><section className="customer-auth-panel"><p className="eyebrow"><span />HESAP GÜVENLİĞİ</p><h1>Yeni Şifre</h1>{searchParams.token ? <PasswordResetForm token={searchParams.token} /> : <p className="customer-form-error">Şifre yenileme bağlantısı geçersiz.</p>}<Link className="customer-auth-back" href="/giris">Giriş sayfasına dön</Link></section></main>;
+  return <div className="customer-auth-page"><section className="customer-auth-panel"><p className="eyebrow"><span />HESAP GÜVENLİĞİ</p><h1>Yeni Şifre</h1>{typeof searchParams.token === 'string' && searchParams.token ? <PasswordResetForm token={searchParams.token} /> : <p className="customer-form-error">Şifre yenileme bağlantısı geçersiz.</p>}<Link className="customer-auth-back" href="/giris">Giriş sayfasına dön</Link></section></div>;
 }

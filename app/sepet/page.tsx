@@ -32,7 +32,7 @@ export default async function CartPage() {
   const hasPricedItems = items.some((item) => isStockUnitCompatible(item.product.unit, item.product.stockUnit) && cartUnitMatches(item.product.unit, item.unitSnapshot) && item.product.isActive && !item.product.sku.startsWith('DEV-') && (!item.variantId || item.variant?.isActive) && getEurSalePrice(item.product, item.variant));
 
   return (
-    <main className="customer-cart-page">
+    <div className="customer-cart-page">
       <header className="customer-account-heading">
         <p className="eyebrow"><span />DEMİRAY ALIŞVERİŞ</p>
         <h1><LocaleText>Alışveriş Sepeti</LocaleText></h1>
@@ -104,6 +104,6 @@ export default async function CartPage() {
           <Link href="/urunler" className="button-gold"><LocaleText>Ürünleri İncele</LocaleText> <ArrowRight size={14} /></Link>
         </section>
       )}
-    </main>
+    </div>
   );
 }

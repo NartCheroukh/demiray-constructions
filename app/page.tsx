@@ -1,3 +1,4 @@
+import { structuredData } from '@/lib/storefront-navigation';
 import { directionsLink } from '@/lib/store-input';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -78,6 +79,15 @@ function ContactCardLabel({ label, countryCode }: { label: string; countryCode: 
   );
 }
 
+export const metadata = {
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'Demiray Tedarik | Yapı Malzemeleri ve Çelik Ürünleri',
+    description: 'Yapı malzemeleri, çelik ve hırdavat ürünlerini inceleyin ve teklif alın.',
+    url: 'https://demiraytedarik.com/', siteName: 'Demiray Tedarik', type: 'website',
+  },
+};
+
 export default async function HomePage() {
   const [categoryRecords, rankedProducts, productCount, contactSettings] = await Promise.all([
     getActiveCategoryRecords(),
@@ -137,6 +147,14 @@ export default async function HomePage() {
 
   return (
     <div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: structuredData({
+        '@context': 'https://schema.org', '@graph': [
+          { '@type': 'Organization', '@id': 'https://demiraytedarik.com/#organization',
+            name: 'Demiray Tedarik', url: 'https://demiraytedarik.com/', logo: 'https://demiraytedarik.com/demiray-logo.svg' },
+          { '@type': 'WebSite', name: 'Demiray Tedarik', url: 'https://demiraytedarik.com/',
+            publisher: { '@id': 'https://demiraytedarik.com/#organization' } },
+        ],
+      }) }} />
       <HomeScrollReveal />
       <section className="hero-section">
         <div className="container-shell hero-grid">

@@ -5,28 +5,32 @@ import Link from 'next/link';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
+import { useSiteLocale } from '@/components/store/site-locale-provider';
+import { storefrontCopy } from '@/lib/storefront-copy';
 import { mergeGuestFavorites } from '@/app/hesabim/actions';
 
 const guestFavoritesKey = 'demiray-guest-favorites-v1';
 
 export default function CustomerLoginForm({ callbackUrl, initialError }: { callbackUrl: string; initialError?: string }) {
+  const copy = storefrontCopy[useSiteLocale().locale];
   const router = useRouter();
   const [error, setError] = useState(initialError ?? '');
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     setError('');
     const data = new FormData(event.currentTarget);
+    try {
     const result = await signIn('credentials', {
       username: String(data.get('email') ?? '').trim().toLowerCase(),
       password: data.get('password'),
       redirect: false,
       callbackUrl,
     });
-    setPending(false);
-    if (result?.ok) {
+    if (result?.ok && !result.error) {
       try {
         const favorites: unknown = JSON.parse(window.localStorage.getItem(guestFavoritesKey) ?? '[]');
         if (Array.isArray(favorites) && favorites.length) {
@@ -37,7 +41,12 @@ export default function CustomerLoginForm({ callbackUrl, initialError }: { callb
       router.replace(callbackUrl);
       router.refresh();
     } else {
-      setError('E-posta veya şifre hatalı.');
+      setError(result?.error === 'CredentialsSignin' ? 'E-posta veya şifre hatalı.' : copy.failed);
+    }
+    } catch {
+      setError(copy.failed);
+    } finally {
+      setPending(false);
     }
   }
 
