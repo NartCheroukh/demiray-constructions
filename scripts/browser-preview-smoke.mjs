@@ -30,13 +30,15 @@ try {
     async function checkEstimates(view) {
       const rows=await view.locator('.product-card').evaluateAll(cards=>cards.map(card=>({
         label:card.querySelector('.product-card-price-label')?.textContent?.trim(),
-        note:card.querySelector('.product-card-estimate-note')?.textContent?.trim(),
+        action:card.querySelector('.product-card-action')?.textContent?.trim(),
+        oldWarning:card.textContent.includes('satın alma kapalı'),
         url:card.querySelector('.product-card-name')?.getAttribute('href'),
       })));
       for (const row of rows) {
-        if (!row.note && !row.label?.startsWith('Tahmini fiyat')) continue;
+        assert.equal(row.oldWarning,false);
+        if (!row.label?.startsWith('Tahmini fiyat')) continue;
         assert.match(row.label,/^Tahmini fiyat/);
-        assert.equal(row.note,'Net fiyat için teklif isteyin');
+        assert.equal(row.action,'Ürün Detayı');
         estimatedCards.push(row.url);
       }
     }
@@ -64,19 +66,22 @@ try {
       console.log(JSON.stringify({catalogCards:names.length,translationCoverage:coverage}));
     }
     console.log(JSON.stringify({profile:profileName,estimateCount:estimatedCards.length,sample:estimatedCards.slice(0,3)}));
-    if(estimatedCards.length) {
+    for(const path of estimatedCards) {
       const item=await context.newPage();
-      await item.goto(new URL(estimatedCards[0],base).href,{waitUntil:'domcontentloaded',timeout:60000});
+      await item.goto(new URL(path,base).href,{waitUntil:'domcontentloaded',timeout:60000});
       const option=item.locator('.variant-option:has(.price-estimate-label)').first();
       if(await option.count()) {
         await item.waitForLoadState('load');
         await option.click();
       }
       await item.locator('.price-estimate-notice').waitFor({timeout:15000});
-      assert.equal(await item.locator('.price-estimate-notice').textContent(),'Net fiyat için teklif isteyin');
+      assert.equal(await item.locator('.price-estimate-notice').textContent(),'Fiyat ve stok talebiniz üzerine teyit edilir.');
       assert.match(await item.locator('.purchase-price').textContent(),/Tahmini fiyat/);
-      assert.equal(await item.locator('.purchase-submit').count(),0);
-      assert.ok(await item.locator('.quote-request-form').isVisible());
+      const add=item.locator('.purchase-submit');
+      assert.ok(await add.isVisible(),path);
+      assert.ok(await add.isEnabled(),path);
+      assert.equal((await add.textContent()).trim(),'Sepete Ekle');
+      assert.equal(await item.locator('.quote-request-form').count(),0);
       await item.close();
     }
     const timings={};
@@ -102,7 +107,7 @@ try {
           if(index>=0) assert.notEqual(canonical(translatedNames[index]),canonical(initialNames[index]),code+': '+name);
         }
         assert.equal(await page.getByText('Bilgilendirme amaçlı; satın alma kapalı.',{exact:true}).count(),0,code+': purchase status');
-        assert.equal(await page.getByText('Net fiyat için teklif isteyin',{exact:true}).count(),0,code+': estimate quote prompt');
+        assert.equal(await page.getByText('Tahmini fiyat',{exact:true}).count(),0,code+': estimate quote prompt');
       }
     }
     const input=page.locator(profile.name==='mobile'?'.mobile-header-search input[name=q]':'.header-search input[name=q]');

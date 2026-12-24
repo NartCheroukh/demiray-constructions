@@ -124,9 +124,6 @@ export default function ProductCard({ product, priority = false, electricToolCat
             <LocaleText>{cableQuoteOnly ? 'Stok teyit bekliyor' : isDevelopmentSample ? 'Örnek kayıt' : product.stockQuantity > 0 ? 'Stokta' : 'Tükendi'}</LocaleText>
           </span>
         </div>
-        <p className="product-card-estimate-note" aria-hidden={isEstimateOnly ? undefined : true}>
-          {isEstimateOnly && <LocaleText>Net fiyat için teklif isteyin</LocaleText>}
-        </p>
         <Link href={productHref} className="product-card-action">
           <ArrowRight size={15} strokeWidth={1.6} /><LocaleText>Ürün Detayı</LocaleText>
         </Link>

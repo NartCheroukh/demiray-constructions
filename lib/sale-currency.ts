@@ -48,7 +48,7 @@ export function hasEurSalePrice(product: PriceProduct) {
   return product.currencyCode === 'EUR' && (product.regularPrice === undefined || getEurSalePrice(product) !== null);
 }
 
-function getEstimateDisplayUnit(metadata: Prisma.JsonValue | null | undefined): string | null {
+export function getEstimateDisplayUnit(metadata: Prisma.JsonValue | null | undefined): string | null {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
   const displayUnit = metadata.displayUnit;
   return typeof displayUnit === 'string' && displayUnit.trim() ? displayUnit.trim() : null;

@@ -38,11 +38,7 @@
   .locale-site-root :is(.site-header, #store-main, .site-footer) * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
-.product-card-body > .product-card-estimate-note:not([aria-hidden="true"]) {
-  color: var(--store-muted, var(--muted));
-  font-size: 11px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
+
 .product-information .price-estimate-notice { font-size: 13px; }
 .variant-price .price-estimate-label { font-size: 11px; line-height: 1.35; white-space: normal; }
+.customer-cart-line-total.estimate-request { white-space: normal; overflow-wrap: anywhere; max-width: 11rem; }
