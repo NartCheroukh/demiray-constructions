@@ -41,6 +41,8 @@ export function ProductVariantProvider({
   const [selectedVariantId, setSelectedVariantId] = useState(initialVariantId);
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId);
 
+  // Let Next track the current shoe URL through cart revalidation.
+  const shoe = selectedVariant?.sku?.startsWith('BM-') ?? false;
   useEffect(() => {
     const syncFromUrl = () => {
       const requestedId = new URLSearchParams(window.location.search).get('variant');
@@ -49,14 +51,14 @@ export function ProductVariantProvider({
       if (resolvedId && requestedId !== resolvedId) {
         const url = new URL(window.location.href);
         url.searchParams.set('variant', resolvedId);
-        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        window.history.replaceState(shoe ? null : window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
       }
     };
 
     window.addEventListener('popstate', syncFromUrl);
     syncFromUrl();
     return () => window.removeEventListener('popstate', syncFromUrl);
-  }, [variants]);
+  }, [variants,shoe]);
 
   const selectVariant = (id: string) => {
     if (!variants.some((variant) => variant.id === id) || id === selectedVariantId) return;
@@ -64,7 +66,7 @@ export function ProductVariantProvider({
     setSelectedVariantId(id);
     const url = new URL(window.location.href);
     url.searchParams.set('variant', id);
-    window.history.pushState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    window.history.pushState(shoe ? null : window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   };
 
   return (
