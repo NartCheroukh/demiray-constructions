@@ -5764,10 +5764,16 @@ html[dir="rtl"] .account-menu-wrap > .account-menu { right: auto; left: 0; }
 
 /* Catalog filters - restrained, open layout aligned with the storefront. */
 .catalog-sidebar {
-  position: relative;
-  top: auto;
-  max-height: none;
-  overflow: visible;
+  /* Keep the filters below the sticky navigation and inside the results grid. */
+  --filter-top: 156px;
+  position: sticky;
+  top: var(--filter-top);
+  align-self: start;
+  max-height: calc(100vh - var(--filter-top) - 16px);
+  max-height: calc(100dvh - var(--filter-top) - 16px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #88744f transparent;
   padding: 17px 16px 18px;
   border: 1px solid rgba(197, 165, 100, .17);
   border-radius: 13px;
