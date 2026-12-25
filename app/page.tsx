@@ -12,7 +12,7 @@ import { orderUnorderedLast } from '@/lib/product-order';
 import { getSiteContactSettings } from '@/lib/site-settings';
 import { getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
-import heroScene from '@/public/images/home/hero-demiray.webp';
+import FilmHero from '@/components/store/film-hero';
 import LiquidGlass from '@/components/store/liquid-glass';
 import HomeScrollReveal from '@/components/store/home-scroll-reveal';
 import GoldDust from '@/components/gold-dust';
@@ -156,8 +156,7 @@ export default async function HomePage() {
         ],
       }) }} />
       <HomeScrollReveal />
-      <section className="hero-section">
-        <div className="container-shell hero-grid">
+      <FilmHero>
           <div className="hero-copy">
             <p className="eyebrow hero-label"><span />demiraytedarik.com</p>
             <h1><span><LocaleText>İnşaata mı başlıyorsunuz?</LocaleText></span><strong><LocaleText>Tadilat mı yapacaksınız?</LocaleText></strong></h1>
@@ -171,21 +170,7 @@ export default async function HomePage() {
               <LiquidGlass as={Link} className="button-outline liquid-glass-cta" href="#iletisim"><LocaleText>İletişime geçin</LocaleText></LiquidGlass>
             </div>
           </div>
-          <div className="hero-visual">
-            <div className="hero-scene" role="img" aria-label="Mimari inşaat sahnesi">
-              <Image
-                className="hero-scene-image"
-                src={heroScene}
-                alt=""
-                fill
-                priority
-                quality={90}
-                sizes="(max-width: 760px) 100vw, 63vw"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+      </FilmHero>
 
       <section className="catalog-overview" aria-label="Güncel katalog bilgileri">
         <div className="container-shell catalog-overview-inner">
