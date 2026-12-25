@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {sizeRule,validSizes,vestOptions,vestGroups} from './workwear';
+import {coatColors,coatSizes,sizeRule,validSizes,vestOptions,vestGroups} from './workwear';
 import {cartQuote} from './cart-quote';
 import {checkout} from './checkout';
 
@@ -74,4 +74,28 @@ test('chemical coveralls sell in complete six-size series only',()=>{
   assert.equal(cartQuote(make('CG-040',[1,1,1,1,1,2])),null);
   assert.equal(checkout(make('CG-040',[1,1,1,1,1])),null);
   assert.equal(checkout(make('CG-040',[167,167,167,167,167,167])),null);
+});
+test('coat color series are complete per color and preserve sizes, price and stock',()=>{
+  const colors = coatColors.length;
+  const series = (index:number,n:number)=>coatColors.flatMap((_,i)=>coatSizes.map(()=>i===index?n:0));
+  for (let i=0;i<colors;i++) {
+    const single=make('CG-020',series(i,1));
+    const order=checkout(single);
+    assert.equal(order?.total,248.70);
+    assert.deepEqual(order?.items.map(row=>row.variantSnapshot),coatSizes.map(size=>coatColors[i].name+' / '+size));
+    assert.ok(cartQuote(single)?.lines.every(line=>line.includes(coatColors[i].name)));
+    single.items[0].variant.name='S';
+    assert.equal(checkout(single),null);
+  }
+  assert.equal(validSizes('CG-020',series(0,0)),false);
+  assert.equal(validSizes('CG-020',series(0,167)),false);
+  assert.equal(validSizes('CG-020',series(0,166)),true);
+  if (colors>1) {
+    const both=series(0,1).map((n,i)=>n+series(1,2)[i]);
+    assert.equal(checkout(make('CG-020',both))?.total,746.10);
+    const mixed=series(0,1);
+    mixed[0]=0; mixed[6]=1;
+    assert.equal(checkout(make('CG-020',mixed)),null);
+    assert.equal(cartQuote(make('CG-020',mixed)),null);
+  }
 });

@@ -24,9 +24,14 @@ export const vestOptions = vestGroups.flatMap(group => group.sizes.map(size => g
 export const vestDescription = vestModels.map(m=>m.name+' — '+m.description+' '+m.features.join(', ')+'.').join('\n\n')+
   '\n\nHer iki model de fosforlu yeşil ve turuncu renk seçenekleriyle sunulur. '+vestUses;
 
+export const coatSku='CG-020';
+export const coatColors=[{"name":"Yeşil","swatch":"#c4ed39","code":"YS"},{"name":"Turuncu","swatch":"#ff762c","code":"TR"}];
+export const coatSizes=upper;
+export const coatOptions=coatColors.flatMap(color=>coatSizes.map(size=>color.name+' / '+size));
+
 export const workwear: Record<string, { sizes: string[]; series: boolean }> = {
   [vestSku]: { sizes: vestOptions, series: false },
-  'CG-020': { sizes: upper, series: true },
+  [coatSku]: { sizes: coatOptions, series: true },
   'CG-040': { sizes: upper, series: true },
   'CG-030': { sizes: ['32','34','36','38','40','42','44'], series: true },
 };
@@ -39,6 +44,9 @@ export function validSizes(sku: string, counts: number[]) {
   const rule = sizeRule(sku);
   if (!rule || counts.length !== rule.sizes.length || !counts.every(n => Number.isSafeInteger(n) && n >= 0)) return false;
   const sum = counts.reduce((a,b) => a+b,0);
+  if (sku===coatSku) {
+    return sum>0 && sum<=1000 && counts.every((n,i)=>n===counts[i-i%coatSizes.length]);
+  }
   return sum <= 1000 && (rule.series ? counts[0] > 0 && counts.every(n => n === counts[0]) : sum >= 12);
 }
 

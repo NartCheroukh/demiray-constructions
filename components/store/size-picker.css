@@ -37,3 +37,9 @@
 .vest-breakdown button{justify-content:space-between;text-align:start;font-size:13px}
 .vest-breakdown strong{white-space:nowrap}
 .vest-breakdown small{display:block;margin-top:2px;color:#cdced3;font-size:12px;font-weight:400}
+
+.wear .coat-legend strong{color:#dbdeda;font-size:13px}
+.wear .coat-legend strong:last-child{width:144px;text-align:center}
+.coat-color{margin-top:10px;padding-top:10px;border-top:1px solid #ffffff1a}
+.coat-color strong{display:inline-flex;align-items:center;gap:10px;font-weight:600}
+.coat-color strong span{display:block;width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 2px #ffffff26}
