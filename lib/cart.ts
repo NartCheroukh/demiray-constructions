@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 
 const cartCookieName = 'demiray_cart';
 
-export async function getCartScope(createGuestSession = true) {
+async function cartSessionId(createGuestSession: boolean) {
   const cookieStore = await cookies();
   let sessionId: string | null = cookieStore.get(cartCookieName)?.value ?? null;
   if (!sessionId || !/^[0-9a-f-]{36}$/i.test(sessionId)) {
@@ -16,6 +16,26 @@ export async function getCartScope(createGuestSession = true) {
       cookieStore.set(cartCookieName, sessionId, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 30 });
     }
   }
+  return sessionId;
+}
+
+// Read only the sum. A signed-in visitor's pending guest cart will merge on
+// the cart page, so include it here without writing cookies or moving items.
+export async function getCartQuantity(userId: string | null) {
+  const sessionId = await cartSessionId(false);
+  if (!sessionId && !userId) return 0;
+  const result = await prisma.cartItem.aggregate({
+    where: { cart: { OR: [
+      ...(userId ? [{ userId }] : []),
+      ...(sessionId ? [{ sessionId, userId: null }] : []),
+    ] } },
+    _sum: { quantity: true },
+  });
+  return result._sum.quantity ?? 0;
+}
+
+export async function getCartScope(createGuestSession = true) {
+  const sessionId = await cartSessionId(createGuestSession);
   const session = await getServerSession(authOptions);
   return { sessionId, userId: session?.user?.role === 'CUSTOMER' ? session.user.id : null };
 }

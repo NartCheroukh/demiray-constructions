@@ -10,6 +10,7 @@ import { signOut } from 'next-auth/react';
 import { supportedLocales } from '@/lib/i18n-core';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import LiquidGlass from '@/components/store/liquid-glass';
+import './cart-badge.css';
 import SmartSearch from '@/components/store/smart-search';
 
 function CategoryBranch({
@@ -67,11 +68,13 @@ function CategoryBranch({
 
 export default function HeaderNavigation({
   categories,
+  cartQuantity = 0,
   accountUser,
   brandName,
   brandSubtitle,
 }: {
   categories: CategoryNode[];
+  cartQuantity?: number;
   accountUser: { name: string | null; role: string } | null;
   brandName: string;
   brandSubtitle: string;
@@ -244,7 +247,13 @@ export default function HeaderNavigation({
               {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>
             <SmartSearch />
-            <Link className="header-icon" href="/sepet" aria-label="Alışveriş sepeti"><ShoppingCart size={15} strokeWidth={1.5} /></Link>
+            <Link className="header-icon header-cart" href="/sepet"
+              aria-label={cartQuantity > 0 ? `${translate('Alışveriş sepeti')}, ${cartQuantity} ${translate('adet')}` : translate('Alışveriş sepeti')}>
+              <ShoppingCart size={15} strokeWidth={1.5} aria-hidden="true" />
+              <span className="header-cart-count" data-no-translate aria-live="polite" aria-atomic="true" dir="ltr">
+                {cartQuantity > 0 ? cartQuantity : null}
+              </span>
+            </Link>
             <div className="language-switcher" ref={languageRef}>
               <button
                 ref={languageTriggerRef}

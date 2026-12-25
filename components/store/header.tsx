@@ -1,6 +1,7 @@
 import { buildCategoryTree, type CategoryNode } from '@/lib/categories';
 import { getActiveCategoryRecords } from '@/lib/categories-server';
 import HeaderNavigation from '@/components/store/header-navigation';
+import { getCartQuantity } from '@/lib/cart';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getSiteContactSettings } from '@/lib/site-settings';
@@ -9,10 +10,12 @@ import LocaleText from '@/components/store/locale-text';
 import { Headset, Mail, MapPin } from 'lucide-react';
 
 export default async function Header() {
-  const [categories, session, settings] = await Promise.all([
+  const sessionPromise = getServerSession(authOptions);
+  const [categories, session, settings, cartQuantity] = await Promise.all([
     getActiveCategoryRecords(),
-    getServerSession(authOptions),
+    sessionPromise,
     getSiteContactSettings({ useDefaultAddress: false }),
+    sessionPromise.then(current => getCartQuantity(current?.user?.role === 'CUSTOMER' ? current.user.id : null)),
   ]);
   const categoryTree = buildCategoryTree(categories);
 
@@ -79,6 +82,7 @@ export default async function Header() {
       </div>
       <HeaderNavigation
         categories={categoryTree}
+        cartQuantity={cartQuantity}
         accountUser={session?.user ? { name: session.user.name, role: session.user.role } : null}
         brandName={settings.brandName}
         brandSubtitle={settings.brandSubtitle}
