@@ -42,7 +42,7 @@ export function ProductVariantProvider({
   const selectedVariant = variants.find((variant) => variant.id === selectedVariantId);
 
   // Let Next track the current shoe URL through cart revalidation.
-  const shoe = selectedVariant?.sku?.startsWith('BM-') ?? false;
+  const shoe = selectedVariant?.sku?.startsWith('BM-') || selectedVariant?.sku?.startsWith('CG-170-') || false;
   useEffect(() => {
     const syncFromUrl = () => {
       const requestedId = new URLSearchParams(window.location.search).get('variant');

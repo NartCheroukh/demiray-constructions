@@ -2,7 +2,7 @@
 
 import { sizeRule } from '@/lib/workwear';
 import {shoeSku} from '@/lib/shoe-models';
-import ShoePicker from './shoe-picker';
+import ShoePicker, { ShoeNumbers } from './shoe-picker';
 import SizePicker from './size-picker';
 import type { ContactDefaults } from '@/lib/customer-defaults';
 
@@ -101,6 +101,10 @@ export default function ProductPurchase({
 
       {hasVariants && sku===shoeSku && variantType==='Model / Koruma sınıfı / Numara' && selectedVariant ? (
         <ShoePicker variants={variants} selected={selectedVariant} select={selectVariant} pending={pending}/>
+      ) : hasVariants && sku==='CG-170' && variantType==='Numara' && selectedVariant ? (
+        <div className="shoe-picker">
+          <ShoeNumbers variants={variants} selected={selectedVariant} select={selectVariant} pending={pending}/>
+        </div>
       ) : hasVariants && (
         <fieldset className="variant-selector">
           <legend>{translate(variantType)}</legend>

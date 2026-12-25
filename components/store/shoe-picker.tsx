@@ -8,12 +8,25 @@ import './shoe-picker.css';
 import {shoeChoice,shoeModel,shoeModels} from '@/lib/shoe-models';
 import ResilientImage from './resilient-image';
 
-export default function ShoePicker({variants,selected,select,pending}:{
+type ShoePickerProps = {
   variants:ProductVariantOption[];
   selected:ProductVariantOption;
   select:(id:string)=>void;
   pending:boolean;
-}) {
+};
+
+export function ShoeNumbers({variants,selected,select,pending}:ShoePickerProps) {
+  const {translate:t}=useSiteLocale();
+  return <fieldset>
+    <legend>{t('Numara')}</legend>
+    <div className="shoe-numbers">{variants.map(v=>
+      <button type="button" key={v.id} disabled={pending||v.stock<1||v.price===null} data-no-translate
+        aria-pressed={v.id===selected.id} onClick={()=>select(v.id)}>{v.name.split(' / ').at(-1)}</button>
+    )}</div>
+  </fieldset>;
+}
+
+export default function ShoePicker({variants,selected,select,pending}:ShoePickerProps) {
   const {translate:t}=useSiteLocale();
   const model=shoeModel(selected.sku);
   const [,grade,number]=selected.name.split(' / ');
@@ -49,13 +62,7 @@ export default function ShoePicker({variants,selected,select,pending}:{
         </button>;
       })}</div>
     </fieldset>
-    <fieldset>
-      <legend>{t('Numara')}</legend>
-      <div className="shoe-numbers">{numbers.map(v=>
-        <button type="button" key={v.id} disabled={pending||v.stock<1||v.price===null} data-no-translate
-          aria-pressed={v.id===selected.id} onClick={()=>select(v.id)}>{v.name.split(' / ')[2]}</button>
-      )}</div>
-    </fieldset>
+    <ShoeNumbers variants={numbers} selected={selected} select={select} pending={pending}/>
     <p>{t('Kutu adeti')} · 1 {t('çift')} &nbsp; | &nbsp; {t('Koli adeti')} · 10 {t('çift')}</p>
   </div>;
 }
