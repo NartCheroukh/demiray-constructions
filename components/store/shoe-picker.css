@@ -1,0 +1,16 @@
+.shoe-picker{display:grid;gap:16px;margin:16px 0;min-width:0}
+.shoe-picker fieldset{border:0;padding:0;margin:0;min-width:0}
+.shoe-picker legend{padding:0;margin-bottom:8px;font-size:15px;font-weight:650}
+.shoe-options,.shoe-numbers{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr))}
+.shoe-picker :is(button,a){display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #ffffff36;border-radius:10px;background:#ffffff05;color:#ebecef;font:inherit;font-weight:600;font-size:14px;text-decoration:none;cursor:pointer;min-height:42px;padding:8px}
+.shoe-picker :is(a[aria-current],button[aria-pressed=true]){background:#d5b67814;color:#f3d69c;border-color:#d5b678}
+.shoe-picker :is(a,button):hover{border-color:#e5c382}
+.shoe-picker :focus-visible{outline:2px solid #e5c382;outline-offset:2px}
+.shoe-options i{height:14px;width:14px;border-radius:50%;box-shadow:0 0 0 2px #ffffff24}
+.shoe-options button{flex-wrap:wrap;align-content:center;padding:12px 6px}
+.shoe-options small{flex-basis:100%;font-size:12px;font-weight:400}
+.shoe-options strong{color:#e5c382}
+.shoe-numbers{grid-template-columns:repeat(auto-fit,minmax(42px,1fr))}
+.shoe-numbers button[aria-pressed=true]{color:#12151b;background:#e5c382}
+.shoe-picker button:disabled{opacity:.4;cursor:default}
+.shoe-picker p{margin:0;font-size:13px;color:#ccd0d7}

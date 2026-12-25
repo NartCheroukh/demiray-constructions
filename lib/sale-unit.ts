@@ -1,5 +1,5 @@
 const aliases: Record<string, string> = {
-  AD: 'ADET', ADET: 'ADET',
+  ÇİFT: 'ÇİFT', AD: 'ADET', ADET: 'ADET',
   KG: 'KG', KILOGRAM: 'KG', KİLOGRAM: 'KG',
   TON: 'TON', T: 'TON',
   M: 'M', MT: 'M', METRE: 'M', 'M/T': 'M',
