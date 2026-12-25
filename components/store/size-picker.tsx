@@ -2,7 +2,7 @@
 
 import {useState,useTransition} from 'react';
 import {Minus,Plus,ShoppingCart} from 'lucide-react';
-import {coatColors,coatSizes,coatSku,sizeRule,validSizes,vestColors,vestGroups,vestModels,vestSku,vestUses} from '@/lib/workwear';
+import {colorSeries,sizeRule,validSizes,vestColors,vestGroups,vestModels,vestSku,vestUses} from '@/lib/workwear';
 import {saveSizes} from '@/app/sepet/actions';
 import {useSiteLocale} from './site-locale-provider';
 import LocalizedPrice from './localized-price';
@@ -17,8 +17,9 @@ type Props = {
 export default function SizePicker({sku,productId,price,stock,inventory,initial,replaceIds}:Props) {
   const {translate:t}=useSiteLocale();
   const {sizes,series}=sizeRule(sku)!;
-  const coat = sku===coatSku;
-  const [counts,setCounts]=useState(()=>initial ?? sizes.map((_,i)=>series && (!coat || i<coatSizes.length)?1:0));
+  const colored = colorSeries(sku);
+  const seriesSize = colored?.sizes.length ?? sizes.length;
+  const [counts,setCounts]=useState(()=>initial ?? sizes.map((_,i)=>series && i<seriesSize?1:0));
   const vest = sku===vestSku;
   const perGroup=vestGroups[0].sizes.length;
   const [active,setActive]=useState(()=>Math.max(0,Math.floor(counts.findIndex(n=>n>0)/perGroup)));
@@ -30,15 +31,15 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
   const total=counts.reduce((sum,n)=>sum+n,0);
   const limits=sizes.map(size=>inventory ? inventory.find(v=>v.name===size)?.stock ?? 0 : stock);
   const available=Math.min(1000,stock);
-  const seriesCount=total/(coat?coatSizes.length:sizes.length);
+  const seriesCount=total/seriesSize;
   const maxSeries=Math.min(Math.floor(available/sizes.length),...limits);
   const valid=validSizes(sku,counts) && total<=available && counts.every((n,i)=>n<=limits[i]);
   const unchanged=initial && initial.every((n,i)=>n===counts[i]);
 
   function update(index:number,n:number) {
     if (!Number.isSafeInteger(n) || n<0 || n>1000) return;
-    if (coat) {
-      setCounts(counts.map((old,i)=>i>=index && i<index+coatSizes.length ? n : old));
+    if (colored) {
+      setCounts(counts.map((old,i)=>i>=index && i<index+seriesSize ? n : old));
     } else setCounts(counts.map((old,i)=>series || i===index ? n : old));
     setMessage('');
   }
@@ -90,13 +91,13 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
     <fieldset>
       <legend>{t('Bedenler')}{vest && <small className="vest-current"> · {t(group.model.name)} / {t(group.color.name)}</small>}</legend>
       <p>{t(series ? 'Bir seride her bedenden 1 adet bulunur.' : 'Model, renk ve bedenleri karıştırabilirsiniz. Toplam en az 12 adet seçin.')}</p>
-      {coat ? <>
-        <div className="wear-tags">{coatSizes.map(size=><span key={size} data-no-translate>{size}</span>)}</div>
+      {colored ? <>
+        <div className="wear-tags">{colored.sizes.map(size=><span key={size} data-no-translate>{size}</span>)}</div>
         <div className="wear-row coat-legend"><strong>{t('Renk')}</strong><strong>{t('Seri sayısı')}</strong></div>
-        {coatColors.map((color,i)=>{
-          const first=i*coatSizes.length;
-          const capacity=Math.floor(available/coatSizes.length)-seriesCount+counts[first];
-          const max=Math.min(capacity,...limits.slice(first,first+coatSizes.length));
+        {colored.colors.map((color,i)=>{
+          const first=i*seriesSize;
+          const capacity=Math.floor(available/seriesSize)-seriesCount+counts[first];
+          const max=Math.min(capacity,...limits.slice(first,first+seriesSize));
           return <div className="wear-row coat-color" key={color.name}>
             <strong><span aria-hidden="true" style={{backgroundColor:color.swatch}}/>{t(color.name)}</strong>
             {counter(first,t(color.name)+' '+t('Seri sayısı'),0,Math.max(0,max))}
@@ -126,7 +127,7 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
       <span>{series && <>{seriesCount} {t('seri')} · </>}{total} {t('adet')}</span>
       <strong><LocalizedPrice value={Math.round(price*100)*total/100} currency="EUR"/></strong>
     </div>
-    {!valid && <p role="status">{coat && total===0 ? t('En az bir renk için bir seri seçin.') : !series && total<12 ? <>{t('Kalan miktar')} · {12-total} {t('adet')}</> : t('Stok ve miktarı kontrol edin.')}</p>}
+    {!valid && <p role="status">{colored && total===0 ? t('En az bir renk için bir seri seçin.') : !series && total<12 ? <>{t('Kalan miktar')} · {12-total} {t('adet')}</> : t('Stok ve miktarı kontrol edin.')}</p>}
     <button type="button" className="wear-submit" disabled={!valid || pending || unchanged} onClick={submit}>
       {!replaceIds && <ShoppingCart size={16}/>}{t(pending?'Ekleniyor...':replaceIds?'Güncelle':'Sepete Ekle')}
     </button>

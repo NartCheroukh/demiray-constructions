@@ -1,4 +1,4 @@
-import { sizeRule, sizeCounts, vestSku, coatSku } from '@/lib/workwear';
+import { sizeRule, sizeCounts, vestSku, colorSeries } from '@/lib/workwear';
 import SizePicker from '@/components/store/size-picker';
 import { estimateLineUnit, isEstimateLine } from '@/lib/estimate-cart';
 import { customerDefaults } from '@/lib/customer-defaults';
@@ -64,10 +64,10 @@ export default async function CartPage() {
                     </form>
                   </div>
                   {counts && price && <p data-no-translate>{amount} <LocaleText>adet</LocaleText> · <LocalizedPrice value={price.mul(amount).toNumber()} currency="EUR"/></p>}
-                  {!counts && <p className="cart-stock-warning">{item.product.sku === vestSku ? <LocaleText>Yelek için model, renk ve beden dağılımını yeniden seçin.</LocaleText> : item.product.sku === coatSku ? <LocaleText>Mont için rengi ve seri sayısını yeniden seçin.</LocaleText> : <LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText>}</p>}
+                  {!counts && <p className="cart-stock-warning">{item.product.sku === vestSku ? <LocaleText>Yelek için model, renk ve beden dağılımını yeniden seçin.</LocaleText> : colorSeries(item.product.sku) ? <LocaleText>Rengi ve seri sayısını yeniden seçin.</LocaleText> : <LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText>}</p>}
                   {counts && <p data-no-translate>{rule.sizes.flatMap((size,i)=>counts[i] ? [size+' × '+counts[i]] : []).join(' · ')}</p>}
                   {price && item.product.isActive ? <details open={!counts}>
-                    <summary className="wear-edit">{item.product.sku === vestSku ? <LocaleText>Model, renk ve bedenleri düzenle</LocaleText> : item.product.sku === coatSku ? <LocaleText>Renk ve seri sayısını düzenle</LocaleText> : <LocaleText>Beden ve miktarı düzenle</LocaleText>}</summary>
+                    <summary className="wear-edit">{item.product.sku === vestSku ? <LocaleText>Model, renk ve bedenleri düzenle</LocaleText> : colorSeries(item.product.sku) ? <LocaleText>Renk ve seri sayısını düzenle</LocaleText> : <LocaleText>Beden ve miktarı düzenle</LocaleText>}</summary>
                     <SizePicker productId={item.productId} sku={item.product.sku}
                     price={price.toNumber()} stock={item.product.stockQuantity} initial={counts ?? undefined}
                     replaceIds={ids}/></details> : <p><LocaleText>Siparişe uygun değil</LocaleText></p>}

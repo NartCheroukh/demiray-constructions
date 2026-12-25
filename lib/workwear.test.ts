@@ -30,7 +30,7 @@ test('series are complete, equally distributed and priced per piece',()=>{
   const trousers=make('CG-030',[2,2,2,2,2,2,2]);
   assert.equal(checkout(coat)?.total,248.7);
   assert.equal(checkout(trousers)?.total,338.52);
-  assert.deepEqual(checkout(trousers)?.items.map(i=>i.variantSnapshot),['32','34','36','38','40','42','44']);
+  assert.deepEqual(checkout(trousers)?.items.map(i=>i.variantSnapshot),['32','34','36','38','40','42','44'].map(size=>'Lacivert / '+size));
   assert.equal(checkout(make('CG-020',[6])),null);
   assert.equal(checkout(make('CG-030',[1,1,1,1,1,1])),null);
   assert.equal(cartQuote(make('CG-030',[2,1,1,1,1,1,1])),null);
@@ -98,4 +98,31 @@ test('coat color series are complete per color and preserve sizes, price and sto
     assert.equal(checkout(make('CG-020',mixed)),null);
     assert.equal(cartQuote(make('CG-020',mixed)),null);
   }
+});
+test('navy and grey trousers require one of each size per color and series',()=>{
+  const sku='CG-030';
+  const sizes=['32','34','36','38','40','42','44'];
+  const series=(navy:number,grey:number)=>[...sizes.map(()=>navy),...sizes.map(()=>grey)];
+  assert.deepEqual(sizeRule(sku)?.sizes,['Lacivert','Gri'].flatMap(color=>sizes.map(size=>color+' / '+size)));
+  for (const counts of [series(1,0),series(0,1)]) {
+    const cart=make(sku,counts);
+    const color=counts[0]?'Lacivert':'Gri';
+    const order=checkout(cart);
+    assert.equal(order?.total,169.26);
+    assert.deepEqual(order?.items.map(i=>i.variantSnapshot),sizes.map(size=>color+' / '+size));
+    assert.ok(cartQuote(cart)?.lines.every(line=>line.includes(color)));
+    cart.items[0].variant.name='32';
+    assert.equal(checkout(cart),null);
+  }
+  const both=checkout(make(sku,series(1,1)));
+  assert.equal(both?.items.length,14);
+  assert.equal(both?.total,338.52);
+  assert.equal(checkout(make(sku,series(1,2)))?.total,507.78);
+  const split=series(1,0);
+  split[0]=0; split[7]=1;
+  assert.equal(checkout(make(sku,split)),null);
+  assert.equal(cartQuote(make(sku,split)),null);
+  assert.equal(validSizes(sku,series(0,0)),false);
+  assert.equal(validSizes(sku,series(71,71)),true);
+  assert.equal(validSizes(sku,series(72,71)),false);
 });

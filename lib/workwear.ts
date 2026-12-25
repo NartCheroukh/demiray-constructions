@@ -29,11 +29,22 @@ export const coatColors=[{"name":"Yeşil","swatch":"#c4ed39","code":"YS"},{"name
 export const coatSizes=upper;
 export const coatOptions=coatColors.flatMap(color=>coatSizes.map(size=>color.name+' / '+size));
 
+export const trouserSku='CG-030';
+export const trouserSizes=['32','34','36','38','40','42','44'];
+export const trouserColors=[{"name":"Lacivert","swatch":"#263963","code":"LC"},{"name":"Gri","swatch":"#9798a3","code":"GR"}];
+const trouserOptions=trouserColors.flatMap(color=>trouserSizes.map(size=>color.name+' / '+size));
+
+export function colorSeries(sku:string) {
+  if (sku===coatSku) return {colors:coatColors,sizes:coatSizes};
+  if (sku===trouserSku) return {colors:trouserColors,sizes:trouserSizes};
+  return null;
+}
+
 export const workwear: Record<string, { sizes: string[]; series: boolean }> = {
   [vestSku]: { sizes: vestOptions, series: false },
   [coatSku]: { sizes: coatOptions, series: true },
   'CG-040': { sizes: upper, series: true },
-  'CG-030': { sizes: ['32','34','36','38','40','42','44'], series: true },
+  [trouserSku]: { sizes: trouserOptions, series: true },
 };
 
 export function sizeRule(sku: string) {
@@ -44,8 +55,9 @@ export function validSizes(sku: string, counts: number[]) {
   const rule = sizeRule(sku);
   if (!rule || counts.length !== rule.sizes.length || !counts.every(n => Number.isSafeInteger(n) && n >= 0)) return false;
   const sum = counts.reduce((a,b) => a+b,0);
-  if (sku===coatSku) {
-    return sum>0 && sum<=1000 && counts.every((n,i)=>n===counts[i-i%coatSizes.length]);
+  const perColor=colorSeries(sku)?.sizes.length;
+  if (perColor) {
+    return sum>0 && sum<=1000 && counts.every((n,i)=>n===counts[i-i%perColor]);
   }
   return sum <= 1000 && (rule.series ? counts[0] > 0 && counts.every(n => n === counts[0]) : sum >= 12);
 }
