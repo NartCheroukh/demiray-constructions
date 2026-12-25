@@ -1,5 +1,6 @@
 'use client';
 
+import {shoeGallery,shoeSku} from '@/lib/shoe-models';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSiteLocale } from '@/components/store/site-locale-provider';
 import ResilientImage from '@/components/store/resilient-image';
@@ -92,7 +93,9 @@ export function ProductGallery({
   const {translate} = useSiteLocale();
   const imageLabel = translate(productName) + (selectedVariant ? ' · ' + translate(selectedVariant.name) : '');
   const [activeImageUrl, setActiveImageUrl] = useState('');
-  const variantImages = selectedVariant?.imageUrl
+  const gallery=productSku===shoeSku && selectedVariant?.imageUrl
+    ? shoeGallery(images,selectedVariant.imageUrl) : [];
+  const variantImages = gallery.length ? gallery : selectedVariant?.imageUrl
     ? [{
       id: `variant-${selectedVariant.id}`,
       url: selectedVariant.imageUrl,

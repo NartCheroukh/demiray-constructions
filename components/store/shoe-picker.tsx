@@ -5,42 +5,46 @@ import LocalizedPrice from './localized-price';
 import type {ProductVariantOption} from './product-variant-experience';
 import './shoe-picker.css';
 
-const airColors=[
-  {name:'Mavi',slug:'max-flex-05-air-mavi',swatch:'#3275ad'},
-  {name:'Gri',slug:'max-flex-05-air-gri',swatch:'#84858a'},
-];
+import {shoeChoice,shoeModel,shoeModels} from '@/lib/shoe-models';
+import ResilientImage from './resilient-image';
 
-export default function ShoePicker({sku,variants,selected,select,pending}:{
-  sku:string;
+export default function ShoePicker({variants,selected,select,pending}:{
   variants:ProductVariantOption[];
   selected:ProductVariantOption;
   select:(id:string)=>void;
   pending:boolean;
 }) {
   const {translate:t}=useSiteLocale();
-  const [grade,number]=selected.name.split(' / ');
-  const grades=Array.from(new Set(variants.map(v=>v.name.split(' / ')[0])));
-  const numbers=variants.filter(v=>v.name.startsWith(grade+' / '));
-  const air=sku.startsWith('BM-MAX-FLEX-05-AIR-');
+  const model=shoeModel(selected.sku);
+  const [,grade,number]=selected.name.split(' / ');
+  const options=variants.filter(v=>shoeModel(v.sku)===model);
+  const grades=Array.from(new Set(options.map(v=>v.name.split(' / ')[1])));
+  const numbers=options.filter(v=>v.name.split(' / ')[1]===grade);
+  const air=model?.sku.startsWith('BM-MAX-FLEX-');
   return <div className="shoe-picker">
-    {air && <fieldset>
-      <legend>{t('Renk')}</legend>
-      <div className="shoe-options">{airColors.map(color=>
-        <a key={color.slug} href={'/urun/baymax-'+color.slug}
-          aria-current={sku==='BM-'+color.slug.toUpperCase()?'page':undefined}>
-          <i style={{backgroundColor:color.swatch}}/>{t(color.name)}
-        </a>)}</div>
-    </fieldset>}
+    <fieldset>
+      <legend>{t('Model')}</legend>
+      <div className="shoe-models">{shoeModels.map(choice=>{
+        const target=shoeChoice(variants,choice.sku,number,grade);
+        if(!target) return null;
+        return <button type="button" key={choice.sku} aria-pressed={model===choice}
+          disabled={pending} onClick={()=>select(target.id)}>
+          <ResilientImage src={target.imageUrl??choice.image} fallbackSrc="/product-image-placeholder-dark.svg"
+            alt="" width={84} height={62} />
+          <span data-no-translate>{choice.name}</span>
+          {target.price!==null && <strong><LocalizedPrice value={target.price} currency="EUR"/></strong>}
+        </button>;
+      })}</div>
+    </fieldset>
     <fieldset>
       <legend>{t('Koruma sınıfı')}</legend>
       <div className="shoe-options">{grades.map(code=>{
-        const matching=variants.filter(v=>v.name.startsWith(code+' / '));
-        const option=matching.find(v=>v.name===code+' / '+number)??matching[0];
+        const matching=options.filter(v=>v.name.split(' / ')[1]===code);
+        const option=matching.find(v=>v.name.endsWith(' / '+code+' / '+number))??matching[0];
         const detail=air?'Kompozit Burun':code==='S1P'||code==='S3'?'Çelik Burun + Çelik Ara Taban':'Çelik Burun';
         return <button type="button" key={code} aria-pressed={grade===code} disabled={pending}
           onClick={()=>select(option.id)}>
           <span data-no-translate>{code}</span>
-          {option.price!==null && <strong><LocalizedPrice value={option.price} currency="EUR"/></strong>}
           <small>{t(detail)}</small>
         </button>;
       })}</div>
@@ -49,7 +53,7 @@ export default function ShoePicker({sku,variants,selected,select,pending}:{
       <legend>{t('Numara')}</legend>
       <div className="shoe-numbers">{numbers.map(v=>
         <button type="button" key={v.id} disabled={pending||v.stock<1||v.price===null} data-no-translate
-          aria-pressed={v.id===selected.id} onClick={()=>select(v.id)}>{v.name.split(' / ')[1]}</button>
+          aria-pressed={v.id===selected.id} onClick={()=>select(v.id)}>{v.name.split(' / ')[2]}</button>
       )}</div>
     </fieldset>
     <p>{t('Kutu adeti')} · 1 {t('çift')} &nbsp; | &nbsp; {t('Koli adeti')} · 10 {t('çift')}</p>

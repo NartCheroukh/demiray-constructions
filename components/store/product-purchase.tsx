@@ -1,6 +1,7 @@
 'use client';
 
 import { sizeRule } from '@/lib/workwear';
+import {shoeSku} from '@/lib/shoe-models';
 import ShoePicker from './shoe-picker';
 import SizePicker from './size-picker';
 import type { ContactDefaults } from '@/lib/customer-defaults';
@@ -98,8 +99,8 @@ export default function ProductPurchase({
         <span className="detail-stock-indicator" aria-hidden="true" /> {translate(availableStock > 0 ? 'Stokta' : 'Tükendi')}
       </p>}
 
-      {hasVariants && sku.startsWith('BM-') && variantType==='Koruma sınıfı / Numara' && selectedVariant ? (
-        <ShoePicker sku={sku} variants={variants} selected={selectedVariant} select={selectVariant} pending={pending}/>
+      {hasVariants && sku===shoeSku && variantType==='Model / Koruma sınıfı / Numara' && selectedVariant ? (
+        <ShoePicker variants={variants} selected={selectedVariant} select={selectVariant} pending={pending}/>
       ) : hasVariants && (
         <fieldset className="variant-selector">
           <legend>{translate(variantType)}</legend>

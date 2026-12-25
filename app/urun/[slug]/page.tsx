@@ -4,7 +4,8 @@ import { structuredData } from '@/lib/storefront-navigation';
 import { customerDefaults } from '@/lib/customer-defaults';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { notFound } from 'next/navigation';
+import {shoeModels,shoeSku} from '@/lib/shoe-models';
+import { notFound,redirect } from 'next/navigation';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
 import ProductPurchase from '@/components/store/product-purchase';
@@ -59,6 +60,16 @@ export default async function ProductPage(
   });
 
   if (!product) {
+    const oldModel=shoeModels.find(m=>m.slug===decodeSlugSegment(params.slug));
+    if (oldModel) {
+      const parent=await prisma.product.findFirst({
+        where:{sku:shoeSku,isActive:true},
+        select:{slug:true,variants:{where:{isActive:true,sku:{startsWith:oldModel.sku+'-'}},orderBy:{sortOrder:'asc'},select:{id:true}}},
+      });
+      const requested=Array.isArray(searchParams?.variant)?searchParams.variant[0]:searchParams?.variant;
+      const chosen=parent?.variants.find(v=>v.id===requested)??parent?.variants[0];
+      if(parent && chosen) redirect(getProductHref(parent.slug)+'?variant='+encodeURIComponent(chosen.id));
+    }
     notFound();
   }
 

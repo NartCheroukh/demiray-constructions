@@ -85,7 +85,7 @@ export default async function CartPage() {
               return (
                 <article className="customer-cart-item" key={item.id}>
                   <Link className="customer-cart-image" href={detailHref}>
-                    <ResilientImage src={image?.url ?? '/product-image-placeholder-dark.svg'} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={item.product.name} fill sizes="96px" />
+                    <ResilientImage src={(item.product.sku==='CG-050' ? item.variant?.imageUrl : null) ?? image?.url ?? '/product-image-placeholder-dark.svg'} fallbackSrc="/product-image-placeholder-dark.svg" showFailure alt={item.product.name} fill sizes="96px" />
                   </Link>
                   <div className="customer-cart-product">
                     <Link href={detailHref}><strong><LocaleText productName>{item.product.name}</LocaleText></strong></Link>
