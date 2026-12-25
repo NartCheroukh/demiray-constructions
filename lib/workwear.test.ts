@@ -64,16 +64,30 @@ test('all 24 vest configurations share the price and minimum, preserve identifie
   one.items[0].variant.stock=11;
   assert.equal(checkout(one),null);
 });
-test('chemical coveralls sell in complete six-size series only',()=>{
-  const series = make('CG-040',[1,1,1,1,1,1]);
-  const order = checkout(series);
-  assert.equal(order?.total,186.54);
-  assert.deepEqual(order?.items.map(item=>item.variantSnapshot),['S','M','L','XL','XXL','XXXL']);
-  assert.equal(checkout(make('CG-040',[2,2,2,2,2,2]))?.total,373.08);
-  assert.equal(checkout(make('CG-040',[6])),null);
-  assert.equal(cartQuote(make('CG-040',[1,1,1,1,1,2])),null);
-  assert.equal(checkout(make('CG-040',[1,1,1,1,1])),null);
-  assert.equal(checkout(make('CG-040',[167,167,167,167,167,167])),null);
+test('coveralls require a full S–XXXL series for each selected color',()=>{
+  const sku='CG-040';
+  const sizes=['S','M','L','XL','XXL','XXXL'];
+  const series=(yellow:number,orange:number)=>[...sizes.map(()=>yellow),...sizes.map(()=>orange)];
+  assert.deepEqual(sizeRule(sku)?.sizes,['Sarı','Turuncu'].flatMap(color=>sizes.map(size=>color+' / '+size)));
+  for (const counts of [series(1,0),series(0,1)]) {
+    const color=counts[0]?'Sarı':'Turuncu';
+    const cart=make(sku,counts);
+    const order=checkout(cart);
+    assert.equal(order?.total,186.54);
+    assert.ok(order?.items.every(item=>item.price===31.09));
+    assert.deepEqual(order?.items.map(item=>item.variantSnapshot),sizes.map(size=>color+' / '+size));
+    assert.ok(cartQuote(cart)?.lines.every(line=>line.includes(color)));
+    cart.items[0].variant.name='S';
+    assert.equal(checkout(cart),null);
+  }
+  assert.equal(checkout(make(sku,series(1,1)))?.total,373.08);
+  assert.equal(checkout(make(sku,series(1,2)))?.total,559.62);
+  assert.equal(validSizes(sku,series(0,0)),false);
+  assert.equal(validSizes(sku,series(83,83)),true);
+  for(const counts of [[6],[1,1,1,1,1],[1,1,1,1,1,2],[1,1,1,0,0,0,0,0,0,1,1,1],series(83,84)]) {
+    assert.equal(checkout(make(sku,counts)),null);
+    assert.equal(cartQuote(make(sku,counts)),null);
+  }
 });
 test('coat color series are complete per color and preserve sizes, price and stock',()=>{
   const colors = coatColors.length;

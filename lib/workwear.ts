@@ -34,7 +34,12 @@ export const trouserSizes=['32','34','36','38','40','42','44'];
 export const trouserColors=[{"name":"Lacivert","swatch":"#263963","code":"LC"},{"name":"Gri","swatch":"#9798a3","code":"GR"}];
 const trouserOptions=trouserColors.flatMap(color=>trouserSizes.map(size=>color.name+' / '+size));
 
+export const coverallSku='CG-040';
+export const coverallColors=[{"name":"Sarı","swatch":"#ffda26","code":"SR"},{"name":"Turuncu","swatch":"#ff762c","code":"TR"}];
+const coverallOptions=coverallColors.flatMap(color=>upper.map(size=>color.name+' / '+size));
+
 export function colorSeries(sku:string) {
+  if (sku===coverallSku) return {colors:coverallColors,sizes:upper};
   if (sku===coatSku) return {colors:coatColors,sizes:coatSizes};
   if (sku===trouserSku) return {colors:trouserColors,sizes:trouserSizes};
   return null;
@@ -43,7 +48,7 @@ export function colorSeries(sku:string) {
 export const workwear: Record<string, { sizes: string[]; series: boolean }> = {
   [vestSku]: { sizes: vestOptions, series: false },
   [coatSku]: { sizes: coatOptions, series: true },
-  'CG-040': { sizes: upper, series: true },
+  [coverallSku]: { sizes: coverallOptions, series: true },
   [trouserSku]: { sizes: trouserOptions, series: true },
 };
 

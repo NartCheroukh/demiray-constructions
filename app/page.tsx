@@ -9,7 +9,7 @@ import { getActiveCategoryRecords } from '@/lib/categories-server';
 import DeliveryLoadingScene from '@/components/delivery-loading-scene';
 import CountryOutline from '@/components/store/country-outline';
 import { orderUnorderedLast } from '@/lib/product-order';
-import { getSiteContactSettings } from '@/lib/site-settings';
+import { getIstanbulOffice, getSiteContactSettings } from '@/lib/site-settings';
 import { getPhoneHref, getWhatsAppHref, sortPhoneContactsByRegion } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
 import FilmHero from '@/components/store/film-hero';
@@ -319,15 +319,17 @@ export default async function HomePage() {
               </article>
             ))}
             {contactSettings.offices.map((office, index) => {
-              // Legacy office settings only contain a city. Use the existing Istanbul map pin.
-              const istanbulHQ = office.name.toLocaleLowerCase('tr-TR').includes('merkez ofis')
-                && /^istanbul(?:\s*[,/]\s*türkiye)?$/.test(office.address.trim().toLocaleLowerCase('tr-TR'));
-              const directionsUrl = directionsLink(istanbulHQ ? '41.0321412,28.9421947' : office.address, office.mapUrl);
+              const location = getIstanbulOffice(office);
+              const directionsUrl = location
+                ? directionsLink(location.coordinates, '')
+                : directionsLink(office.address, office.mapUrl);
               return (
                 <article className="contact-card" key={`office-${index}`}>
                   <MapPin className="contact-card-icon" size={18} strokeWidth={1.5} aria-hidden="true" />
                   <span className="contact-card-label"><LocaleText>{office.name || 'Adres'}</LocaleText></span>
-                  <span className="contact-card-value">{office.address}</span>
+                  {location
+                    ? <a className="contact-card-value" href={location.mapUrl} target="_blank" rel="noopener noreferrer" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{location.address}</a>
+                    : <span className="contact-card-value">{office.address}</span>}
                   {directionsUrl && <a className="contact-directions" href={directionsUrl} target="_blank" rel="noopener"><LocaleText>Yol tarifi</LocaleText> <ArrowRight size={12} /></a>}
                 </article>
               );

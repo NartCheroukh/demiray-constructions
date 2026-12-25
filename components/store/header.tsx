@@ -4,7 +4,7 @@ import HeaderNavigation from '@/components/store/header-navigation';
 import { getCartQuantity } from '@/lib/cart';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { getSiteContactSettings } from '@/lib/site-settings';
+import { getIstanbulOffice, getSiteContactSettings } from '@/lib/site-settings';
 import { getPhoneHref } from '@/lib/contact-links';
 import LocaleText from '@/components/store/locale-text';
 import { Headset, Mail, MapPin } from 'lucide-react';
@@ -67,6 +67,7 @@ export default async function Header() {
     ?? settings.phoneContacts.find((contact) => contact.phone.trim());
   const email = settings.emails.find((value) => value.trim());
   const office = settings.offices.find((value) => value.address.trim());
+  const location = office && getIstanbulOffice(office);
 
   return (
     <>
@@ -76,7 +77,9 @@ export default async function Header() {
           <div className="top-strip-contacts">
             {phone && <a href={getPhoneHref(phone)}><Headset size={13} aria-hidden="true" /><bdi>{phone.phone}</bdi></a>}
             {email && <a className="top-strip-email" href={`mailto:${email}`}><Mail size={13} aria-hidden="true" /><bdi>{email}</bdi></a>}
-            {office && <span className="top-strip-office" title={office.address}><MapPin size={13} aria-hidden="true" /><span>{office.address}</span></span>}
+            {office && (location
+              ? <a className="top-strip-office" href={location.mapUrl} target="_blank" rel="noopener noreferrer" title={location.address}><MapPin size={13} aria-hidden="true" /><span>{office.address}</span></a>
+              : <span className="top-strip-office" title={office.address}><MapPin size={13} aria-hidden="true" /><span>{office.address}</span></span>)}
           </div>
         </div>
       </div>

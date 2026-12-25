@@ -8,6 +8,18 @@ export type Office = {
   mapUrl: string;
 };
 
+const istanbulOffice = {
+  address: 'Ayvansaray, Sultan Çeşmesi Cd. No:23, 34087 Fatih/İstanbul',
+  coordinates: '41.0321412,28.9421947',
+  mapUrl: 'https://www.google.com/maps/place/Ayvansaray,+Sultan+%C3%87e%C5%9Fmesi+Cd.+No:23,+34087+Fatih%2F%C4%B0stanbul/@41.0321412,28.9421947,718m/data=!3m1!1e3!4m15!1m8!3m7!1s0x14caba1ab327e501:0x281b9ea2c8bad096!2sAyvansaray,+Sultan+%C3%87e%C5%9Fmesi+Cd.+No:23,+34087+Fatih%2F%C4%B0stanbul!3b1!8m2!3d41.0321412!4d28.9421947!16s%2Fg%2F11vkc896wq!3m5!1s0x14caba1ab327e501:0x281b9ea2c8bad096!8m2!3d41.0321412!4d28.9421947!16s%2Fg%2F11vkc896wq',
+};
+
+export function getIstanbulOffice(office: Office) {
+  const city = office.address.trim().toLocaleLowerCase('tr-TR');
+  return office.name.toLocaleLowerCase('tr-TR').includes('merkez ofis')
+    && /^istanbul(?:\s*[,/]\s*türkiye)?$/.test(city) ? istanbulOffice : null;
+}
+
 export type PhoneContact = {
   label: string;
   phone: string;
