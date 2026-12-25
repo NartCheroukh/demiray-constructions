@@ -27,6 +27,7 @@ export const vestDescription = vestModels.map(m=>m.name+' — '+m.description+' 
 export const workwear: Record<string, { sizes: string[]; series: boolean }> = {
   [vestSku]: { sizes: vestOptions, series: false },
   'CG-020': { sizes: upper, series: true },
+  'CG-040': { sizes: upper, series: true },
   'CG-030': { sizes: ['32','34','36','38','40','42','44'], series: true },
 };
 

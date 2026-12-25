@@ -7,7 +7,7 @@ import {checkout} from './checkout';
 function make(sku:string,counts:number[]) {
   const sizes=sizeRule(sku)!.sizes;
   const product={id:sku,name:sku,sku,unit:'adet',stockUnit:null,isActive:true,stockQuantity:1000,vatRate:20,
-    _count:{variants:sizes.length},currencyCode:'EUR',pricingMode:'FIXED',regularPrice:sku==='CG-010'?3.45:sku==='CG-020'?41.45:24.18};
+    _count:{variants:sizes.length},currencyCode:'EUR',pricingMode:'FIXED',regularPrice:sku==='CG-040'?31.09:sku==='CG-010'?3.45:sku==='CG-020'?41.45:24.18};
   return {id:'cart',items:counts.flatMap((quantity,i)=>quantity?[{id:sku+i,product,quantity,unitSnapshot:'adet',variantId:sku+i,
     variant:{productId:sku,id:sku+i,sku:sku+'-'+sizes[i],name:sizes[i],stock:1000,isActive:true,price:99}}]:[])};
 }
@@ -63,4 +63,15 @@ test('all 24 vest configurations share the price and minimum, preserve identifie
   const one=make('CG-010',[12]);
   one.items[0].variant.stock=11;
   assert.equal(checkout(one),null);
+});
+test('chemical coveralls sell in complete six-size series only',()=>{
+  const series = make('CG-040',[1,1,1,1,1,1]);
+  const order = checkout(series);
+  assert.equal(order?.total,186.54);
+  assert.deepEqual(order?.items.map(item=>item.variantSnapshot),['S','M','L','XL','XXL','XXXL']);
+  assert.equal(checkout(make('CG-040',[2,2,2,2,2,2]))?.total,373.08);
+  assert.equal(checkout(make('CG-040',[6])),null);
+  assert.equal(cartQuote(make('CG-040',[1,1,1,1,1,2])),null);
+  assert.equal(checkout(make('CG-040',[1,1,1,1,1])),null);
+  assert.equal(checkout(make('CG-040',[167,167,167,167,167,167])),null);
 });
