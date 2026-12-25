@@ -1,5 +1,5 @@
 [build]
-  command = "npx prisma generate && npm run build && node scripts/coverall-sizes-20261225.mjs"
+  command = "npx prisma generate && npm run build"
   publish = ".next"
 
 [build.environment]
