@@ -40,9 +40,20 @@ export async function GET(_request: Request, props: { params: Promise<{ key: str
     return NextResponse.json({ error: 'Stored media is invalid.' }, { status: 502 });
   }
 
-  return new NextResponse(new Uint8Array(result.bytes), {
+  let bytes = result.bytes;
+  if (new URL(_request.url).searchParams.get('view') === 'card') {
+    try {
+      const { default: sharp } = await import('sharp');
+      const thumb = await sharp(bytes).resize({ width: 480, height: 480, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 80, effort: 2 }).toBuffer();
+      if (thumb.length < bytes.length) bytes = thumb;
+    } catch { /* The validated original remains available. */ }
+  }
+  return new NextResponse(new Uint8Array(bytes), {
     headers: {
       'Content-Type': 'image/webp',
+      'Netlify-CDN-Cache-Control': 'public, s-maxage=31536000, durable',
+      'Netlify-Vary': 'query=view',
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
   });

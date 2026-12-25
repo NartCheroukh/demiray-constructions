@@ -1,3 +1,4 @@
+import { sizeRule } from '@/lib/workwear';
 import { getProductHref } from '@/lib/product-links';
 import { structuredData } from '@/lib/storefront-navigation';
 import { customerDefaults } from '@/lib/customer-defaults';
@@ -153,7 +154,7 @@ export default async function ProductPage(
         <span>/</span><strong><LocaleText productName>{product.name}</LocaleText></strong>
       </div>
 
-      <ProductVariantProvider variants={variants} initialVariantId={initialVariantId}>
+      <ProductVariantProvider variants={sizeRule(product.sku) ? [] : variants} initialVariantId={initialVariantId}>
         <div className="product-detail-grid">
           <ProductGallery
             productName={product.name}

@@ -1,3 +1,5 @@
+import { sizeRule, sizeCounts } from '@/lib/workwear';
+import SizePicker from '@/components/store/size-picker';
 import { estimateLineUnit, isEstimateLine } from '@/lib/estimate-cart';
 import { customerDefaults } from '@/lib/customer-defaults';
 import { checkout } from '@/lib/checkout';
@@ -44,6 +46,29 @@ export default async function CartPage() {
         <div className="customer-cart-layout">
           <section className="customer-cart-items" aria-label="Sepet ürünleri">
             {items.map((item) => {
+              const rule = sizeRule(item.product.sku);
+              if (rule) {
+                const group = items.filter(row => row.productId === item.productId);
+                if (group[0].id !== item.id) return null;
+                const counts = sizeCounts(item.product.sku,group);
+                const price = getEurSalePrice(item.product);
+                const ids = group.map(row=>row.id);
+                const amount = group.reduce((sum,row)=>sum+row.quantity,0);
+                return <article className="wear-cart" key={ids.join(':')}>
+                  <div className="wear-cart-title">
+                    <Link href={getProductHref(item.product.slug)}><strong><LocaleText productName>{item.product.name}</LocaleText></strong></Link>
+                    <form action={removeCartItem}>
+                      <input type="hidden" name="id" value={item.id}/>
+                      <button className="customer-cart-remove" type="submit" aria-label="Sepetten kaldır"><Trash2 size={16}/></button>
+                    </form>
+                  </div>
+                  {counts && price && <p data-no-translate>{amount} <LocaleText>adet</LocaleText> · <LocalizedPrice value={price.mul(amount).toNumber()} currency="EUR"/></p>}
+                  {!counts && <p className="cart-stock-warning"><LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText></p>}
+                  {price && item.product.isActive ? <SizePicker productId={item.productId} sku={item.product.sku}
+                    price={price.toNumber()} stock={item.product.stockQuantity} initial={counts ?? undefined}
+                    replaceIds={ids}/> : <p><LocaleText>Siparişe uygun değil</LocaleText></p>}
+                </article>;
+              }
               const requestedUnit = estimateLineUnit(item);
               const detailHref = getProductHref(item.product.slug) + (item.variantId ? '?variant=' + encodeURIComponent(item.variantId) : '');
               const unitPrice = getEurSalePrice(item.product, item.variant);

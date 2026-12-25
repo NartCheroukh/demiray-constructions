@@ -1,3 +1,4 @@
+import { validWorkwearCart } from './workwear';
 import { estimateLineUnit, isEstimateLine, type EstimateFields } from './estimate-cart';
 import { createHash } from 'node:crypto';
 import { cartUnitMatches, isStockUnitCompatible } from './sale-unit';
@@ -10,7 +11,7 @@ type Line = {
 };
 
 export function cartQuote(cart: { id: string; items: Line[] } | null) {
-  if (!cart?.items.length) return null;
+  if (!cart?.items.length || !validWorkwearCart(cart.items)) return null;
   const lines: string[] = [];
   for (const item of cart.items) {
     const { product, variant, variantId, quantity, unitSnapshot } = item;

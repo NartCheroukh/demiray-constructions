@@ -91,7 +91,7 @@ export default function ProductCard({ product, priority = false, electricToolCat
       <Link className="product-card-media" href={productHref}>
         <span className="product-card-label" data-no-translate>{product.sku}</span>
         <ResilientImage
-          src={image?.url ?? '/product-image-placeholder-dark.svg'}
+          src={image?.url?.startsWith('/api/media/') && !image.url.includes('?') ? image.url + '?view=card' : image?.url ?? '/product-image-placeholder-dark.svg'}
           fallbackSrc="/product-image-placeholder-dark.svg"
           showFailure
           alt={product.name}

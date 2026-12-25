@@ -2,6 +2,7 @@
 
 import { createHash } from 'node:crypto';
 import { getCartForCurrentVisitor } from '@/lib/cart';
+import { sizeRule } from '@/lib/workwear';
 import { cartQuote } from '@/lib/cart-quote';
 import { getServerSession } from 'next-auth';
 import { validPhone, validName } from '@/lib/store-input';
@@ -47,6 +48,7 @@ export async function requestProductQuote(formData: FormData) {
     select: { id: true, unit: true, sku: true, _count: { select: { variants: { where: { isActive: true } } } } },
   });
   if (!product) return { error: 'Ürün bulunamadı.' };
+  if (sizeRule(product.sku)) return { error: 'Bedenleri seçip sepet üzerinden teklif isteyin.' };
   const cableOption = validateCableQuoteSelection(product.sku, parsed.data.cableOptionCode, parsed.data.variantId);
   if (cableOption === undefined) return { error: 'Ürün seçeneği bulunamadı.' };
   const variant = parsed.data.variantId ? await prisma.productVariant.findFirst({

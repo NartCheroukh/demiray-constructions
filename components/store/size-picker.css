@@ -1,0 +1,24 @@
+.wear-cart{padding:20px;border-radius:16px;border:1px solid #ffffff21;background:#191d24;min-width:0}
+.wear-cart-title,.wear-price,.wear-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wear-cart-title button{position:static}
+.wear{display:grid;gap:16px;margin:14px 0;color:#f5f4ef;font-size:14px;min-width:0;container-type:inline-size}
+.wear-price strong,.wear-row>strong:last-child,.wear a{font-weight:700;color:#e5c382;font-size:18px}
+.wear fieldset{min-width:0;border:0;padding:0;margin:0}
+.wear legend{font-weight:650;padding:0;font-size:16px}
+.wear p,.wear-cart>p{font-size:13px;line-height:1.5;margin:5px 0 10px;color:#ccd0d7}
+.wear-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px}
+.wear-sizes strong{display:block;margin-bottom:5px;text-align:center;font-size:13px}
+.wear-step{display:grid;grid-template-columns:1fr minmax(38px,1.2fr) 1fr;align-items:center;background:#0e1116;border:1px solid #ffffff32;border-radius:10px;overflow:hidden}
+.wear-row .wear-step{width:144px}
+.wear-step button,.wear-step input{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:40px;background:transparent;color:inherit;padding:0;border:0;border-radius:0;text-align:center;font-size:16px;appearance:textfield}
+.wear-step input::-webkit-inner-spin-button,.wear-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.wear button{cursor:pointer}
+.wear button:disabled{opacity:.45;cursor:default}
+.wear-step button:hover:enabled{background:#d5b57025}
+.wear :focus-visible{outline:2px solid #e3c488;outline-offset:-2px}
+.wear-tags{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 18px}
+.wear-tags span{border:1px solid #d3b26f50;background:#d3b26f0f;color:#eed098;font-weight:650;padding:7px 12px;border-radius:8px}
+.wear-submit{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:24px;background:var(--gold,#d1b477);color:#101215;padding:14px;font-weight:700;border:0}
+.wear p[role=status]{margin:0;color:#e4cb98}
+@container (max-width:365px){.wear-sizes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:225px){.wear-sizes{grid-template-columns:1fr}}

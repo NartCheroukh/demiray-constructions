@@ -1,96 +1,54 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pause, Play, X } from 'lucide-react';
-import { useSiteLocale } from '@/components/store/site-locale-provider';
+import { useEffect, useRef, type ReactNode } from 'react';
 import './film-hero.css';
 
-export default function FilmHero({children}: {children: ReactNode}) {
-  const { translate } = useSiteLocale();
-  const clip = useRef<HTMLVideoElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const film = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [showFilm, setShowFilm] = useState(false);
-  const paused = useRef(false);
-  const visible = useRef(true);
-  const ring = useRef<SVGCircleElement>(null);
-  const finished = useRef(false);
+const seenKey = 'demiray:exterior:v1';
+let playedHere = false;
 
+export default function FilmHero({children}: {children: ReactNode}) {
+  const clip = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = clip.current!;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    paused.current = motion.matches || !!(navigator as Navigator & {connection?: {saveData?: boolean}}).connection?.saveData;
-    function sync() {
-      if (finished.current || video.ended || paused.current || !visible.current || document.hidden || dialog.current?.open) video.pause();
-      else void video.play().catch(() => setPlaying(false));
+    const connection = (navigator as Navigator & { connection?: {saveData?:boolean} }).connection;
+    function seen() {
+      try { return playedHere || localStorage.getItem(seenKey) === '1'; }
+      catch { return playedHere; }
     }
-    function preference() { paused.current = motion.matches; sync(); }
-    const observer = new IntersectionObserver(([entry]) => { visible.current = entry.isIntersecting; sync(); });
-    observer.observe(video);
+    if (seen() || motion.matches || connection?.saveData) return;
+    let visible = false;
+    let started = false;
+    function remember() {
+      started = true;
+      playedHere = true;
+      try { localStorage.setItem(seenKey, '1'); } catch { /* Private browsing */ }
+    }
+    function sync() {
+      if (video.ended || (!started && seen()) || document.hidden || !visible || motion.matches) video.pause();
+      else void video.play().catch(() => { /* Keep the final-frame poster. */ });
+    }
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+    video.addEventListener('playing', remember);
     document.addEventListener('visibilitychange', sync);
-    motion.addEventListener('change', preference);
+    motion.addEventListener('change', sync);
+    observer.observe(video);
     return () => {
       observer.disconnect();
+      video.removeEventListener('playing', remember);
       document.removeEventListener('visibilitychange', sync);
-      motion.removeEventListener('change', preference);
+      motion.removeEventListener('change', sync);
+      video.pause();
     };
   }, []);
-
-  function toggle() {
-    const video = clip.current!;
-    if (finished.current || video.ended) {
-      video.currentTime = 0;
-      finished.current = false;
-      paused.current = false;
-    } else paused.current = !video.paused;
-    if (paused.current) video.pause();
-    else void video.play().catch(() => setPlaying(false));
-  }
-
-  function openFilm() {
-    clip.current?.pause();
-    dialog.current?.showModal();
-    setShowFilm(true);
-  }
-
-  function closeFilm() {
-    film.current?.pause();
-    setShowFilm(false);
-    if (!finished.current && !clip.current?.ended && !paused.current && visible.current && !document.hidden) void clip.current?.play().catch(() => setPlaying(false));
-  }
-
   return <section className="hero-section film-hero">
     <div className="film-stage">
       <video ref={clip} muted playsInline preload="none" poster="/media/poster.webp"
-        aria-hidden="true" disablePictureInPicture
-        onEnded={() => { finished.current = true; setPlaying(false); }}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-        onTimeUpdate={({currentTarget:v}) => {
-          if (ring.current && v.duration) ring.current.style.strokeDashoffset = String(100 - 100*v.currentTime/v.duration);
-        }}>
+        aria-hidden="true" disablePictureInPicture disableRemotePlayback>
         <source media="(max-width: 760px)" src="/media/mobile.mp4" type="video/mp4"/>
         <source src="/media/hero.mp4" type="video/mp4"/>
       </video>
-      <div className="film-controls">
-        <button className="film-watch" type="button" onClick={openFilm} aria-haspopup="dialog">
-          <Play aria-hidden="true" size={15} fill="currentColor" strokeWidth={1.5}/>
-          {translate('Tanıtım Filmini İzle')} <span dir="ltr" data-no-translate>00:43</span>
-        </button>
-        <button className="film-toggle" type="button" onClick={toggle}
-          aria-label={translate(playing?'Videoyu duraklat':'Videoyu oynat')}>
-          <svg className="film-progress" viewBox="0 0 44 44" aria-hidden="true">
-            <circle ref={ring} pathLength="100" cx="22" cy="22" r="21" strokeDasharray="100" strokeDashoffset="100" fill="none"/>
-          </svg>
-          {playing ? <Pause aria-hidden="true" size={15} fill="currentColor"/> : <Play aria-hidden="true" size={15} fill="currentColor"/>}
-        </button>
-      </div>
     </div>
     <div className="container-shell hero-grid">{children}</div>
-    <dialog className="film-dialog" ref={dialog} onClose={closeFilm} aria-label={translate('Demiray tanıtım filmi')}
-      onClick={e => { if(e.target === dialog.current) dialog.current?.close(); }}>
-      <button type="button" aria-label={translate('Kapat')} onClick={()=> dialog.current?.close()}><X size={21}/></button>
-      {showFilm && <video ref={film} src="/media/film.mp4" autoPlay controls playsInline muted poster="/media/poster.webp" aria-label={translate('Demiray tanıtım filmi')}/>}
-    </dialog>
   </section>;
 }

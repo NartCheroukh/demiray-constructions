@@ -1,5 +1,7 @@
 'use client';
 
+import { sizeRule } from '@/lib/workwear';
+import SizePicker from './size-picker';
 import type { ContactDefaults } from '@/lib/customer-defaults';
 
 import { isDescriptiveName } from '@/lib/translation-lookup';
@@ -70,6 +72,12 @@ export default function ProductPurchase({
 
   if (isDevelopmentSample) {
     return <p className="development-product-notice">{translate('Geliştirme örneği. Resmi fiyat ve stok bilgisi henüz girilmedi.')}</p>;
+  }
+
+  if (sizeRule(sku)) {
+    if (!price || !canOrderUnit) return <p>{translate('Fiyat ve stok talebiniz üzerine teyit edilir.')}</p>;
+    return <SizePicker productId={productId} sku={sku} price={price} stock={stock}
+      inventory={variants.map(v=>({name:v.name,stock:v.stock}))} />;
   }
 
   return (

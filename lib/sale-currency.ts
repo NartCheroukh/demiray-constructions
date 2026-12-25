@@ -1,3 +1,4 @@
+import { sizeRule } from './workwear';
 import { Prisma } from '@prisma/client';
 import { isCableQuoteOnly } from './cable-options';
 
@@ -39,7 +40,7 @@ export function getEurBaseDisplayPrice(product: PriceProduct): Prisma.Decimal | 
 
 export function getEurSalePrice(product: PriceProduct, variant?: PriceVariant | null): Prisma.Decimal | null {
   if (product.sku && isCableQuoteOnly(product.sku)) return null;
-  return getConfiguredEurPrice(product, variant);
+  return getConfiguredEurPrice(product, product.sku && sizeRule(product.sku) ? null : variant);
 }
 
 export function hasEurSalePrice(product: PriceProduct) {

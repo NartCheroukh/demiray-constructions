@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {sizeRule,validSizes} from './workwear';
+import {cartQuote} from './cart-quote';
+import {checkout} from './checkout';
+
+function make(sku:string,counts:number[]) {
+  const sizes=sizeRule(sku)!.sizes;
+  const product={id:sku,name:sku,sku,unit:'adet',stockUnit:null,isActive:true,stockQuantity:1000,vatRate:20,
+    _count:{variants:sizes.length},currencyCode:'EUR',pricingMode:'FIXED',regularPrice:sku==='CG-010'?3.45:sku==='CG-020'?41.45:24.18};
+  return {id:'cart',items:counts.flatMap((quantity,i)=>quantity?[{id:sku+i,product,quantity,unitSnapshot:'adet',variantId:sku+i,
+    variant:{productId:sku,id:sku+i,sku:sku+'-'+sizes[i],name:sizes[i],stock:1000,isActive:true,price:99}}]:[])};
+}
+test('vest uses one product price, at least twelve combined, with exact size breakdown',()=>{
+  const vest=make('CG-010',[2,3,0,0,0,7]);
+  assert.equal(checkout(vest)?.total,41.4);
+  assert.deepEqual(checkout(vest)?.items.map(i=>[i.variantSnapshot,i.quantity]),[['S',2],['M',3],['XXXL',7]]);
+  assert.ok(checkout(make('CG-010',[12])));
+  assert.ok(cartQuote(vest)?.lines.at(-1)?.includes('XXXL'));
+  assert.equal(checkout(make('CG-010',[11])),null);
+  assert.equal(cartQuote(make('CG-010',[6,5])),null);
+  assert.equal(checkout(make('CG-010',[999,2])),null);
+  assert.equal(checkout(make('CG-010',[12,-1,1])),null);
+  assert.equal(validSizes('CG-010',[1,1,1,1,1,1.5]),false);
+  vest.items[0].variant.name='XXS';
+  assert.equal(checkout(vest),null);
+});
+test('series are complete, equally distributed and priced per piece',()=>{
+  const coat=make('CG-020',[1,1,1,1,1,1]);
+  const trousers=make('CG-030',[2,2,2,2,2,2,2]);
+  assert.equal(checkout(coat)?.total,248.7);
+  assert.equal(checkout(trousers)?.total,338.52);
+  assert.deepEqual(checkout(trousers)?.items.map(i=>i.variantSnapshot),['32','34','36','38','40','42','44']);
+  assert.equal(checkout(make('CG-020',[6])),null);
+  assert.equal(checkout(make('CG-030',[1,1,1,1,1,1])),null);
+  assert.equal(cartQuote(make('CG-030',[2,1,1,1,1,1,1])),null);
+  assert.equal(checkout({id:'c',items:[...coat.items,...trousers.items,...make('CG-010',[11]).items]}),null);
+  coat.items[0].variant.stock=0;
+  assert.equal(checkout(coat),null);
+});
