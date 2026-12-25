@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {sizeRule,validSizes} from './workwear';
+import {sizeRule,validSizes,vestOptions,vestGroups} from './workwear';
 import {cartQuote} from './cart-quote';
 import {checkout} from './checkout';
 
@@ -14,7 +14,7 @@ function make(sku:string,counts:number[]) {
 test('vest uses one product price, at least twelve combined, with exact size breakdown',()=>{
   const vest=make('CG-010',[2,3,0,0,0,7]);
   assert.equal(checkout(vest)?.total,41.4);
-  assert.deepEqual(checkout(vest)?.items.map(i=>[i.variantSnapshot,i.quantity]),[['S',2],['M',3],['XXXL',7]]);
+  assert.deepEqual(checkout(vest)?.items.map(i=>[i.variantSnapshot,i.quantity]),[['Filesiz / Yeşil / S',2],['Filesiz / Yeşil / M',3],['Filesiz / Yeşil / XXXL',7]]);
   assert.ok(checkout(make('CG-010',[12])));
   assert.ok(cartQuote(vest)?.lines.at(-1)?.includes('XXXL'));
   assert.equal(checkout(make('CG-010',[11])),null);
@@ -37,4 +37,30 @@ test('series are complete, equally distributed and priced per piece',()=>{
   assert.equal(checkout({id:'c',items:[...coat.items,...trousers.items,...make('CG-010',[11]).items]}),null);
   coat.items[0].variant.stock=0;
   assert.equal(checkout(coat),null);
+});
+
+test('all 24 vest configurations share the price and minimum, preserve identifiers and reject outdated sizes',()=>{
+  assert.equal(vestOptions.length,24);
+  assert.equal(new Set(vestOptions).size,24);
+  for (const group of vestGroups) assert.deepEqual(group.sizes,['S','M','L','XL','XXL','XXXL']);
+  const counts:number[]=vestOptions.map((_,i)=>[0,7,14,23].includes(i)?3:0);
+  const mixed=make('CG-010',counts);
+  const order=checkout(mixed);
+  assert.equal(order?.total,41.40);
+  assert.deepEqual(order?.items.map(row=>row.variantSnapshot),[
+    'Filesiz / Yeşil / S','Filesiz / Turuncu / M','Fileli / Yeşil / L','Fileli / Turuncu / XXXL'
+  ]);
+  assert.ok(order?.items.every(row=>row.price===3.45 && row.quantity===3));
+  assert.ok(cartQuote(mixed)?.lines[3].includes('Fileli / Turuncu / XXXL'));
+  counts[0]=2;
+  assert.equal(checkout(make('CG-010',counts)),null);
+  counts[0]=3;
+  assert.equal(validSizes('CG-010',[12,0,0,0,0,0]),false);
+  assert.equal(validSizes('CG-010',[...counts,1]),false);
+  const old=make('CG-010',[12]);
+  old.items[0].variant.name='S';
+  assert.equal(checkout(old),null);
+  const one=make('CG-010',[12]);
+  one.items[0].variant.stock=11;
+  assert.equal(checkout(one),null);
 });

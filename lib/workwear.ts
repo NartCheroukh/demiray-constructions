@@ -1,6 +1,31 @@
 const upper = ['S','M','L','XL','XXL','XXXL'];
+export const vestSku = 'CG-010';
+export const vestModels = [
+  {
+    name: 'Filesiz',
+    description: 'Fosforlu renkleri ve reflektör şeritleriyle görünürlüğü artırır. Hafif tasarımı gün boyu rahat kullanım sağlar.',
+    features: ['%100 polyester, dayanıklı kumaş', '360° görünürlük sağlayan reflektör şeritler', 'Çok cepli tasarım'],
+  },
+  {
+    name: 'Fileli',
+    description: 'Hafif ve nefes alabilen fileli kumaşı sıcak ortamlarda rahatlık sağlar. Fosforlu renkleri ve reflektör şeritleriyle görünürlüğü artırır.',
+    features: ['Hava geçiren delikli kumaş', '360° görünürlük sağlayan reflektör şeritler', 'Çok cepli tasarım'],
+  },
+];
+export const vestColors = [
+  {name:'Yeşil', swatch:'#c4ed39'},
+  {name:'Turuncu', swatch:'#ff762c'},
+];
+export const vestUses = 'İnşaat, yol çalışmaları ve sanayi alanlarında kullanıma uygundur.';
+export const vestGroups = vestModels.flatMap(model => vestColors.map(color => ({
+  model, color, sizes:upper, name:model.name+' / '+color.name,
+})));
+export const vestOptions = vestGroups.flatMap(group => group.sizes.map(size => group.name+' / '+size));
+export const vestDescription = vestModels.map(m=>m.name+' — '+m.description+' '+m.features.join(', ')+'.').join('\n\n')+
+  '\n\nHer iki model de fosforlu yeşil ve turuncu renk seçenekleriyle sunulur. '+vestUses;
+
 export const workwear: Record<string, { sizes: string[]; series: boolean }> = {
-  'CG-010': { sizes: upper, series: false },
+  [vestSku]: { sizes: vestOptions, series: false },
   'CG-020': { sizes: upper, series: true },
   'CG-030': { sizes: ['32','34','36','38','40','42','44'], series: true },
 };

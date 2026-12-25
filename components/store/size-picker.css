@@ -23,3 +23,17 @@
 @container (max-width:365px){.wear-sizes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:225px){.wear-sizes{grid-template-columns:1fr}}
 .wear-edit{cursor:pointer;color:#e5c382;font-size:14px;font-weight:600;padding-block:6px}
+
+.vest-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:9px}
+.vest-choices button,.vest-breakdown button{display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #ffffff30;border-radius:10px;background:#ffffff04;color:#e4e5e8;padding:10px 12px;font-weight:600;min-height:44px}
+.vest-choices button[aria-pressed=true],.vest-breakdown button[aria-pressed=true]{color:#f3d69c;border-color:#d5b678;background:#d5b67814}
+.vest-choices button:hover,.vest-breakdown button:hover{border-color:#d5b678}
+.vest-choices button span{border-radius:50%;width:14px;height:14px;box-shadow:0 0 0 2px #ffffff22}
+.wear .vest-copy p{margin:0}
+.vest-copy ul{list-style:disc;padding-inline-start:18px;margin:8px 0;font-size:13px;line-height:1.6;color:#e0e1e3}
+.vest-copy li::marker{color:#d5b678}
+.vest-current{font-size:13px;font-weight:500;color:#ebcb8d}
+.vest-breakdown{display:grid;gap:6px}
+.vest-breakdown button{justify-content:space-between;text-align:start;font-size:13px}
+.vest-breakdown strong{white-space:nowrap}
+.vest-breakdown small{display:block;margin-top:2px;color:#cdced3;font-size:12px;font-weight:400}

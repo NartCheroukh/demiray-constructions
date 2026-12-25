@@ -1,6 +1,6 @@
 'use server';
 
-import { sizeRule, validSizes, sizeCounts } from '@/lib/workwear';
+import { sizeRule, validSizes, sizeCounts, vestOptions } from '@/lib/workwear';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -91,7 +91,7 @@ export async function removeCartItem(formData: FormData) {
 export async function saveSizes(productId: string, counts: number[], replaceIds?: string[]): Promise<{error?: string}> {
   const input = z.object({
     productId: z.string().min(1).max(100),
-    counts: z.array(z.number().int().min(0).max(1000)).min(6).max(7),
+    counts: z.array(z.number().int().min(0).max(1000)).min(6).max(vestOptions.length),
     replaceIds: z.array(z.string().min(1).max(100)).min(1).max(100).optional(),
   }).safeParse({productId, counts, replaceIds});
   if (!input.success) return {error:'Bedenleri ve miktarları kontrol edin.'};

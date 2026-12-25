@@ -2,7 +2,7 @@
 
 import {useState,useTransition} from 'react';
 import {Minus,Plus,ShoppingCart} from 'lucide-react';
-import {sizeRule,validSizes} from '@/lib/workwear';
+import {sizeRule,validSizes,vestColors,vestGroups,vestModels,vestSku,vestUses} from '@/lib/workwear';
 import {saveSizes} from '@/app/sepet/actions';
 import {useSiteLocale} from './site-locale-provider';
 import LocalizedPrice from './localized-price';
@@ -18,6 +18,12 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
   const {translate:t}=useSiteLocale();
   const {sizes,series}=sizeRule(sku)!;
   const [counts,setCounts]=useState(()=>initial ?? sizes.map(()=>series?1:0));
+  const vest = sku===vestSku;
+  const perGroup=vestGroups[0].sizes.length;
+  const [active,setActive]=useState(()=>Math.max(0,Math.floor(counts.findIndex(n=>n>0)/perGroup)));
+  const group=vestGroups[active];
+  const offset=active*perGroup;
+  function choose(i:number) { setActive(i); setMessage(''); }
   const [message,setMessage]=useState('');
   const [pending,start]=useTransition();
   const total=counts.reduce((sum,n)=>sum+n,0);
@@ -56,16 +62,50 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
   }
   return <div className="wear">
     <div className="wear-price"><span>{t('Fiyat')} / {t('adet')}</span><strong><LocalizedPrice value={price} currency="EUR"/></strong></div>
+    {vest && <>
+      <fieldset>
+        <legend>{t('Model')}</legend>
+        <div className="vest-choices">{vestModels.map((model,i)=>
+          <button key={model.name} type="button" disabled={pending} aria-pressed={group.model===model}
+            onClick={()=>choose(i*vestColors.length+active%vestColors.length)}>{t(model.name)}</button>)}</div>
+      </fieldset>
+      {!replaceIds && <div className="vest-copy" aria-live="polite">
+        <p>{t(group.model.description)}</p>
+        <ul>{group.model.features.map(line=><li key={line}>{t(line)}</li>)}</ul>
+        <p>{t(vestUses)}</p>
+      </div>}
+      <fieldset>
+        <legend>{t('Renk')}</legend>
+        <div className="vest-choices">{vestColors.map((color,i)=>
+          <button key={color.name} type="button" disabled={pending} aria-pressed={group.color===color}
+            onClick={()=>choose(active-active%vestColors.length+i)}>
+            <span aria-hidden="true" style={{backgroundColor:color.swatch}}/>{t(color.name)}
+          </button>)}</div>
+      </fieldset>
+    </>}
     <fieldset>
-      <legend>{t('Bedenler')}</legend>
-      <p>{t(series ? 'Bir seride her bedenden 1 adet bulunur.' : 'Bedenleri karıştırabilirsiniz. En az 12 adet seçin.')}</p>
+      <legend>{t('Bedenler')}{vest && <small className="vest-current"> · {t(group.model.name)} / {t(group.color.name)}</small>}</legend>
+      <p>{t(series ? 'Bir seride her bedenden 1 adet bulunur.' : 'Model, renk ve bedenleri karıştırabilirsiniz. Toplam en az 12 adet seçin.')}</p>
       {series ? <>
         <div className="wear-tags">{sizes.map(size=><span key={size} data-no-translate>{size}</span>)}</div>
         <div className="wear-row"><strong>{t('Seri sayısı')}</strong>{counter(0,t('Seri sayısı'),1,maxSeries)}</div>
-      </> : <div className="wear-sizes">{sizes.map((size,i)=><div key={size}>
-        <strong data-no-translate>{size}</strong>{counter(i,size,0,limits[i])}
+      </> : <div className="wear-sizes" key={group.name}>{group.sizes.map((size,i)=><div key={size}>
+        <strong data-no-translate>{size}</strong>{counter(offset+i,size,0,limits[offset+i])}
       </div>)}</div>}
     </fieldset>
+    {vest && total>0 && <div className="vest-breakdown">
+      {vestGroups.map((choice,i)=>{
+        const selected=counts.slice(i*perGroup,(i+1)*perGroup);
+        const amount=selected.reduce((a,b)=>a+b,0);
+        if (!amount) return null;
+        return <button type="button" key={choice.name} disabled={pending} aria-pressed={i===active} onClick={()=>choose(i)}>
+          <span>{t(choice.model.name)} / {t(choice.color.name)}
+            <small data-no-translate>{selected.flatMap((n,j)=>n ? [choice.sizes[j]+' × '+n] : []).join(' · ')}</small>
+          </span>
+          <strong>{amount} {t('adet')}</strong>
+        </button>;
+      })}
+    </div>}
     <div className="wear-row" aria-live="polite">
       <span>{series && <>{counts[0]} {t('seri')} · </>}{total} {t('adet')}</span>
       <strong><LocalizedPrice value={Math.round(price*100)*total/100} currency="EUR"/></strong>

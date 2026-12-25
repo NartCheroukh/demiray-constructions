@@ -1,4 +1,4 @@
-import { sizeRule } from '@/lib/workwear';
+import { sizeRule, vestDescription, vestSku } from '@/lib/workwear';
 import { getProductHref } from '@/lib/product-links';
 import { structuredData } from '@/lib/storefront-navigation';
 import { customerDefaults } from '@/lib/customer-defaults';
@@ -196,7 +196,7 @@ export default async function ProductPage(
           {product.customsShippingNote && <p className="customs-shipping-note"><LocaleText>{product.customsShippingNote}</LocaleText></p>}
           <ProductFavoriteButton productId={product.id} isCustomer={Boolean(customerId)} initialFavorite={Boolean(favorite)} />
 
-          {(product.description?.trim() || product.shortDescription?.trim()) && <div className="product-description">
+          {!(product.sku === vestSku && product.description === vestDescription) && (product.description?.trim() || product.shortDescription?.trim()) && <div className="product-description">
             <p className="detail-section-label"><LocaleText>Açıklama</LocaleText></p>
             <p className="detail-description-copy"><LocaleText>{product.description?.trim() || product.shortDescription?.trim() || ''}</LocaleText></p>
           </div>}
