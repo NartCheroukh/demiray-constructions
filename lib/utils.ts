@@ -67,6 +67,8 @@ const productNameAbbreviations = new Set([
 ]);
 
 export function formatProductName(name: string, locale: Locale = 'tr'): string {
+  // Preserve the catalog's model codes, especially AIR under Turkish casing.
+  if (/^(?:MAX FLEX - 05 AIR (?:Mavi|Gri)|BX-0(?:1|2|3|7|8 ARMOR)) (?:Kompozit|Çelik Burun) İş Güvenlik Ayakkabısı$/.test(name)) return name;
   const cased = name.replace(/[\p{L}\p{N}]+/gu, (word) => {
     const abbreviation = word.toLocaleUpperCase('en');
     if (productNameAbbreviations.has(abbreviation)) return abbreviation;
