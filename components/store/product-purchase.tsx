@@ -75,7 +75,7 @@ export default function ProductPurchase({
   return (
     <>
       <div className="purchase-price">
-        <span>{translate(isEstimateOnly ? 'Tahmini fiyat' : 'Fiyat')} / <span className="purchase-price-unit" data-no-translate>{translate(displayedUnit)}</span></span>
+        <span>{translate('Fiyat')} / <span className="purchase-price-unit" data-no-translate>{translate(displayedUnit)}</span></span>
         <div><strong>{displayedPrice !== null ? <LocalizedPrice value={displayedPrice} currency={currencyCode} /> : displayedEstimate !== null ? <LocalizedPrice value={displayedEstimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong></div>
       </div>
       {isEstimateOnly && <p className="price-estimate-notice" role="status">{translate('Fiyat ve stok talebiniz üzerine teyit edilir.')}</p>}
@@ -106,7 +106,7 @@ export default function ProductPurchase({
               <span className="variant-price">
                 <small data-no-translate>{variant.sku ?? sku}</small>
                 <strong>{variant.price !== null ? <LocalizedPrice value={variant.price} currency={currencyCode} /> : variant.estimate !== null ? <LocalizedPrice value={variant.estimate} currency={currencyCode} /> : translate('Fiyat İçin Teklif Al')}</strong>
-                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Tahmini fiyat')}{variant.estimateUnit ? <> / <span data-no-translate>{translate(variant.estimateUnit.toLocaleLowerCase('tr-TR'))}</span></> : null}</span>}
+                {variant.price === null && variant.estimate !== null && <span className="price-estimate-label">{translate('Fiyat')} / <span data-no-translate>{translate((variant.estimateUnit ?? unit).toLocaleLowerCase('tr-TR'))}</span></span>}
               </span>
             </button>
           ))}

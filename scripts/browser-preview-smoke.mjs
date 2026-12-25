@@ -29,6 +29,7 @@ try {
     const estimatedCards = [];
     async function checkEstimates(view) {
       const rows=await view.locator('.product-card').evaluateAll(cards=>cards.map(card=>({
+        estimate:card.querySelector('.product-card-price-label')?.dataset.estimate === 'true',
         label:card.querySelector('.product-card-price-label')?.textContent?.trim(),
         action:card.querySelector('.product-card-action')?.textContent?.trim(),
         oldWarning:card.textContent.includes('satın alma kapalı'),
@@ -36,8 +37,9 @@ try {
       })));
       for (const row of rows) {
         assert.equal(row.oldWarning,false);
-        if (!row.label?.startsWith('Tahmini fiyat')) continue;
-        assert.match(row.label,/^Tahmini fiyat/);
+        assert.doesNotMatch(row.label,/Tahmini fiyat/i);
+        if (!row.estimate) continue;
+        assert.match(row.label,/^Fiyat \/ \S/);
         assert.equal(row.action,'Ürün Detayı');
         estimatedCards.push(row.url);
       }
@@ -73,10 +75,11 @@ try {
       if(await option.count()) {
         await item.waitForLoadState('load');
         await option.click();
+        assert.match(await option.locator('.price-estimate-label').textContent(),/^Fiyat \/ \S/);
       }
       await item.locator('.price-estimate-notice').waitFor({timeout:15000});
       assert.equal(await item.locator('.price-estimate-notice').textContent(),'Fiyat ve stok talebiniz üzerine teyit edilir.');
-      assert.match(await item.locator('.purchase-price').textContent(),/Tahmini fiyat/);
+      assert.match(await item.locator('.purchase-price > span').textContent(),/^Fiyat \/ \S/);
       const add=item.locator('.purchase-submit');
       assert.ok(await add.isVisible(),path);
       assert.ok(await add.isEnabled(),path);
@@ -107,7 +110,7 @@ try {
           if(index>=0) assert.notEqual(canonical(translatedNames[index]),canonical(initialNames[index]),code+': '+name);
         }
         assert.equal(await page.getByText('Bilgilendirme amaçlı; satın alma kapalı.',{exact:true}).count(),0,code+': purchase status');
-        assert.equal(await page.getByText('Tahmini fiyat',{exact:true}).count(),0,code+': estimate quote prompt');
+        assert.equal(await page.locator('.product-card-price-label').filter({hasText:/^Fiyat \//}).count(),0,code+': untranslated price label');
       }
     }
     const input=page.locator(profile.name==='mobile'?'.mobile-header-search input[name=q]':'.header-search input[name=q]');

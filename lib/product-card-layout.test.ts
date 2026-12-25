@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Prisma } from '@prisma/client';
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ProductCard from '../components/store/product-card';
@@ -188,6 +189,20 @@ test('routes stocked catalog products to product details instead of adding them 
   assert.match(html, /<a class="product-card-action" href="\/urun\/layout-validation-product">/);
   assert.match(html, /Ürün Detayı/);
   assert.doesNotMatch(html, /Sepete Ekle|Stokta Yok|Teklif İste/);
+});
+
+test('shows the standard price label with the estimate unit or the product unit', () => {
+  for (const displayUnit of [null, 'KG', 'm²']) {
+    const html = renderCard({
+      ...product,
+      regularPrice: 0,
+      eurPriceEstimate: new Prisma.Decimal('0.57'),
+      eurPriceEstimateMetadata: { displayUnit },
+    });
+    assert.ok(html.includes(`>Fiyat / ${displayUnit?.toLocaleLowerCase('tr-TR') ?? 'adet'}</span>`));
+    assert.match(html, /data-estimate="true"/);
+    assert.doesNotMatch(html, /Tahmini fiyat/);
+  }
 });
 
 test('shows cable base price separately while stock remains unconfirmed', () => {
