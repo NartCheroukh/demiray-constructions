@@ -6,8 +6,6 @@
 .wear fieldset{min-width:0;border:0;padding:0;margin:0}
 .wear legend{font-weight:650;padding:0;font-size:16px}
 .wear p,.wear-cart>p{font-size:13px;line-height:1.5;margin:5px 0 10px;color:#ccd0d7}
-.wear-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px}
-.wear-sizes strong{display:block;margin-bottom:5px;text-align:center;font-size:13px}
 .wear-step{display:grid;grid-template-columns:1fr minmax(38px,1.2fr) 1fr;align-items:center;background:#0e1116;border:1px solid #ffffff32;border-radius:10px;overflow:hidden}
 .wear-row .wear-step{width:144px}
 .wear-step button,.wear-step input{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:40px;background:transparent;color:inherit;padding:0;border:0;border-radius:0;text-align:center;font-size:16px;appearance:textfield}
@@ -20,15 +18,12 @@
 .wear-tags span{border:1px solid #d3b26f50;background:#d3b26f0f;color:#eed098;font-weight:650;padding:7px 12px;border-radius:8px}
 .wear-submit{display:flex;align-items:center;justify-content:center;gap:10px;border-radius:24px;background:var(--gold,#d1b477);color:#101215;padding:14px;font-weight:700;border:0}
 .wear p[role=status]{margin:0;color:#e4cb98}
-@container (max-width:365px){.wear-sizes{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container (max-width:225px){.wear-sizes{grid-template-columns:1fr}}
 .wear-edit{cursor:pointer;color:#e5c382;font-size:14px;font-weight:600;padding-block:6px}
 
 .vest-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:9px}
 .vest-choices button,.vest-breakdown button{display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid #ffffff30;border-radius:10px;background:#ffffff04;color:#e4e5e8;padding:10px 12px;font-weight:600;min-height:44px}
 .vest-choices button[aria-pressed=true],.vest-breakdown button[aria-pressed=true]{color:#f3d69c;border-color:#d5b678;background:#d5b67814}
 .vest-choices button:hover,.vest-breakdown button:hover{border-color:#d5b678}
-.vest-choices button span{border-radius:50%;width:14px;height:14px;box-shadow:0 0 0 2px #ffffff22}
 .wear .vest-copy p{margin:0}
 .vest-copy ul{list-style:disc;padding-inline-start:18px;margin:8px 0;font-size:13px;line-height:1.6;color:#e0e1e3}
 .vest-copy li::marker{color:#d5b678}
@@ -43,3 +38,8 @@
 .coat-color{margin-top:10px;padding-top:10px;border-top:1px solid #ffffff1a}
 .coat-color strong{display:inline-flex;align-items:center;gap:10px;font-weight:600}
 .coat-color strong span{display:block;width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 2px #ffffff26}
+.vest-sizes button{display:grid;align-content:center;justify-items:center;gap:2px;min-height:44px;min-width:40px;flex:1;padding:6px 4px;border:1px solid #d3b26f50;background:#d3b26f0f;color:#eed098;font:inherit;font-weight:650;border-radius:8px}
+.vest-sizes button[aria-pressed=true]{background:#e5c382;color:#0e1116;border-color:#e5c382}
+.vest-sizes button:hover:enabled{border-color:#e5c382}
+.vest-sizes small{font-size:11px;font-variant-numeric:tabular-nums}
+@container (max-width:290px){.vest-sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}

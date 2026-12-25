@@ -22,10 +22,14 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
   const [counts,setCounts]=useState(()=>initial ?? sizes.map((_,i)=>series && i<seriesSize?1:0));
   const vest = sku===vestSku;
   const perGroup=vestGroups[0].sizes.length;
-  const [active,setActive]=useState(()=>Math.max(0,Math.floor(counts.findIndex(n=>n>0)/perGroup)));
-  const group=vestGroups[active];
-  const offset=active*perGroup;
-  function choose(i:number) { setActive(i); setMessage(''); }
+  const firstSelected=vest ? Math.max(0,counts.findIndex(n=>n>0)) : 0;
+  const perModel=perGroup*vestColors.length;
+  const [modelIndex,setModelIndex]=useState(()=>Math.floor(firstSelected/perModel));
+  const model=vestModels[modelIndex];
+  const [sizeIndex,setSizeIndex]=useState(()=>firstSelected%perGroup);
+  const vestSizes=vestGroups[0].sizes;
+  const modelStart=modelIndex*perModel;
+  function choose(i:number, size:number) { setModelIndex(i); setSizeIndex(size); setMessage(''); }
   const [message,setMessage]=useState('');
   const [pending,start]=useTransition();
   const total=counts.reduce((sum,n)=>sum+n,0);
@@ -59,38 +63,37 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
     return <div className="wear-step">
       <button type="button" aria-label={label+' '+t('Miktarı azalt')} disabled={value<=min || pending}
         onClick={()=>update(index,value-1)}><Minus size={14}/></button>
-      <input type="number" inputMode="numeric" aria-label={label} min={min} max={max} step={1} disabled={pending || max===0}
+      <input type="number" inputMode="numeric" aria-label={label} min={min} max={max} step={1} disabled={pending || (max===0 && (!vest || !value))}
         placeholder="0" value={value||''} onFocus={e=>e.currentTarget.select()} onChange={e=>update(index,Number(e.target.value))}/>
       <button type="button" aria-label={label+' '+t('Miktarı artır')} disabled={value>=max || pending || total>=available}
         onClick={()=>update(index,value+1)}><Plus size={14}/></button>
     </div>;
   }
+  function colorRow(color:{name:string;swatch:string},index:number,label:string,max:number) {
+    return <div className="wear-row coat-color" key={color.name}>
+      <strong><span aria-hidden="true" style={{backgroundColor:color.swatch}}/>{t(color.name)}</strong>
+      {counter(index,label,0,Math.max(0,max))}
+    </div>;
+  }
+
   return <div className="wear">
     <div className="wear-price"><span>{t('Fiyat')} / {t('adet')}</span><strong><LocalizedPrice value={price} currency="EUR"/></strong></div>
     {vest && <>
       <fieldset>
         <legend>{t('Model')}</legend>
         <div className="vest-choices">{vestModels.map((model,i)=>
-          <button key={model.name} type="button" disabled={pending} aria-pressed={group.model===model}
-            onClick={()=>choose(i*vestColors.length+active%vestColors.length)}>{t(model.name)}</button>)}</div>
+          <button key={model.name} type="button" disabled={pending} aria-pressed={modelIndex===i}
+            onClick={()=>choose(i,sizeIndex)}>{t(model.name)}</button>)}</div>
       </fieldset>
       {!replaceIds && <div className="vest-copy" aria-live="polite">
-        <p>{t(group.model.description)}</p>
-        <ul>{group.model.features.map(line=><li key={line}>{t(line)}</li>)}</ul>
+        <p>{t(model.description)}</p>
+        <ul>{model.features.map(line=><li key={line}>{t(line)}</li>)}</ul>
         <p>{t(vestUses)}</p>
       </div>}
-      <fieldset>
-        <legend>{t('Renk')}</legend>
-        <div className="vest-choices">{vestColors.map((color,i)=>
-          <button key={color.name} type="button" disabled={pending} aria-pressed={group.color===color}
-            onClick={()=>choose(active-active%vestColors.length+i)}>
-            <span aria-hidden="true" style={{backgroundColor:color.swatch}}/>{t(color.name)}
-          </button>)}</div>
-      </fieldset>
     </>}
     <fieldset>
-      <legend>{t('Bedenler')}{vest && <small className="vest-current"> · {t(group.model.name)} / {t(group.color.name)}</small>}</legend>
-      <p>{t(series ? 'Bir seride her bedenden 1 adet bulunur.' : 'Model, renk ve bedenleri karıştırabilirsiniz. Toplam en az 12 adet seçin.')}</p>
+      <legend>{t('Bedenler')}{vest && <small className="vest-current"> · {t(model.name)}</small>}</legend>
+      <p>{t(series ? 'Bir seride her bedenden 1 adet bulunur.' : 'Bir beden seçip renklerin yanına adet girin. Model, renk ve bedenleri karıştırabilirsiniz. Toplam en az 12 adet seçin.')}</p>
       {colored ? <>
         <div className="wear-tags">{colored.sizes.map(size=><span key={size} data-no-translate>{size}</span>)}</div>
         <div className="wear-row coat-legend"><strong>{t('Renk')}</strong><strong>{t('Seri sayısı')}</strong></div>
@@ -98,24 +101,33 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
           const first=i*seriesSize;
           const capacity=Math.floor(available/seriesSize)-seriesCount+counts[first];
           const max=Math.min(capacity,...limits.slice(first,first+seriesSize));
-          return <div className="wear-row coat-color" key={color.name}>
-            <strong><span aria-hidden="true" style={{backgroundColor:color.swatch}}/>{t(color.name)}</strong>
-            {counter(first,t(color.name)+' '+t('Seri sayısı'),0,Math.max(0,max))}
-          </div>;
+          return colorRow(color,first,t(color.name)+' '+t('Seri sayısı'),max);
         })}
       </> : series ? <>
         <div className="wear-tags">{sizes.map(size=><span key={size} data-no-translate>{size}</span>)}</div>
         <div className="wear-row"><strong>{t('Seri sayısı')}</strong>{counter(0,t('Seri sayısı'),1,maxSeries)}</div>
-      </> : <div className="wear-sizes" key={group.name}>{group.sizes.map((size,i)=><div key={size}>
-        <strong data-no-translate>{size}</strong>{counter(offset+i,size,0,limits[offset+i])}
-      </div>)}</div>}
+      </> : <>
+        <div className="wear-tags vest-sizes">{vestSizes.map((size,i)=>{
+          const amount=vestColors.reduce((sum,_,c)=>sum+counts[modelStart+c*perGroup+i],0);
+          return <button type="button" key={size} disabled={pending} aria-pressed={sizeIndex===i}
+            aria-label={size} data-no-translate onClick={()=>choose(modelIndex,i)}>
+            {size}{amount>0 && <small>×{amount}</small>}
+          </button>;
+        })}</div>
+        <div className="wear-row coat-legend"><strong>{t('Renk')}</strong><strong>{t('Adet')} · {vestSizes[sizeIndex]}</strong></div>
+        {vestColors.map((color,i)=>{
+          const index=modelStart+i*perGroup+sizeIndex;
+          const limit=Math.min(available-total+counts[index],limits[index]);
+          return colorRow(color,index,t(model.name)+' '+t(color.name)+' '+vestSizes[sizeIndex]+' '+t('adet'),limit);
+        })}
+      </>}
     </fieldset>
     {vest && total>0 && <div className="vest-breakdown">
       {vestGroups.map((choice,i)=>{
         const selected=counts.slice(i*perGroup,(i+1)*perGroup);
         const amount=selected.reduce((a,b)=>a+b,0);
         if (!amount) return null;
-        return <button type="button" key={choice.name} disabled={pending} aria-pressed={i===active} onClick={()=>choose(i)}>
+        return <button type="button" key={choice.name} disabled={pending} aria-pressed={model===choice.model && selected[sizeIndex]>0} onClick={()=>choose(Math.floor(i/vestColors.length),selected.findIndex(n=>n>0))}>
           <span>{t(choice.model.name)} / {t(choice.color.name)}
             <small data-no-translate>{selected.flatMap((n,j)=>n ? [choice.sizes[j]+' × '+n] : []).join(' · ')}</small>
           </span>
