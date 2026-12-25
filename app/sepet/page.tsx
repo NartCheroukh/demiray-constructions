@@ -27,6 +27,8 @@ export default async function CartPage() {
   const order = checkout(cart);
   const quote = cartQuote(cart);
   const items = cart?.items ?? [];
+  const visibleRows = items.filter((item,i) => !sizeRule(item.product.sku) ||
+    items.findIndex(row=>row.productId === item.productId) === i);
   const hasEstimates = items.some(item => isEstimateLine(item.unitSnapshot));
   const total = items.reduce((sum, item) => {
     if (!isStockUnitCompatible(item.product.unit, item.product.stockUnit) || !cartUnitMatches(item.product.unit, item.unitSnapshot) || item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
@@ -40,16 +42,15 @@ export default async function CartPage() {
       <header className="customer-account-heading">
         <p className="eyebrow"><span />DEMİRAY ALIŞVERİŞ</p>
         <h1><LocaleText>Alışveriş Sepeti</LocaleText></h1>
-        <p><span data-no-translate>{items.length}</span> <LocaleText>ürün satırı</LocaleText></p>
+        <p><span data-no-translate>{visibleRows.length}</span> <LocaleText>ürün satırı</LocaleText></p>
       </header>
       {items.length ? (
         <div className="customer-cart-layout">
           <section className="customer-cart-items" aria-label="Sepet ürünleri">
-            {items.map((item) => {
+            {visibleRows.map((item) => {
               const rule = sizeRule(item.product.sku);
               if (rule) {
                 const group = items.filter(row => row.productId === item.productId);
-                if (group[0].id !== item.id) return null;
                 const counts = sizeCounts(item.product.sku,group);
                 const price = getEurSalePrice(item.product);
                 const ids = group.map(row=>row.id);
@@ -64,9 +65,12 @@ export default async function CartPage() {
                   </div>
                   {counts && price && <p data-no-translate>{amount} <LocaleText>adet</LocaleText> · <LocalizedPrice value={price.mul(amount).toNumber()} currency="EUR"/></p>}
                   {!counts && <p className="cart-stock-warning"><LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText></p>}
-                  {price && item.product.isActive ? <SizePicker productId={item.productId} sku={item.product.sku}
+                  {counts && <p data-no-translate>{rule.sizes.flatMap((size,i)=>counts[i] ? [size+' × '+counts[i]] : []).join(' · ')}</p>}
+                  {price && item.product.isActive ? <details open={!counts}>
+                    <summary className="wear-edit"><LocaleText>Beden ve miktarı düzenle</LocaleText></summary>
+                    <SizePicker productId={item.productId} sku={item.product.sku}
                     price={price.toNumber()} stock={item.product.stockQuantity} initial={counts ?? undefined}
-                    replaceIds={ids}/> : <p><LocaleText>Siparişe uygun değil</LocaleText></p>}
+                    replaceIds={ids}/></details> : <p><LocaleText>Siparişe uygun değil</LocaleText></p>}
                 </article>;
               }
               const requestedUnit = estimateLineUnit(item);
