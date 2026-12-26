@@ -44,7 +44,7 @@ export default function ShoePicker({variants,selected,select,pending}:ShoePicker
           disabled={pending} onClick={()=>select(target.id)}>
           <ResilientImage src={target.imageUrl??choice.image} fallbackSrc="/product-image-placeholder-dark.svg"
             alt="" width={84} height={62} />
-          <span data-no-translate>{choice.name}</span>
+          <span dir="ltr" data-no-translate>{t(choice.name)}</span>
           {target.price!==null && <strong><LocalizedPrice value={target.price} currency="EUR"/></strong>}
         </button>;
       })}</div>
@@ -63,6 +63,6 @@ export default function ShoePicker({variants,selected,select,pending}:ShoePicker
       })}</div>
     </fieldset>
     <ShoeNumbers variants={numbers} selected={selected} select={select} pending={pending}/>
-    <p>{t('Kutu adeti')} · 1 {t('çift')} &nbsp; | &nbsp; {t('Koli adeti')} · 10 {t('çift')}</p>
+    <p>{t('Kutu adeti')} · {t('1 çift')} &nbsp; | &nbsp; {t('Koli adeti')} · {t('10 çift')}</p>
   </div>;
 }

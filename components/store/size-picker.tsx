@@ -136,7 +136,7 @@ export default function SizePicker({sku,productId,price,stock,inventory,initial,
       })}
     </div>}
     <div className="wear-row" aria-live="polite">
-      <span>{series && <>{seriesCount} {t('seri')} · </>}{total} {t('adet')}</span>
+      <span>{series && <>{t('Seri sayısı')} · {seriesCount} · </>}{total} {t('adet')}</span>
       <strong><LocalizedPrice value={Math.round(price*100)*total/100} currency="EUR"/></strong>
     </div>
     {!valid && <p role="status">{colored && total===0 ? t('En az bir renk için bir seri seçin.') : !series && total<12 ? <>{t('Kalan miktar')} · {12-total} {t('adet')}</> : t('Stok ve miktarı kontrol edin.')}</p>}

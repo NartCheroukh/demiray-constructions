@@ -1,3 +1,4 @@
+import { workwearDescriptions } from '@/lib/workwear-translations';
 import { sizeRule, vestDescription, vestSku } from '@/lib/workwear';
 import { getProductHref } from '@/lib/product-links';
 import { structuredData } from '@/lib/storefront-navigation';
@@ -117,6 +118,8 @@ export default async function ProductPage(
   const initialVariantId = variants.find((variant) => variant.id === requestedVariantId)?.id
     ?? variants[0]?.id
     ?? '';
+  const description = product.description?.trim() || product.shortDescription?.trim()
+    || (Object.hasOwn(workwearDescriptions, product.sku) ? workwearDescriptions[product.sku] : '');
   const productPrice = getEurSalePrice(product);
   const productEstimate = getEurPriceEstimate(product);
   const hasAvailablePrice = variants.length
@@ -136,7 +139,7 @@ export default async function ProductPage(
             '@type': 'Product', name: product.name, sku: product.sku,
             url: 'https://demiraytedarik.com' + getProductHref(product.slug),
             category: product.category?.name,
-            description: product.description?.trim() || product.shortDescription?.trim() || undefined,
+            description: description || undefined,
             image: product.images.flatMap(({ url }) => {
               try {
                 const image = new URL(url, 'https://demiraytedarik.com');
@@ -207,9 +210,9 @@ export default async function ProductPage(
           {product.customsShippingNote && <p className="customs-shipping-note"><LocaleText>{product.customsShippingNote}</LocaleText></p>}
           <ProductFavoriteButton productId={product.id} isCustomer={Boolean(customerId)} initialFavorite={Boolean(favorite)} />
 
-          {!(product.sku === vestSku && product.description === vestDescription) && (product.description?.trim() || product.shortDescription?.trim()) && <div className="product-description">
+          {!(product.sku === vestSku && product.description === vestDescription) && description && <div className="product-description">
             <p className="detail-section-label"><LocaleText>Açıklama</LocaleText></p>
-            <p className="detail-description-copy"><LocaleText>{product.description?.trim() || product.shortDescription?.trim() || ''}</LocaleText></p>
+            <p className="detail-description-copy"><LocaleText>{description}</LocaleText></p>
           </div>}
           {product.attributes.length > 0 && (
             <div className="product-specifications">
