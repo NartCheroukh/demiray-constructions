@@ -1,5 +1,5 @@
 [build]
-  command = "npx prisma generate && npm run build"
+  command = "npx prisma generate && npm run build && node scripts/seed-cg160-sizes.mjs"
   publish = ".next"
 
 [build.environment]

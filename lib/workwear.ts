@@ -38,18 +38,20 @@ export const coverallSku='CG-040';
 export const coverallColors=[{"name":"Sarı","swatch":"#ffda26","code":"SR"},{"name":"Turuncu","swatch":"#ff762c","code":"TR"}];
 const coverallOptions=coverallColors.flatMap(color=>upper.map(size=>color.name+' / '+size));
 
-export function colorSeries(sku:string) {
-  if (sku===coverallSku) return {colors:coverallColors,sizes:upper};
-  if (sku===coatSku) return {colors:coatColors,sizes:coatSizes};
-  if (sku===trouserSku) return {colors:trouserColors,sizes:trouserSizes};
-  return null;
-}
+type SizeRule = {
+  sizes: string[];
+  labels: string[];
+  colors: {name:string;swatch:string}[];
+  minimum: number;
+};
 
-export const workwear: Record<string, { sizes: string[]; series: boolean }> = {
-  [vestSku]: { sizes: vestOptions, series: false },
-  [coatSku]: { sizes: coatOptions, series: true },
-  [coverallSku]: { sizes: coverallOptions, series: true },
-  [trouserSku]: { sizes: trouserOptions, series: true },
+// Variant order matches the database names: model, then colour, then size.
+export const workwear: Record<string, SizeRule> = {
+  [vestSku]: { sizes: vestOptions, labels: upper, colors: vestColors, minimum: 12 },
+  [coatSku]: { sizes: coatOptions, labels: coatSizes, colors: coatColors, minimum: 1 },
+  [coverallSku]: { sizes: coverallOptions, labels: upper, colors: coverallColors, minimum: 1 },
+  [trouserSku]: { sizes: trouserOptions, labels: trouserSizes, colors: trouserColors, minimum: 1 },
+  'CG-160': { sizes: upper, labels: upper, colors: [], minimum: 1 },
 };
 
 export function sizeRule(sku: string) {
@@ -58,13 +60,13 @@ export function sizeRule(sku: string) {
 
 export function validSizes(sku: string, counts: number[]) {
   const rule = sizeRule(sku);
-  if (!rule || counts.length !== rule.sizes.length || !counts.every(n => Number.isSafeInteger(n) && n >= 0)) return false;
-  const sum = counts.reduce((a,b) => a+b,0);
-  const perColor=colorSeries(sku)?.sizes.length;
-  if (perColor) {
-    return sum>0 && sum<=1000 && counts.every((n,i)=>n===counts[i-i%perColor]);
+  if (!rule || counts.length !== rule.sizes.length) return false;
+  let total = 0;
+  for (const count of counts) {
+    if (!Number.isSafeInteger(count) || count < 0) return false;
+    total += count;
   }
-  return sum <= 1000 && (rule.series ? counts[0] > 0 && counts.every(n => n === counts[0]) : sum >= 12);
+  return total >= rule.minimum && total <= 1000;
 }
 
 type SizeLine = {

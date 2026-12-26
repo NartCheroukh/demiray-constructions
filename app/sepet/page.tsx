@@ -1,4 +1,5 @@
-import { sizeRule, sizeCounts, vestSku, colorSeries } from '@/lib/workwear';
+import { sizeRule, sizeCounts, vestSku } from '@/lib/workwear';
+import { prisma } from '@/lib/prisma';
 import SizePicker from '@/components/store/size-picker';
 import { estimateLineUnit, isEstimateLine } from '@/lib/estimate-cart';
 import { customerDefaults } from '@/lib/customer-defaults';
@@ -29,6 +30,11 @@ export default async function CartPage() {
   const items = cart?.items ?? [];
   const visibleRows = items.filter((item,i) => !sizeRule(item.product.sku) ||
     items.findIndex(row=>row.productId === item.productId) === i);
+  const wearIds = visibleRows.filter(item => sizeRule(item.product.sku)).map(item => item.productId);
+  const inventory = wearIds.length ? await prisma.productVariant.findMany({
+    where: { productId: { in: wearIds }, isActive: true },
+    select: { productId: true, name: true, stock: true },
+  }) : [];
   const hasEstimates = items.some(item => isEstimateLine(item.unitSnapshot));
   const total = items.reduce((sum, item) => {
     if (!isStockUnitCompatible(item.product.unit, item.product.stockUnit) || !cartUnitMatches(item.product.unit, item.unitSnapshot) || item.product.sku.startsWith('DEV-') || !item.product.isActive || (item.variantId && !item.variant?.isActive)) return sum;
@@ -64,17 +70,17 @@ export default async function CartPage() {
                     </form>
                   </div>
                   {counts && price && <p data-no-translate>{amount} <LocaleText>adet</LocaleText> · <LocalizedPrice value={price.mul(amount).toNumber()} currency="EUR"/></p>}
-                  {!counts && <p className="cart-stock-warning">{item.product.sku === vestSku ? <LocaleText>Yelek için model, renk ve beden dağılımını yeniden seçin.</LocaleText> : colorSeries(item.product.sku) ? <LocaleText>Rengi ve seri sayısını yeniden seçin.</LocaleText> : <LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText>}</p>}
+                  {!counts && <p className="cart-stock-warning">{item.product.sku === vestSku ? <LocaleText>Yelek için model, renk ve beden dağılımını yeniden seçin.</LocaleText> : <LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText>}</p>}
                   {counts && <p data-no-translate>
                     {rule.sizes.flatMap((size,i) => counts[i] ? [{size, quantity: counts[i]}] : []).map(({size, quantity},index) => (
                       <span key={size}>{index > 0 && ' · '}<bdi><LocaleText>{size}</LocaleText></bdi> × {quantity}</span>
                     ))}
                   </p>}
                   {price && item.product.isActive ? <details open={!counts}>
-                    <summary className="wear-edit">{item.product.sku === vestSku ? <LocaleText>Model, renk ve bedenleri düzenle</LocaleText> : colorSeries(item.product.sku) ? <LocaleText>Renk ve seri sayısını düzenle</LocaleText> : <LocaleText>Beden ve miktarı düzenle</LocaleText>}</summary>
+                    <summary className="wear-edit">{item.product.sku === vestSku ? <LocaleText>Model, renk ve bedenleri düzenle</LocaleText> : <LocaleText>Beden ve miktarı düzenle</LocaleText>}</summary>
                     <SizePicker productId={item.productId} sku={item.product.sku}
                     price={price.toNumber()} stock={item.product.stockQuantity} initial={counts ?? undefined}
-                    replaceIds={ids}/></details> : <p><LocaleText>Siparişe uygun değil</LocaleText></p>}
+                    inventory={inventory.filter(v=>v.productId===item.productId)} replaceIds={ids}/></details> : <p><LocaleText>Siparişe uygun değil</LocaleText></p>}
                 </article>;
               }
               const requestedUnit = estimateLineUnit(item);
