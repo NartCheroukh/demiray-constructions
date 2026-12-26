@@ -1,3 +1,4 @@
+import { getWorkwearTranslations } from './workwear-translations';
 import type { Locale, TranslationMap } from './i18n-core';
 
 // Verified customer-facing terms, in EN, AR, BS, HR, SR, RO, DE, FR order.
@@ -148,7 +149,7 @@ const rows: readonly (readonly [string,string,string,string,string,string,string
 export function getCatalogCuratedTranslations(locale: Locale): TranslationMap {
   const index = languages.findIndex(code => code === locale);
   if (index < 0) return {};
-  return Object.fromEntries(rows.map(row => [row[0],row[index+1]]));
+  return { ...Object.fromEntries(rows.map(row => [row[0],row[index+1]])), ...getWorkwearTranslations(locale) };
 }
 
 // Product names approved for a single language use the locale-specific catalog

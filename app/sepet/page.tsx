@@ -65,7 +65,11 @@ export default async function CartPage() {
                   </div>
                   {counts && price && <p data-no-translate>{amount} <LocaleText>adet</LocaleText> · <LocalizedPrice value={price.mul(amount).toNumber()} currency="EUR"/></p>}
                   {!counts && <p className="cart-stock-warning">{item.product.sku === vestSku ? <LocaleText>Yelek için model, renk ve beden dağılımını yeniden seçin.</LocaleText> : colorSeries(item.product.sku) ? <LocaleText>Rengi ve seri sayısını yeniden seçin.</LocaleText> : <LocaleText>Sepetteki bedenleri yeniden seçin.</LocaleText>}</p>}
-                  {counts && <p data-no-translate>{rule.sizes.flatMap((size,i)=>counts[i] ? [size+' × '+counts[i]] : []).join(' · ')}</p>}
+                  {counts && <p data-no-translate>
+                    {rule.sizes.flatMap((size,i) => counts[i] ? [{size, quantity: counts[i]}] : []).map(({size, quantity},index) => (
+                      <span key={size}>{index > 0 && ' · '}<bdi><LocaleText>{size}</LocaleText></bdi> × {quantity}</span>
+                    ))}
+                  </p>}
                   {price && item.product.isActive ? <details open={!counts}>
                     <summary className="wear-edit">{item.product.sku === vestSku ? <LocaleText>Model, renk ve bedenleri düzenle</LocaleText> : colorSeries(item.product.sku) ? <LocaleText>Renk ve seri sayısını düzenle</LocaleText> : <LocaleText>Beden ve miktarı düzenle</LocaleText>}</summary>
                     <SizePicker productId={item.productId} sku={item.product.sku}

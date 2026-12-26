@@ -67,6 +67,12 @@ const productNameAbbreviations = new Set([
 ]);
 
 export function formatProductName(name: string, locale: Locale = 'tr'): string {
+  // Correct legacy display names without changing catalog or order identifiers.
+  if (locale === 'tr') {
+    const key = name.trim().toLocaleLowerCase('tr');
+    if (key === 'kaynakci ayakkabısı') return 'Kaynakçı ayakkabısı';
+    if (key === 'refrektörlü iş montu') return 'Reflektörlü iş montu';
+  }
   // Preserve the catalog's model codes, especially AIR under Turkish casing.
   if (/^(?:MAX FLEX - 05 AIR (?:Mavi|Gri)|BX-0(?:1|2|3|7|8 ARMOR)) (?:Kompozit|Çelik Burun) İş Güvenlik Ayakkabısı$/.test(name)) return name;
   const cased = name.replace(/[\p{L}\p{N}]+/gu, (word) => {
